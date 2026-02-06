@@ -112,6 +112,26 @@ def execute_bot_action(state: GameState, logger: GameLogger) -> GameState:
             logger.log(state, "ERROR", f"cast_minion failed: {result.error}", False)
         return new_state
     
+    elif action_type == "cast_magic":
+        magic_card, target_id, _ = action_data
+        # Import cast_magic
+        from actions import cast_magic
+        
+        # Call cast_magic with target
+        new_state, result = cast_magic(state, magic_card, player, target_unit_id=target_id)
+        
+        # Log
+        if target_id:
+            target = state.get_card(target_id)
+            target_name = target.name if target else "Unknown"
+            logger.log(state, "cast_magic", f"{magic_card.name} → {target_name}", result.valid)
+        else:
+            logger.log(state, "cast_magic", f"{magic_card.name}", result.valid)
+        
+        if not result.valid:
+            logger.log(state, "ERROR", f"cast_magic failed: {result.error}", False)
+        return new_state
+    
     elif action_type == "move":
         minion_id, target_pos, _ = action_data
         minion = state.get_card(minion_id)

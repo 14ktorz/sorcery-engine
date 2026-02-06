@@ -165,6 +165,39 @@ def choose_action(state: GameState) -> Tuple[str, Any]:
         for sq in our_sites:
             if validate_minion_summon(state, minion_card, sq.position, player).valid:
                 return ("cast_minion", (minion_card, sq.position, player))
+    
+    # 2.5) Try cast_magic
+    magics_in_hand = [c for c in zones.hand if c.type == CardType.MAGIC]
+    if magics_in_hand:
+        try:
+            from magic_spells import can_cast_magic_spell, get_valid_spell_targets, get_spell_targeting_info
+            from action_enumeration import can_afford_spell
+            
+            for magic_card in magics_in_hand:
+                # Check if implemented
+                if not can_cast_magic_spell(magic_card.name):
+                    continue
+                
+                # Check affordability
+                if not can_afford_spell(state, magic_card, player):
+                    continue
+                
+                # Get targeting info
+                targeting_info = get_spell_targeting_info(magic_card.name)
+                if not targeting_info:
+                    continue
+                
+                if targeting_info["requires_target"]:
+                    # Get valid targets
+                    valid_targets = get_valid_spell_targets(state, magic_card, player)
+                    if valid_targets:
+                        # Pick first valid target (simple heuristic)
+                        return ("cast_magic", (magic_card, valid_targets[0], player))
+                else:
+                    # No target required - cast it
+                    return ("cast_magic", (magic_card, None, player))
+        except ImportError:
+            pass  # Magic spells not available
 
     # 3) Try move and attack with untapped minions
     for square in state.board.squares.values():

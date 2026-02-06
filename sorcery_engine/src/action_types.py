@@ -1,83 +1,156 @@
 """
-Action Types - Formal representation of game actions
-Pure data structures representing all possible actions in the game.
-Actions contain only data (type, parameters), no logic.
+Action Types - Complete representation of ALL game actions
+Version 0.7 - Complete refactor for engine alignment
+
+PRINCIPLE: Every action the engine can execute MUST be representable.
+No implicit choices. No "pick target later". Everything explicit.
+
+Design: 
+- Action is immutable data
+- Contains ALL information needed to execute
+- No decisions left for later
+- Each valid choice = distinct Action instance
 """
 
 from dataclasses import dataclass
 from typing import Literal, Optional
-from models import Card, Position
+from enum import Enum
+
+from models import Card, Position, Location
 
 
 # ============================================================================
-# ACTION TYPE ENUM
+# ACTION TYPE ENUM - COMPLETE
 # ============================================================================
 
-ActionType = Literal[
-    "play_site",      # Avatar ability: play a site from hand
-    "cast_minion",    # Cast a minion spell
-    "move",           # Move a minion
-    "attack_unit",    # Attack an enemy unit
-    "attack_site",    # Attack an enemy site
-    "pass"            # Do nothing / end decision
-]
+class ActionType(Enum):
+    """All possible action types in the game"""
+    # Structural actions
+    PASS = "pass"
+    
+    # Site & Spell casting
+    PLAY_SITE = "play_site"
+    CAST_MINION = "cast_minion"
+    CAST_MAGIC = "cast_magic"      # NEW
+    CAST_ARTIFACT = "cast_artifact"  # NEW
+    CAST_AURA = "cast_aura"        # NEW (for future)
+    
+    # Movement
+    MOVE = "move"
+    MOVE_VERTICAL = "move_vertical"  # NEW - surface ↔ subsurface
+    
+    # Combat
+    ATTACK_UNIT = "attack_unit"
+    ATTACK_SITE = "attack_site"
+    ATTACK_AVATAR = "attack_avatar"  # NEW - explicitly attack avatar
+    
+    # Reactive (defensive)
+    DEFEND = "defend"          # NEW
+    INTERCEPT = "intercept"    # NEW (future)
+    
+    # Activated abilities
+    ACTIVATE_ABILITY = "activate_ability"  # NEW (generic)
+    USE_RANGED = "use_ranged"  # NEW - Ranged X ability
+    
+    # Artifact interactions
+    PICK_UP_ARTIFACT = "pick_up_artifact"  # NEW (future)
+    DROP_ARTIFACT = "drop_artifact"        # NEW (future)
+    
+    # Phase-specific actions
+    CHOOSE_DRAW_SOURCE = "choose_draw_source"  # NEW - atlas vs spellbook
 
 
 # ============================================================================
-# ACTION REPRESENTATION
+# ACTION REPRESENTATION - REFACTORED
 # ============================================================================
 
 @dataclass(frozen=True)
 class Action:
     """
-    Immutable representation of a game action.
-    Contains only data, no logic.
+    Immutable, complete representation of a game action.
     
-    The action type determines which fields are relevant:
-    - play_site: card, target_position
-    - cast_minion: card, target_position
-    - move: minion_id, target_position
-    - attack_unit: attacker_id, defender_id
-    - attack_site: attacker_id, target_position
-    - pass: (no additional fields)
+    Design Principles:
+    1. Everything explicit - no "choose later"
+    2. Fully specified - engine can execute immediately
+    3. Deterministic - same Action = same result
+    4. Validated - only legal actions should be created
+    
+    Fields:
+    - type: What kind of action
+    - player: Who is taking the action
+    - source_id: Card performing the action (if any)
+    - target_id: Target card/avatar (if any)
+    - position: Target board position (if any)
+    - location: Target location with region (if any)
+    - metadata: Extra action-specific data
+    
+    Examples:
+    - Cast "Zap!" targeting enemy minion:
+      Action(CAST_MAGIC, player, source_id=spell_card.id, target_id=minion.id)
+    
+    - Move minion with Airborne diagonally:
+      Action(MOVE, player, source_id=minion.id, location=Location(pos, SURFACE))
+    
+    - Defend attack with unit:
+      Action(DEFEND, player, source_id=defender.id, 
+             metadata={'attack_location': loc})
     """
     type: ActionType
     player: Literal["p1", "p2"]
     
-    # For play_site and cast_minion
-    card: Optional[Card] = None
+    # Source of action (unit/card performing it)
+    source_id: Optional[str] = None
+    source_card: Optional[Card] = None  # For playing from hand (has no ID yet)
     
-    # For move, attack_site
-    target_position: Optional[Position] = None
+    # Target of action
+    target_id: Optional[str] = None      # Target card ID
+    target_position: Optional[Position] = None  # Target position (board square)
+    target_location: Optional[Location] = None  # Target location (pos + region)
     
-    # For move, attack_unit, attack_site
-    minion_id: Optional[str] = None  # Used as attacker_id for attacks
+    # Extra action-specific data
+    metadata: dict = None
     
-    # For attack_unit
-    defender_id: Optional[str] = None
+    def __post_init__(self):
+        # Ensure metadata is dict
+        if self.metadata is None:
+            object.__setattr__(self, 'metadata', {})
     
     def __str__(self) -> str:
         """Human-readable representation"""
-        if self.type == "play_site":
-            return f"PlaySite({self.card.name} at {self.target_position})"
-        elif self.type == "cast_minion":
-            return f"CastMinion({self.card.name} at {self.target_position})"
-        elif self.type == "move":
-            return f"Move({self.minion_id} to {self.target_position})"
-        elif self.type == "attack_unit":
-            return f"AttackUnit({self.minion_id} -> {self.defender_id})"
-        elif self.type == "attack_site":
-            return f"AttackSite({self.minion_id} -> {self.target_position})"
-        else:  # pass
-            return "Pass"
+        action_str = f"{self.type.value}"
+        
+        # Add source
+        if self.source_id:
+            action_str += f"[{self.source_id[:8]}]"
+        elif self.source_card:
+            action_str += f"[{self.source_card.name}]"
+        
+        # Add target
+        if self.target_id:
+            action_str += f" -> {self.target_id[:8]}"
+        elif self.target_position:
+            action_str += f" -> {self.target_position}"
+        elif self.target_location:
+            action_str += f" -> {self.target_location}"
+        
+        # Add metadata if present
+        if self.metadata:
+            action_str += f" {self.metadata}"
+        
+        return action_str
     
     def __repr__(self) -> str:
         return self.__str__()
 
 
 # ============================================================================
-# FACTORY FUNCTIONS (optional convenience)
+# FACTORY FUNCTIONS - Updated and Extended
 # ============================================================================
+
+def make_pass_action(player: Literal["p1", "p2"]) -> Action:
+    """Create a pass action"""
+    return Action(type=ActionType.PASS, player=player)
+
 
 def make_play_site_action(
     player: Literal["p1", "p2"],
@@ -86,9 +159,9 @@ def make_play_site_action(
 ) -> Action:
     """Create a play_site action"""
     return Action(
-        type="play_site",
+        type=ActionType.PLAY_SITE,
         player=player,
-        card=site_card,
+        source_card=site_card,
         target_position=position
     )
 
@@ -100,24 +173,95 @@ def make_cast_minion_action(
 ) -> Action:
     """Create a cast_minion action"""
     return Action(
-        type="cast_minion",
+        type=ActionType.CAST_MINION,
         player=player,
-        card=minion_card,
+        source_card=minion_card,
         target_position=position
+    )
+
+
+def make_cast_magic_action(
+    player: Literal["p1", "p2"],
+    magic_card: Card,
+    target_id: Optional[str] = None
+) -> Action:
+    """
+    Create a cast_magic action with EXPLICIT target.
+    
+    Args:
+        player: Casting player
+        magic_card: Magic spell card from hand
+        target_id: Target card/avatar ID (if spell requires target)
+    
+    Returns:
+        Complete Action with all targeting info
+    """
+    return Action(
+        type=ActionType.CAST_MAGIC,
+        player=player,
+        source_card=magic_card,
+        target_id=target_id
+    )
+
+
+def make_cast_artifact_action(
+    player: Literal["p1", "p2"],
+    artifact_card: Card,
+    target_position: Optional[Position] = None,
+    target_unit_id: Optional[str] = None
+) -> Action:
+    """
+    Create a cast_artifact action.
+    
+    Artifacts can be placed at position OR equipped to unit.
+    Exactly one of target_position or target_unit_id must be set.
+    """
+    return Action(
+        type=ActionType.CAST_ARTIFACT,
+        player=player,
+        source_card=artifact_card,
+        target_position=target_position,
+        target_id=target_unit_id
     )
 
 
 def make_move_action(
     player: Literal["p1", "p2"],
-    minion_id: str,
-    position: Position
+    unit_id: str,
+    target_location: Location
 ) -> Action:
-    """Create a move action"""
+    """
+    Create a move action with EXPLICIT target location (position + region).
+    
+    This supports:
+    - Horizontal movement (same region, different position)
+    - Diagonal movement (Airborne)
+    - Multi-step movement (Movement +X)
+    """
     return Action(
-        type="move",
+        type=ActionType.MOVE,
         player=player,
-        minion_id=minion_id,
-        target_position=position
+        source_id=unit_id,
+        target_location=target_location
+    )
+
+
+def make_move_vertical_action(
+    player: Literal["p1", "p2"],
+    unit_id: str,
+    target_region: Literal["surface", "underground", "underwater"]
+) -> Action:
+    """
+    Create a vertical move action (surface ↔ subsurface).
+    
+    This is for Burrowing and Submerge keywords.
+    Position stays same, region changes.
+    """
+    return Action(
+        type=ActionType.MOVE_VERTICAL,
+        player=player,
+        source_id=unit_id,
+        metadata={'target_region': target_region}
     )
 
 
@@ -128,10 +272,10 @@ def make_attack_unit_action(
 ) -> Action:
     """Create an attack_unit action"""
     return Action(
-        type="attack_unit",
+        type=ActionType.ATTACK_UNIT,
         player=player,
-        minion_id=attacker_id,
-        defender_id=defender_id
+        source_id=attacker_id,
+        target_id=defender_id
     )
 
 
@@ -142,13 +286,100 @@ def make_attack_site_action(
 ) -> Action:
     """Create an attack_site action"""
     return Action(
-        type="attack_site",
+        type=ActionType.ATTACK_SITE,
         player=player,
-        minion_id=attacker_id,
+        source_id=attacker_id,
         target_position=site_position
     )
 
 
-def make_pass_action(player: Literal["p1", "p2"]) -> Action:
-    """Create a pass action"""
-    return Action(type="pass", player=player)
+def make_attack_avatar_action(
+    player: Literal["p1", "p2"],
+    attacker_id: str,
+    target_avatar: Literal["p1", "p2"]
+) -> Action:
+    """
+    Create an attack_avatar action.
+    
+    Explicitly target enemy avatar (not just "unit at position").
+    """
+    return Action(
+        type=ActionType.ATTACK_AVATAR,
+        player=player,
+        source_id=attacker_id,
+        metadata={'target_avatar': target_avatar}
+    )
+
+
+def make_defend_action(
+    player: Literal["p1", "p2"],
+    defender_id: str,
+    attack_location: Location,
+    keep_original_target: bool = False
+) -> Action:
+    """
+    Create a defend action.
+    
+    Args:
+        player: Defending player
+        defender_id: Unit that will defend
+        attack_location: Location of the attack to defend
+        keep_original_target: Whether original target stays in fight
+    
+    Returns:
+        Action representing the defend decision
+    """
+    return Action(
+        type=ActionType.DEFEND,
+        player=player,
+        source_id=defender_id,
+        target_location=attack_location,
+        metadata={
+            'keep_original_target': keep_original_target
+        }
+    )
+
+
+def make_use_ranged_action(
+    player: Literal["p1", "p2"],
+    shooter_id: str,
+    direction: Literal["up", "down", "left", "right"]
+) -> Action:
+    """
+    Create a use_ranged action (Ranged X keyword).
+    
+    Args:
+        player: Shooting player
+        shooter_id: Unit with Ranged
+        direction: Cardinal direction to shoot
+    
+    Returns:
+        Action representing shooting projectile
+    """
+    return Action(
+        type=ActionType.USE_RANGED,
+        player=player,
+        source_id=shooter_id,
+        metadata={'direction': direction}
+    )
+
+
+def make_choose_draw_source_action(
+    player: Literal["p1", "p2"],
+    source: Literal["atlas", "spellbook"]
+) -> Action:
+    """
+    Create a choose_draw_source action (START phase).
+    
+    Args:
+        player: Drawing player
+        source: Which deck to draw from
+    
+    Returns:
+        Action representing draw choice
+    """
+    return Action(
+        type=ActionType.CHOOSE_DRAW_SOURCE,
+        player=player,
+        metadata={'source': source}
+    )

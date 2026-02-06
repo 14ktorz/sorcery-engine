@@ -99,15 +99,22 @@ class Card:
 
 
 @dataclass
+@dataclass
 class Avatar:
     """
     Avatar card with game-specific state (pg 5)
-    Avatars have starting life, attack power, and special abilities
+    
+    Death's Door (pg 11):
+    - When life reaches 0, Avatar enters death's door
+    - Cannot gain life while at death's door
+    - Immune to damage for rest of current turn
+    - After immunity ends, any damage = death blow
     """
     card: Card
     life: int  # Current life
     max_life: int  # Starting life (also max)
-    at_deaths_door: bool = False  # When life reaches 0 (pg 11) - UNUSED in v0.2
+    at_deaths_door: bool = False  # Entered death's door (life = 0)
+    deaths_door_immunity_turn: Optional[int] = None  # Turn when entered death's door (immune that turn)
 
 
 # ============================================================================
@@ -131,15 +138,47 @@ class Position:
         return isinstance(other, Position) and self.x == other.x and self.y == other.y
 
     def is_adjacent(self, other: 'Position') -> bool:
-        """Check if positions share a border or diagonal (pg 14)"""
-        return (
-            abs(self.x - other.x) <= 1 and
-            abs(self.y - other.y) <= 1 and
-            (self.x != other.x or self.y != other.y)  # Not the same position
-        )
+        """
+        Check if positions are adjacent (share a border/edge) OR same position.
+        
+        Adjacent includes:
+        - Same position (self)
+        - Orthogonal neighbors (up, down, left, right) - shares border/edge
+        
+        Does NOT include diagonals.
+        
+        Example for position (1,1):
+        - Adjacent: (0,1), (1,0), (1,1), (2,1), (1,2)
+        - NOT adjacent: (0,0), (2,2), (0,2), (2,0)
+        
+        Rulebook pg 14: "Adjacent refers to the card's own square, and the squares 
+        that it shares a border with."
+        """
+        # Same position is considered adjacent to itself
+        if self.x == other.x and self.y == other.y:
+            return True
+        
+        # Orthogonal neighbors only (share a border/edge)
+        dx = abs(self.x - other.x)
+        dy = abs(self.y - other.y)
+        
+        # Adjacent if exactly one unit away in one direction, zero in the other
+        return (dx == 1 and dy == 0) or (dx == 0 and dy == 1)
 
     def is_nearby(self, other: 'Position') -> bool:
-        """Check if positions are within 3x3 grid including diagonals (pg 14)"""
+        """
+        Check if positions are nearby (within 3x3 grid including diagonals and self).
+        
+        Nearby includes:
+        - Same position (self)
+        - All 8 surrounding positions (including diagonals)
+        
+        Example for position (1,1):
+        - Nearby: (0,0), (0,1), (0,2), (1,0), (1,1), (1,2), (2,0), (2,1), (2,2)
+        
+        Rulebook pg 14: "Nearby refers to the card's own square, and all squares 
+        that surround it, including those diagonally."
+        """
         return abs(self.x - other.x) <= 1 and abs(self.y - other.y) <= 1
 
     def manhattan_distance(self, other: 'Position') -> int:

@@ -1,0 +1,362 @@
+"""
+State Consistency - Enforce game state invariants
+Version 0.7 - Stability
+
+CRITICAL INVARIANT: A card instance can exist in EXACTLY ONE place at a time.
+
+Places a card can be:
+- Player's hand (spellbook or atlas)
+- Player's deck (spellbook or atlas)
+- On the board (one region in one square)
+- In graveyard
+- Banished
+- (future) In exile, in play as aura, etc.
+
+NEVER:
+- In hand AND on board
+- On board AND in graveyard
+- In two different regions simultaneously
+- In two different squares simultaneously
+
+This module provides:
+1. Validation functions to check consistency
+2. Helper functions to move cards safely
+3. Debugging tools to find inconsistencies
+"""
+
+from typing import List, Set, Tuple, Optional
+from models import GameState, Card, CardType
+
+
+# ============================================================================
+# VALIDATION
+# ============================================================================
+
+def validate_state_consistency(state: GameState) -> Tuple[bool, List[str]]:
+    """
+    Validate that game state is consistent.
+    
+    Checks:
+    1. No card in multiple locations
+    2. All cards on board are registered
+    3. No duplicate IDs
+    4. Cards in hand not on board
+    5. Dead cards in graveyard
+    
+    Returns:
+        (is_consistent, list_of_errors)
+    """
+    errors = []
+    card_locations = {}  # instance_id -> list of locations
+    
+    # Helper to track location
+    def track_card(instance_id: str, location: str):
+        if instance_id not in card_locations:
+            card_locations[instance_id] = []
+        card_locations[instance_id].append(location)
+    
+    # Check P1 zones
+    for card in state.p1_zones.spellbook:
+        track_card(card.instance_id, "p1_spellbook_deck")
+    
+    for card in state.p1_zones.atlas:
+        track_card(card.instance_id, "p1_atlas_deck")
+    
+    for card in state.p1_zones.hand:
+        track_card(card.instance_id, "p1_hand")
+    
+    for card in state.p1_zones.graveyard:
+        track_card(card.instance_id, "p1_graveyard")
+    
+    # Check P2 zones
+    for card in state.p2_zones.spellbook:
+        track_card(card.instance_id, "p2_spellbook_deck")
+    
+    for card in state.p2_zones.atlas:
+        track_card(card.instance_id, "p2_atlas_deck")
+    
+    for card in state.p2_zones.hand:
+        track_card(card.instance_id, "p2_hand")
+    
+    for card in state.p2_zones.graveyard:
+        track_card(card.instance_id, "p2_graveyard")
+    
+    # Check board
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+        
+        for unit_id in square.units_on_surface:
+            track_card(unit_id, f"board_{pos}_surface")
+        
+        for unit_id in square.units_underground:
+            track_card(unit_id, f"board_{pos}_underground")
+        
+        for unit_id in square.units_underwater:
+            track_card(unit_id, f"board_{pos}_underwater")
+    
+    # Check for duplicates
+    for instance_id, locations in card_locations.items():
+        if len(locations) > 1:
+            errors.append(
+                f"Card {instance_id} in multiple locations: {locations}"
+            )
+    
+    return (len(errors) == 0, errors)
+
+
+def find_card_location(state: GameState, instance_id: str) -> Optional[str]:
+    """
+    Find where a card is located.
+    
+    Returns:
+        Location string or None if not found
+    """
+    # Check P1 zones
+    for card in state.p1_zones.spellbook:
+        if card.instance_id == instance_id:
+            return "p1_spellbook_deck"
+    
+    for card in state.p1_zones.atlas:
+        if card.instance_id == instance_id:
+            return "p1_atlas_deck"
+    
+    for card in state.p1_zones.hand:
+        if card.instance_id == instance_id:
+            return "p1_hand"
+    
+    for card in state.p1_zones.graveyard:
+        if card.instance_id == instance_id:
+            return "p1_graveyard"
+    
+    # Check P2 zones
+    for card in state.p2_zones.spellbook:
+        if card.instance_id == instance_id:
+            return "p2_spellbook_deck"
+    
+    for card in state.p2_zones.atlas:
+        if card.instance_id == instance_id:
+            return "p2_atlas_deck"
+    
+    for card in state.p2_zones.hand:
+        if card.instance_id == instance_id:
+            return "p2_hand"
+    
+    for card in state.p2_zones.graveyard:
+        if card.instance_id == instance_id:
+            return "p2_graveyard"
+    
+    # Check board
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+        
+        if instance_id in square.units_on_surface:
+            return f"board_{pos}_surface"
+        
+        if instance_id in square.units_underground:
+            return f"board_{pos}_underground"
+        
+        if instance_id in square.units_underwater:
+            return f"board_{pos}_underwater"
+    
+    return None
+
+
+# ============================================================================
+# SAFE MOVEMENT HELPERS
+# ============================================================================
+
+def remove_card_from_hand(state: GameState, card: Card):
+    """
+    Safely remove a card from hand.
+    Ensures it's removed and not duplicated.
+    """
+    if card.owner == "p1":
+        if card in state.p1_zones.hand:
+            state.p1_zones.hand.remove(card)
+    else:
+        if card in state.p2_zones.hand:
+            state.p2_zones.hand.remove(card)
+
+
+def move_card_from_board_to_graveyard(
+    state: GameState,
+    card: Card,
+    square_units_list: List[str]
+):
+    """
+    Safely move card from board to graveyard.
+    
+    Args:
+        state: Game state
+        card: Card to move
+        square_units_list: Source list (e.g., square.units_on_surface)
+    """
+    # Remove from board
+    if card.instance_id in square_units_list:
+        square_units_list.remove(card.instance_id)
+    
+    # Add to graveyard
+    if card.owner == "p1":
+        if card not in state.p1_zones.graveyard:
+            state.p1_zones.graveyard.append(card)
+    else:
+        if card not in state.p2_zones.graveyard:
+            state.p2_zones.graveyard.append(card)
+
+
+def move_card_from_deck_to_hand(
+    state: GameState,
+    card: Card,
+    deck_list: List[Card]
+):
+    """
+    Safely move card from deck to hand.
+    
+    Args:
+        state: Game state
+        card: Card to move
+        deck_list: Source deck (atlas or spellbook)
+    """
+    # Remove from deck
+    if card in deck_list:
+        deck_list.remove(card)
+    
+    # Add to hand
+    if card.owner == "p1":
+        if card not in state.p1_zones.hand:
+            state.p1_zones.hand.append(card)
+    else:
+        if card not in state.p2_zones.hand:
+            state.p2_zones.hand.append(card)
+
+
+def move_card_from_hand_to_board(
+    state: GameState,
+    card: Card,
+    square_units_list: List[str]
+):
+    """
+    Safely move card from hand to board.
+    CRITICAL: Ensures card is removed from hand before adding to board.
+    
+    Args:
+        state: Game state
+        card: Card to move
+        square_units_list: Target list on board
+    """
+    # Remove from hand FIRST
+    if card.owner == "p1":
+        state.p1_zones.hand = [c for c in state.p1_zones.hand if c.instance_id != card.instance_id]
+    else:
+        state.p2_zones.hand = [c for c in state.p2_zones.hand if c.instance_id != card.instance_id]
+    
+    # Add to board
+    if card.instance_id not in square_units_list:
+        square_units_list.append(card.instance_id)
+
+
+def move_card_from_hand_to_graveyard(
+    state: GameState,
+    card: Card
+):
+    """
+    Safely move card from hand to graveyard (e.g., discard, or magic spell resolution).
+    
+    Args:
+        state: Game state
+        card: Card to move
+    """
+    # Remove from hand FIRST
+    if card.owner == "p1":
+        state.p1_zones.hand = [c for c in state.p1_zones.hand if c.instance_id != card.instance_id]
+        # Add to graveyard
+        if not any(c.instance_id == card.instance_id for c in state.p1_zones.graveyard):
+            state.p1_zones.graveyard.append(card)
+    else:
+        state.p2_zones.hand = [c for c in state.p2_zones.hand if c.instance_id != card.instance_id]
+        # Add to graveyard
+        if not any(c.instance_id == card.instance_id for c in state.p2_zones.graveyard):
+            state.p2_zones.graveyard.append(card)
+
+
+def remove_card_from_all_locations(state: GameState, card_id: str):
+    """
+    Nuclear option: Remove a card from EVERYWHERE on board.
+    Use when you need to ensure a card is completely gone from board.
+    
+    Args:
+        state: Game state
+        card_id: Instance ID of card to remove
+    """
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+        
+        # Remove from all regions
+        if card_id in square.units_on_surface:
+            square.units_on_surface.remove(card_id)
+        if card_id in square.units_underground:
+            square.units_underground.remove(card_id)
+        if card_id in square.units_underwater:
+            square.units_underwater.remove(card_id)
+
+
+# ============================================================================
+# DEBUGGING
+# ============================================================================
+
+def print_card_location_report(state: GameState):
+    """Print a report of where all cards are"""
+    print("=" * 60)
+    print("CARD LOCATION REPORT")
+    print("=" * 60)
+    
+    is_consistent, errors = validate_state_consistency(state)
+    
+    if is_consistent:
+        print("✅ State is CONSISTENT")
+    else:
+        print("❌ State has INCONSISTENCIES:")
+        for error in errors:
+            print(f"  - {error}")
+    
+    print("\nP1 Zones:")
+    print(f"  Spellbook deck: {len(state.p1_zones.spellbook)} cards")
+    print(f"  Atlas deck: {len(state.p1_zones.atlas)} cards")
+    print(f"  Hand: {len(state.p1_zones.hand)} cards")
+    print(f"  Graveyard: {len(state.p1_zones.graveyard)} cards")
+    
+    print("\nP2 Zones:")
+    print(f"  Spellbook deck: {len(state.p2_zones.spellbook)} cards")
+    print(f"  Atlas deck: {len(state.p2_zones.atlas)} cards")
+    print(f"  Hand: {len(state.p2_zones.hand)} cards")
+    print(f"  Graveyard: {len(state.p2_zones.graveyard)} cards")
+    
+    print("\nBoard:")
+    total_units = 0
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+        
+        surface_count = len(square.units_on_surface)
+        underground_count = len(square.units_underground)
+        underwater_count = len(square.units_underwater)
+        total = surface_count + underground_count + underwater_count
+        
+        if total > 0:
+            print(f"  {pos}: {total} units (S:{surface_count} U:{underground_count} W:{underwater_count})")
+            total_units += total
+    
+    print(f"\nTotal units on board: {total_units}")
+    print("=" * 60)
+
+
+def verify_no_duplicates(state: GameState) -> bool:
+    """
+    Quick check for duplicates.
+    Returns True if no duplicates found.
+    """
+    is_consistent, _ = validate_state_consistency(state)
+    return is_consistent

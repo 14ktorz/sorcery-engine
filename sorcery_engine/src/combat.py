@@ -6,9 +6,10 @@ Extends basic combat from actions.py with:
 - Strike First mechanics
 - Lethal damage
 - Airborne targeting restrictions
+- Defend triggered ability (v0.5)
 - Multiple combatants (future)
 
-Version: 0.3
+Version: 0.5
 """
 
 from typing import List, Tuple, Optional
@@ -456,14 +457,144 @@ TODO - Future Combat Features:
    - Hit first enemy in path
    - Damage friend and foe
 
-4. Defend/Intercept Integration
-   - Movement during defend
-   - Target removal options
-   - Multiple defenders
-
-5. Combat Triggers
+4. Combat Triggers
    - Genesis (when enters realm)
    - Deathrite (when dies)
    - Strike triggers
    - Damage triggers
 """
+
+
+# ============================================================================
+# DEFEND INTEGRATION (v0.5)
+# ============================================================================
+
+def create_defend_window(
+    state: GameState,
+    attacker_id: str,
+    target_id: Optional[str],
+    attack_location,
+    defending_player: str
+) -> dict:
+    """
+    Create a defend window for opponent to respond to attack.
+    
+    This is called BEFORE combat resolution to allow defenders.
+    Returns a defend opportunity that the game runner can use
+    to prompt for defend decisions.
+    
+    Args:
+        state: Current game state
+        attacker_id: Unit attacking
+        target_id: Target unit/site (None for site)
+        attack_location: Location of attack
+        defending_player: Player who can defend
+    
+    Returns:
+        Dict with defend window data
+    """
+    try:
+        from defend import create_defend_opportunity, get_defenders_in_range
+        
+        opportunity = create_defend_opportunity(
+            state,
+            attack_location,
+            target_id,
+            defending_player
+        )
+        
+        return {
+            "has_defenders": len(opportunity["available_defenders"]) > 0,
+            "opportunity": opportunity,
+            "attacker_id": attacker_id
+        }
+    except ImportError:
+        # Defend module not available yet
+        return {
+            "has_defenders": False,
+            "opportunity": None,
+            "attacker_id": attacker_id
+        }
+
+
+def execute_attack_with_defenders(
+    state: GameState,
+    attacker_id: str,
+    original_target_id: Optional[str],
+    defender_ids: List[str],
+    remove_original_target: bool,
+    player: str
+) -> Tuple[GameState, ValidationResult, List[str]]:
+    """
+    Execute an attack after defenders have been chosen.
+    
+    Steps:
+    1. Move all defenders to attack location
+    2. Remove original target if chosen
+    3. Resolve combat with all participants
+    
+    Args:
+        state: Current game state
+        attacker_id: Attacking unit
+        original_target_id: Original target (may be removed)
+        defender_ids: List of defending units
+        remove_original_target: Whether to remove original target
+        player: Attacking player
+    
+    Returns:
+        (new_state, validation_result, log_messages)
+    """
+    new_state = state
+    all_logs = []
+    
+    # Apply defenders
+    if defender_ids:
+        try:
+            from defend import apply_defenders_to_combat
+            import movement
+            
+            attacker_loc = movement.get_card_location(state, attacker_id)
+            
+            new_state, defend_logs = apply_defenders_to_combat(
+                new_state,
+                attacker_id,
+                defender_ids,
+                attacker_loc,
+                remove_original_target
+            )
+            all_logs.extend(defend_logs)
+        except ImportError:
+            all_logs.append("Defend system not available")
+    
+    # Build combatants list
+    combatants = [attacker_id] + defender_ids
+    if original_target_id and not remove_original_target:
+        combatants.append(original_target_id)
+    
+    # Execute combat
+    if len(combatants) == 2:
+        # Simple 1v1
+        new_state, result, combat_logs = execute_attack_with_keywords(
+            new_state,
+            attacker_id,
+            combatants[1],
+            player
+        )
+        all_logs.extend(combat_logs)
+        return new_state, result, all_logs
+    else:
+        # Multiple combatants - TODO: Implement proper multi-combat
+        all_logs.append(f"Multi-combat with {len(combatants)} units")
+        # For now, just do attacker vs first defender
+        if len(defender_ids) > 0:
+            new_state, result, combat_logs = execute_attack_with_keywords(
+                new_state,
+                attacker_id,
+                defender_ids[0],
+                player
+            )
+            all_logs.extend(combat_logs)
+            return new_state, result, all_logs
+        else:
+            return new_state, ValidationResult.ok(), all_logs
+

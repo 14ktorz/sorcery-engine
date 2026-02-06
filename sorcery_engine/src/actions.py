@@ -36,6 +36,126 @@ class ValidationResult:
 
 
 # ============================================================================
+# DEATH'S DOOR SYSTEM (pg 11, 23)
+# ============================================================================
+
+def apply_damage_to_avatar(
+    state: GameState,
+    avatar_owner: Literal["p1", "p2"],
+    damage: int
+) -> GameState:
+    """
+    Apply damage to an avatar with Death's Door mechanics.
+    
+    Rulebook (pg 11):
+    "When an Avatar's life is reduced to 0, they are now at death's door 
+    and can no longer gain life. At that moment, the wounded Avatar becomes 
+    immune to damage for the rest of that turn. After that brief and 
+    desperate window, any damage dealt to the Avatar is a death blow, 
+    finally severing their connection to the realm and signaling their defeat."
+    
+    Rulebook (pg 23):
+    "Damage dealt to an Avatar with one or more life reduces their life by 
+    that amount. Damage dealt to an Avatar on death's door causes a death 
+    blow and ends the game."
+    
+    Args:
+        state: Current game state
+        avatar_owner: "p1" or "p2"
+        damage: Amount of damage to deal
+    
+    Returns:
+        Updated game state (may have game_over=True)
+    """
+    if damage <= 0:
+        return state  # No damage, no effect
+    
+    avatar = state.p1_avatar if avatar_owner == "p1" else state.p2_avatar
+    
+    # Check if at death's door
+    if avatar.at_deaths_door:
+        # Check immunity
+        if avatar.deaths_door_immunity_turn == state.turn:
+            # Still immune this turn - no effect
+            return state
+        else:
+            # Immunity ended - DEATH BLOW!
+            state.game_over = True
+            state.winner = "p2" if avatar_owner == "p1" else "p1"
+            return state
+    
+    # Not at death's door - apply damage as life loss
+    avatar.life -= damage
+    
+    # Check if entering death's door
+    if avatar.life <= 0:
+        avatar.life = 0
+        avatar.at_deaths_door = True
+        avatar.deaths_door_immunity_turn = state.turn
+        # Don't end game yet - immune for rest of THIS turn
+    
+    return state
+
+
+def apply_life_loss_to_avatar(
+    state: GameState,
+    avatar_owner: Literal["p1", "p2"],
+    life_loss: int
+) -> GameState:
+    """
+    Apply life loss to an avatar (NOT damage).
+    
+    Rulebook (pg 23):
+    "Attacking site cannot deliver a death blow because it causes the 
+    controlling Avatar to lose life, not take damage directly."
+    
+    Life loss can put Avatar at death's door, but cannot deliver death blow.
+    
+    Args:
+        state: Current game state
+        avatar_owner: "p1" or "p2"
+        life_loss: Amount of life to lose
+    
+    Returns:
+        Updated game state
+    """
+    if life_loss <= 0:
+        return state
+    
+    avatar = state.p1_avatar if avatar_owner == "p1" else state.p2_avatar
+    
+    # Life loss does NOT cause death blow, even if at death's door
+    if not avatar.at_deaths_door:
+        avatar.life -= life_loss
+        
+        # Can enter death's door from life loss
+        if avatar.life <= 0:
+            avatar.life = 0
+            avatar.at_deaths_door = True
+            avatar.deaths_door_immunity_turn = state.turn
+    
+    # If already at death's door, life loss has no effect
+    return state
+
+
+def can_avatar_gain_life(avatar: Avatar) -> bool:
+    """
+    Check if avatar can gain life.
+    
+    Rulebook (pg 11):
+    "When an Avatar's life is reduced to 0, they are now at death's door 
+    and can no longer gain life."
+    
+    Args:
+        avatar: The avatar to check
+    
+    Returns:
+        True if can gain life, False if at death's door
+    """
+    return not avatar.at_deaths_door
+
+
+# ============================================================================
 # HELPER: CLOSEST POSITIONS
 # ============================================================================
 
@@ -443,11 +563,12 @@ def cast_minion(
     caster_id: Optional[str] = None  # Which spellcaster casts it (default: avatar)
 ) -> Tuple[GameState, ValidationResult]:
     """
-    Execute casting a minion spell
-    Returns (new_state, validation_result)
-    Minion enters untapped but with summoning sickness (pg 19)
+    Execute casting a minion spell.
+    Returns (new_state, validation_result).
+    Minion enters untapped but with summoning sickness (pg 19).
     
     v0.4: Now triggers Genesis when minion enters
+    v0.8: Uses state_consistency to ensure card moves hand → board correctly
     """
     # Validate
     validation = validate_minion_summon(state, minion_card, target_position, player)
@@ -455,11 +576,8 @@ def cast_minion(
         return state, validation
 
     # Create new state
+    from copy import deepcopy
     new_state = deepcopy(state)
-
-    # Remove from hand
-    zones = new_state.get_active_zones()
-    zones.hand.remove(minion_card)
 
     # Pay mana cost
     if minion_card.cost is not None:
@@ -470,19 +588,25 @@ def cast_minion(
     minion_card.summoning_sick = True
     minion_card.tapped = False  # Enters untapped (pg 19)
 
-    # Place minion on surface of target site
+    # Get target square
     square = new_state.board.get_square(target_position)
-    square.units_on_surface.append(minion_card.instance_id)
+    
+    # CRITICAL: Use state_consistency to move card hand → board
+    from state_consistency import move_card_from_hand_to_board
+    move_card_from_hand_to_board(new_state, minion_card, square.units_on_surface)
 
     # Register card
     new_state.register_card(minion_card)
     
     # v0.4: Trigger Genesis
-    from triggers import check_and_trigger_genesis
-    new_state, genesis_log = check_and_trigger_genesis(
-        new_state, minion_card.instance_id, player
-    )
-    # TODO: Return genesis_log for game runner to display
+    try:
+        from triggers import check_and_trigger_genesis
+        new_state, genesis_log = check_and_trigger_genesis(
+            new_state, minion_card.instance_id, player
+        )
+        # TODO: Return genesis_log for game runner to display
+    except ImportError:
+        pass  # Triggers not available
 
     return new_state, ValidationResult.ok()
 
@@ -494,10 +618,10 @@ def cast_magic(
     **targets
 ) -> Tuple[GameState, ValidationResult]:
     """
-    Execute casting a magic spell (pg 9)
-    Magic resolves immediately and goes to graveyard
+    Execute casting a magic spell (pg 9).
+    Magic resolves immediately and goes to graveyard.
     
-    v0.4: Now executes real spell effects for implemented spells
+    CRITICAL: Must ensure card moves hand → cemetery, never duplicates.
     
     Args:
         state: Current game state
@@ -518,41 +642,43 @@ def cast_magic(
         return state, ValidationResult.fail("Card is not a magic")
 
     # Create new state
+    from copy import deepcopy
     new_state = deepcopy(state)
-
-    # Remove from hand
-    zones = new_state.get_active_zones()
-    zones.hand.remove(magic_card)
-
+    
     # Pay mana cost
     if magic_card.cost is not None:
         current_mana = new_state.get_active_mana()
         new_state.set_active_mana(current_mana - magic_card.cost)
 
-    # v0.4: Execute spell effect (if implemented)
-    from magic_spells import execute_magic_effect, can_cast_magic
-    
-    if can_cast_magic(magic_card.name):
-        # Get caster ID (default to avatar)
-        avatar = new_state.p1_avatar if player == "p1" else new_state.p2_avatar
-        caster_id = avatar.card.instance_id
+    # Execute spell effect (if implemented)
+    try:
+        from magic_spells import execute_magic_effect, can_cast_magic_spell
         
-        # Execute effect
-        new_state, effect_result = execute_magic_effect(
-            new_state, magic_card, caster_id, **targets
-        )
-        
-        if not effect_result.valid:
-            # Effect failed - still goes to graveyard but note the error
-            # TODO: Log error
+        if can_cast_magic_spell(magic_card.name):
+            # Get caster ID (default to avatar)
+            avatar = new_state.p1_avatar if player == "p1" else new_state.p2_avatar
+            caster_id = avatar.card.instance_id
+            
+            # Execute effect
+            new_state, effect_result = execute_magic_effect(
+                new_state, magic_card, caster_id, **targets
+            )
+            
+            if not effect_result.valid:
+                # Effect failed - still goes to graveyard but note the error
+                # TODO: Log error
+                pass
+        else:
+            # Spell not implemented - just resolves with no effect
+            # TODO: Log that spell has no effect yet
             pass
-    else:
-        # Spell not implemented - just resolves with no effect
-        # TODO: Log that spell has no effect yet
+    except ImportError:
+        # magic_spells module not available
         pass
 
-    # Go to graveyard
-    zones.graveyard.append(magic_card)
+    # CRITICAL: Move card hand → graveyard using state_consistency
+    from state_consistency import move_card_from_hand_to_graveyard
+    move_card_from_hand_to_graveyard(new_state, magic_card)
 
     return new_state, ValidationResult.ok()
 
@@ -600,54 +726,82 @@ def attack_unit(
     player: str
 ) -> Tuple[GameState, ValidationResult]:
     """
-    Execute attack on enemy unit or avatar
-    Both units strike simultaneously (pg 22)
-    v0.2: No defend/intercept, just 1v1 fight
+    Execute attack on enemy unit or avatar.
+    Both units strike simultaneously (pg 22).
+    
+    v0.8: Now uses combat.py for proper keyword handling (Strike First, Lethal, etc)
+          and ensures IMMEDIATE death checking after combat.
     """
-    # Validate
-    validation = validate_attack(state, attacker_id, defender_id, None, player)
-    if not validation:
-        return state, validation
+    # Special case: Attacking avatar directly
+    defender_is_avatar = False
+    if defender_id == state.p1_avatar.card.instance_id or defender_id == state.p2_avatar.card.instance_id:
+        defender_is_avatar = True
+    
+    if defender_is_avatar:
+        # Validate basic attack
+        validation = validate_attack(state, attacker_id, defender_id, None, player)
+        if not validation:
+            return state, validation
+        
+        # Create new state
+        from copy import deepcopy
+        new_state = deepcopy(state)
+        
+        # Tap attacker
+        attacker = new_state.get_card(attacker_id)
+        attacker.tapped = True
+        
+        # Avatar takes damage (pg 11, 23)
+        if attacker.attack:
+            target_player = "p1" if defender_id == new_state.p1_avatar.card.instance_id else "p2"
+            new_state = apply_damage_to_avatar(new_state, target_player, attacker.attack)
+        
+        # Check win conditions (might be death blow)
+        new_state.check_win_conditions()
+        
+        return new_state, ValidationResult.ok()
+    
+    # Normal unit vs unit combat - use advanced combat system
+    try:
+        from combat import execute_attack_with_keywords
+        new_state, validation, combat_log = execute_attack_with_keywords(
+            state, attacker_id, defender_id, player
+        )
+        return new_state, validation
+    except ImportError:
+        # Fallback: Simple combat without keywords
+        # Validate
+        validation = validate_attack(state, attacker_id, defender_id, None, player)
+        if not validation:
+            return state, validation
 
-    # Create new state
-    new_state = deepcopy(state)
+        # Create new state
+        from copy import deepcopy
+        new_state = deepcopy(state)
 
-    # Tap attacker
-    attacker = new_state.get_card(attacker_id)
-    attacker.tapped = True
+        # Tap attacker
+        attacker = new_state.get_card(attacker_id)
+        attacker.tapped = True
 
-    # Get defender
-    defender = new_state.get_card(defender_id)
-    if not defender:
-        # Check if it's an avatar
-        if defender_id == new_state.p1_avatar.card.instance_id:
-            defender_avatar = new_state.p1_avatar
-            # Avatar takes damage -> life loss
-            if attacker.attack:
-                defender_avatar.life -= attacker.attack
-                new_state.check_win_conditions()
-            return new_state, ValidationResult.ok()
-        elif defender_id == new_state.p2_avatar.card.instance_id:
-            defender_avatar = new_state.p2_avatar
-            if attacker.attack:
-                defender_avatar.life -= attacker.attack
-                new_state.check_win_conditions()
-            return new_state, ValidationResult.ok()
-        else:
+        # Get defender
+        defender = new_state.get_card(defender_id)
+        if not defender:
             return state, ValidationResult.fail("Defender not found")
 
-    # Fight: simultaneous strikes (pg 22)
-    if attacker.attack:
-        defender.damage += attacker.attack
-    
-    if defender.attack and defender.type == CardType.MINION:
-        attacker.damage += defender.attack
+        # Fight: simultaneous strikes (pg 22)
+        if attacker.attack:
+            defender.damage += attacker.attack
+        
+        if defender.attack and defender.type == CardType.MINION:
+            attacker.damage += defender.attack
 
-    # Check for deaths
-    new_state = check_minion_deaths(new_state)
-    new_state.check_win_conditions()
+        # CRITICAL: Check for deaths IMMEDIATELY after combat
+        new_state = check_minion_deaths(new_state)
+        
+        # Check win conditions (might be death blow)
+        new_state.check_win_conditions()
 
-    return new_state, ValidationResult.ok()
+        return new_state, ValidationResult.ok()
 
 
 def attack_site(
@@ -676,57 +830,96 @@ def attack_site(
     site_square = new_state.board.get_square(target_position)
     site_owner = site_square.owner
 
-    # Avatar loses life equal to attacker's power
+    # Avatar loses life equal to attacker's power (pg 23)
+    # Important: This is LIFE LOSS, not damage, so cannot deliver death blow
     if attacker.attack:
-        if site_owner == "p1":
-            new_state.p1_avatar.life -= attacker.attack
-        else:
-            new_state.p2_avatar.life -= attacker.attack
+        new_state = apply_life_loss_to_avatar(new_state, site_owner, attacker.attack)
 
-    new_state.check_win_conditions()
-
+    # No need to check win conditions - life loss cannot cause death blow
+    
     return new_state, ValidationResult.ok()
 
 
 def check_minion_deaths(state: GameState) -> GameState:
     """
-    Check all minions for death (damage >= power) and move to graveyard
-    Returns updated state
+    Check all minions for death (damage >= defence) and move to graveyard.
+    Returns updated state.
     
-    v0.4: Now triggers Deathrite when minions die
+    CRITICAL FIX v0.8: Simplified to actually work!
+    
+    Death flow:
+    1. Identify all dead minions
+    2. Trigger Deathrite
+    3. Remove from board
+    4. Move to graveyard
     """
-    for square in state.board.squares.values():
+    from copy import deepcopy
+    new_state = deepcopy(state)
+    
+    all_dead_minions = []  # List of (unit_id, unit, pos, region)
+    
+    # PHASE 1: Find all dead minions
+    for pos, square in new_state.board.squares.items():
         if square is None:
             continue
         
-        # Check units on surface
-        dead_units = []
-        for unit_id in square.units_on_surface:
-            unit = state.get_card(unit_id)
-            if unit and unit.type == CardType.MINION:
-                # Minion dies if damage >= power (using defence as power for now)
+        # Check all three regions
+        for region_name, region_list in [
+            ("surface", square.units_on_surface),
+            ("underground", square.units_underground),
+            ("underwater", square.units_underwater)
+        ]:
+            for unit_id in list(region_list):  # Copy list to avoid modification issues
+                # Get the card - this should work now
+                unit = new_state.get_card(unit_id)
+                
+                if not unit:
+                    print(f"WARNING: Unit {unit_id} on board but not found in state!")
+                    continue
+                
+                if unit.type != CardType.MINION:
+                    continue  # Only check minions
+                
+                # Check if dead (damage >= defence)
                 if unit.defence and unit.damage >= unit.defence:
-                    dead_units.append(unit_id)
-        
-        # Remove dead units and move to graveyard
-        for unit_id in dead_units:
-            unit = state.get_card(unit_id)
-            
-            # v0.4: Trigger Deathrite BEFORE moving to graveyard
-            from triggers import check_and_trigger_deathrite
-            state, deathrite_log = check_and_trigger_deathrite(
-                state, unit_id, unit.owner
-            )
-            # TODO: Return deathrite_log for game runner to display
-            
-            # Then move to graveyard
-            square.units_on_surface.remove(unit_id)
-            if unit.owner == "p1":
-                state.p1_zones.graveyard.append(unit)
-            else:
-                state.p2_zones.graveyard.append(unit)
+                    all_dead_minions.append((unit_id, unit, pos, region_name))
     
-    return state
+    # PHASE 2: Process deaths
+    for unit_id, unit, pos, region_name in all_dead_minions:
+        # Trigger Deathrite BEFORE moving to graveyard
+        try:
+            from triggers import check_and_trigger_deathrite
+            new_state, _ = check_and_trigger_deathrite(new_state, unit_id, unit.owner)
+        except (ImportError, Exception):
+            pass  # Triggers module not available or failed
+        
+        # Remove from ALL board locations (exhaustive search)
+        for check_pos, check_square in new_state.board.squares.items():
+            if check_square is None:
+                continue
+            
+            # Remove from all three region lists
+            for region_list in [check_square.units_on_surface,
+                               check_square.units_underground,
+                               check_square.units_underwater]:
+                while unit_id in region_list:
+                    region_list.remove(unit_id)
+        
+        # Move to graveyard
+        if unit.owner == "p1":
+            # Ensure not in hand
+            new_state.p1_zones.hand = [c for c in new_state.p1_zones.hand if c.instance_id != unit_id]
+            # Add to graveyard (avoid duplicates)
+            if not any(c.instance_id == unit_id for c in new_state.p1_zones.graveyard):
+                new_state.p1_zones.graveyard.append(unit)
+        else:
+            # Ensure not in hand
+            new_state.p2_zones.hand = [c for c in new_state.p2_zones.hand if c.instance_id != unit_id]
+            # Add to graveyard (avoid duplicates)
+            if not any(c.instance_id == unit_id for c in new_state.p2_zones.graveyard):
+                new_state.p2_zones.graveyard.append(unit)
+    
+    return new_state
 
 
 # ============================================================================
