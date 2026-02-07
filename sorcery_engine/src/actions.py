@@ -1,7 +1,7 @@
-"""
+﻿"""
 Sorcery: Contested Realm - Game Actions
 Pure functions that validate and execute game actions
-Version 0.2 - Added movement, combat, death/win conditions
+
 """
 
 from typing import Optional, Tuple, List, Literal
@@ -11,7 +11,6 @@ from models import (
     GameState, Card, CardType, Phase, Position, SiteSquare,
     Region, Avatar, Thresholds
 )
-
 
 # ============================================================================
 # VALIDATION RESULT
@@ -33,7 +32,6 @@ class ValidationResult:
 
     def __bool__(self):
         return self.valid
-
 
 # ============================================================================
 # DEATH'S DOOR SYSTEM (pg 11, 23)
@@ -96,7 +94,6 @@ def apply_damage_to_avatar(
     
     return state
 
-
 def apply_life_loss_to_avatar(
     state: GameState,
     avatar_owner: Literal["p1", "p2"],
@@ -137,7 +134,6 @@ def apply_life_loss_to_avatar(
     # If already at death's door, life loss has no effect
     return state
 
-
 def can_avatar_gain_life(avatar: Avatar) -> bool:
     """
     Check if avatar can gain life.
@@ -153,7 +149,6 @@ def can_avatar_gain_life(avatar: Avatar) -> bool:
         True if can gain life, False if at death's door
     """
     return not avatar.at_deaths_door
-
 
 # ============================================================================
 # HELPER: CLOSEST POSITIONS
@@ -179,7 +174,6 @@ def find_closest_void_to_avatar(state: GameState, player: Literal["p1", "p2"]) -
     
     # Return all positions at minimum distance
     return [pos for pos, dist in distances if dist == min_distance]
-
 
 # ============================================================================
 # SITE PLACEMENT VALIDATION (pg 20)
@@ -224,7 +218,6 @@ def validate_site_placement(
     return ValidationResult.fail(
         f"Position must be adjacent to a controlled site"
     )
-
 
 # ============================================================================
 # SPELL CASTING VALIDATION (pg 17-19)
@@ -274,7 +267,6 @@ def validate_spell_cast(
 
     return ValidationResult.ok()
 
-
 # ============================================================================
 # MINION SUMMONING VALIDATION (pg 19)
 # ============================================================================
@@ -312,7 +304,6 @@ def validate_minion_summon(
 
     return ValidationResult.ok()
 
-
 # ============================================================================
 # AVATAR SITE PLACEMENT (pg 20)
 # ============================================================================
@@ -324,7 +315,7 @@ def validate_avatar_play_site(
     player: str
 ) -> ValidationResult:
     """
-    Validate Avatar's "Tap → Play or draw a site" ability
+    Validate Avatar's "Tap â†’ Play or draw a site" ability
     Requirements (pg 20):
     - Must be active player
     - Must be in main phase
@@ -358,7 +349,6 @@ def validate_avatar_play_site(
     # Validate placement
     return validate_site_placement(state, target_position, player)
 
-
 # ============================================================================
 # MOVEMENT VALIDATION (pg 21)
 # ============================================================================
@@ -370,7 +360,7 @@ def validate_move(
     player: str
 ) -> ValidationResult:
     """
-    Validate a basic 1-step movement (surface only, v0.2)
+    Validate a basic 1-step movement (surface only, current)
     Requirements:
     - Must be your turn
     - Must be main phase  
@@ -409,12 +399,11 @@ def validate_move(
     if not current_pos.is_adjacent(target_position):
         return ValidationResult.fail("Target not adjacent")
     
-    # Check target has a site (v0.2: surface only)
+    # Check target has a site (surface only)
     if state.board.is_void(target_position):
         return ValidationResult.fail("Cannot move to void")
     
     return ValidationResult.ok()
-
 
 # ============================================================================
 # ATTACK VALIDATION (pg 22)
@@ -485,7 +474,7 @@ def validate_attack(
             target_pos = state.board.find_minion_position(target_id)
             if target_pos != attacker_pos:
                 return ValidationResult.fail("Target not at same location")
-        # Avatars don't have positions in v0.2, can attack from anywhere
+        # Avatars don't have positions in current, can attack from anywhere
     
     elif target_position:
         # Attacking a site
@@ -505,7 +494,6 @@ def validate_attack(
         return ValidationResult.fail("Must specify target")
     
     return ValidationResult.ok()
-
 
 # ============================================================================
 # GAME ACTIONS (State Transformations)
@@ -554,7 +542,6 @@ def play_site(
 
     return new_state, ValidationResult.ok()
 
-
 def cast_minion(
     state: GameState,
     minion_card: Card,
@@ -567,8 +554,8 @@ def cast_minion(
     Returns (new_state, validation_result).
     Minion enters untapped but with summoning sickness (pg 19).
     
-    v0.4: Now triggers Genesis when minion enters
-    v0.8: Uses state_consistency to ensure card moves hand → board correctly
+    Now triggers Genesis when minion enters
+    Uses state_consistency to ensure card moves hand â†’ board correctly
     """
     # Validate
     validation = validate_minion_summon(state, minion_card, target_position, player)
@@ -591,14 +578,14 @@ def cast_minion(
     # Get target square
     square = new_state.board.get_square(target_position)
     
-    # CRITICAL: Use state_consistency to move card hand → board
+    # CRITICAL: Use state_consistency to move card hand â†’ board
     from state_consistency import move_card_from_hand_to_board
     move_card_from_hand_to_board(new_state, minion_card, square.units_on_surface)
 
     # Register card
     new_state.register_card(minion_card)
     
-    # v0.4: Trigger Genesis
+    # Trigger Genesis
     try:
         from triggers import check_and_trigger_genesis
         new_state, genesis_log = check_and_trigger_genesis(
@@ -610,7 +597,6 @@ def cast_minion(
 
     return new_state, ValidationResult.ok()
 
-
 def cast_magic(
     state: GameState,
     magic_card: Card,
@@ -620,15 +606,15 @@ def cast_magic(
     """
     Execute casting a magic spell (pg 9).
     Magic resolves immediately and goes to graveyard.
-    
-    CRITICAL: Must ensure card moves hand → cemetery, never duplicates.
-    
+
+    CRITICAL: Must ensure card moves hand -> cemetery, never duplicates.
+
     Args:
         state: Current game state
         magic_card: The magic card being cast
         player: Player casting the spell
         **targets: Target parameters (e.g., target_unit_id="minion123")
-    
+
     Returns:
         (new_state, validation_result)
     """
@@ -641,47 +627,62 @@ def cast_magic(
     if magic_card.type != CardType.MAGIC:
         return state, ValidationResult.fail("Card is not a magic")
 
-    # Create new state
+    try:
+        from magic_spells import (
+            can_cast_magic_spell,
+            execute_magic_effect,
+            get_spell_targeting_info,
+        )
+    except ImportError as exc:
+        return state, ValidationResult.fail(f"Magic system unavailable: {exc}")
+
+    if not can_cast_magic_spell(magic_card.name):
+        return state, ValidationResult.fail(
+            f"Magic spell '{magic_card.name}' not implemented yet (cast disabled)"
+        )
+
+    normalized_targets = dict(targets)
+    targeting_info = get_spell_targeting_info(magic_card.name)
+    if targeting_info and targeting_info.get("requires_target"):
+        target_type = targeting_info.get("target_type")
+        if (
+            target_type == "minion"
+            and "target_minion_id" not in normalized_targets
+            and "target_unit_id" in normalized_targets
+        ):
+            normalized_targets["target_minion_id"] = normalized_targets.pop("target_unit_id")
+        elif (
+            target_type == "unit"
+            and "target_unit_id" not in normalized_targets
+            and "target_minion_id" in normalized_targets
+        ):
+            normalized_targets["target_unit_id"] = normalized_targets.pop("target_minion_id")
+
+    # Create new state only after confirming this cast is currently supported.
     from copy import deepcopy
     new_state = deepcopy(state)
-    
-    # Pay mana cost
+
+    # Pay mana cost.
     if magic_card.cost is not None:
         current_mana = new_state.get_active_mana()
         new_state.set_active_mana(current_mana - magic_card.cost)
 
-    # Execute spell effect (if implemented)
-    try:
-        from magic_spells import execute_magic_effect, can_cast_magic_spell
-        
-        if can_cast_magic_spell(magic_card.name):
-            # Get caster ID (default to avatar)
-            avatar = new_state.p1_avatar if player == "p1" else new_state.p2_avatar
-            caster_id = avatar.card.instance_id
-            
-            # Execute effect
-            new_state, effect_result = execute_magic_effect(
-                new_state, magic_card, caster_id, **targets
-            )
-            
-            if not effect_result.valid:
-                # Effect failed - still goes to graveyard but note the error
-                # TODO: Log error
-                pass
-        else:
-            # Spell not implemented - just resolves with no effect
-            # TODO: Log that spell has no effect yet
-            pass
-    except ImportError:
-        # magic_spells module not available
-        pass
+    # Get caster ID (default to avatar in current model).
+    avatar = new_state.p1_avatar if player == "p1" else new_state.p2_avatar
+    caster_id = avatar.card.instance_id
 
-    # CRITICAL: Move card hand → graveyard using state_consistency
+    # Execute effect. Invalid targets/effect aborts this cast.
+    new_state, effect_result = execute_magic_effect(
+        new_state, magic_card, caster_id, **normalized_targets
+    )
+    if not effect_result.valid:
+        return state, effect_result
+
+    # CRITICAL: Move card hand -> graveyard using state_consistency
     from state_consistency import move_card_from_hand_to_graveyard
     move_card_from_hand_to_graveyard(new_state, magic_card)
 
     return new_state, ValidationResult.ok()
-
 
 def move_minion(
     state: GameState,
@@ -691,7 +692,7 @@ def move_minion(
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute moving a minion (taps it)
-    v0.2: 1 step, surface only
+    1 step, surface only
     """
     # Validate
     validation = validate_move(state, minion_id, target_position, player)
@@ -718,7 +719,6 @@ def move_minion(
 
     return new_state, ValidationResult.ok()
 
-
 def attack_unit(
     state: GameState,
     attacker_id: str,
@@ -729,7 +729,7 @@ def attack_unit(
     Execute attack on enemy unit or avatar.
     Both units strike simultaneously (pg 22).
     
-    v0.8: Now uses combat.py for proper keyword handling (Strike First, Lethal, etc)
+    Now uses combat.py for proper keyword handling (Strike First, Lethal, etc)
           and ensures IMMEDIATE death checking after combat.
     """
     # Special case: Attacking avatar directly
@@ -803,7 +803,6 @@ def attack_unit(
 
         return new_state, ValidationResult.ok()
 
-
 def attack_site(
     state: GameState,
     attacker_id: str,
@@ -839,13 +838,12 @@ def attack_site(
     
     return new_state, ValidationResult.ok()
 
-
 def check_minion_deaths(state: GameState) -> GameState:
     """
     Check all minions for death (damage >= defence) and move to graveyard.
     Returns updated state.
     
-    CRITICAL FIX v0.8: Simplified to actually work!
+    CRITICAL FIX Simplified to actually work!
     
     Death flow:
     1. Identify all dead minions
@@ -880,8 +878,16 @@ def check_minion_deaths(state: GameState) -> GameState:
                 if unit.type != CardType.MINION:
                     continue  # Only check minions
                 
-                # Check if dead (damage >= defence)
-                if unit.defence and unit.damage >= unit.defence:
+                # Check if dead:
+                # - defence > 0: dead when damage >= defence
+                # - defence == 0: dead only after taking damage (> 0)
+                if (
+                    unit.defence is not None
+                    and (
+                        (unit.defence == 0 and unit.damage > 0)
+                        or (unit.defence > 0 and unit.damage >= unit.defence)
+                    )
+                ):
                     all_dead_minions.append((unit_id, unit, pos, region_name))
     
     # PHASE 2: Process deaths
@@ -920,7 +926,6 @@ def check_minion_deaths(state: GameState) -> GameState:
                 new_state.p2_zones.graveyard.append(unit)
     
     return new_state
-
 
 # ============================================================================
 # PHASE TRANSITIONS (pg 16)
@@ -995,7 +1000,6 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
 
     return new_state
 
-
 def end_phase(state: GameState) -> GameState:
     """
     Execute end phase (pg 16):
@@ -1033,7 +1037,6 @@ def end_phase(state: GameState) -> GameState:
 
     return new_state
 
-
 def advance_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none"] = "spellbook") -> GameState:
     """
     Advance to next phase based on current phase
@@ -1049,3 +1052,4 @@ def advance_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "no
     elif state.phase == Phase.END:
         return end_phase(state)
     return state
+

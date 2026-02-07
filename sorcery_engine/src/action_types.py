@@ -1,6 +1,6 @@
 """
 Action Types - Complete representation of ALL game actions
-Version 0.7 - Complete refactor for engine alignment
+Complete refactor for engine alignment
 
 PRINCIPLE: Every action the engine can execute MUST be representable.
 No implicit choices. No "pick target later". Everything explicit.
@@ -17,7 +17,6 @@ from typing import Literal, Optional
 from enum import Enum
 
 from models import Card, Position, Location
-
 
 # ============================================================================
 # ACTION TYPE ENUM - COMPLETE
@@ -58,7 +57,6 @@ class ActionType(Enum):
     
     # Phase-specific actions
     CHOOSE_DRAW_SOURCE = "choose_draw_source"  # NEW - atlas vs spellbook
-
 
 # ============================================================================
 # ACTION REPRESENTATION - REFACTORED
@@ -142,7 +140,6 @@ class Action:
     def __repr__(self) -> str:
         return self.__str__()
 
-
 # ============================================================================
 # FACTORY FUNCTIONS - Updated and Extended
 # ============================================================================
@@ -150,7 +147,6 @@ class Action:
 def make_pass_action(player: Literal["p1", "p2"]) -> Action:
     """Create a pass action"""
     return Action(type=ActionType.PASS, player=player)
-
 
 def make_play_site_action(
     player: Literal["p1", "p2"],
@@ -165,7 +161,6 @@ def make_play_site_action(
         target_position=position
     )
 
-
 def make_cast_minion_action(
     player: Literal["p1", "p2"],
     minion_card: Card,
@@ -178,7 +173,6 @@ def make_cast_minion_action(
         source_card=minion_card,
         target_position=position
     )
-
 
 def make_cast_magic_action(
     player: Literal["p1", "p2"],
@@ -203,7 +197,6 @@ def make_cast_magic_action(
         target_id=target_id
     )
 
-
 def make_cast_artifact_action(
     player: Literal["p1", "p2"],
     artifact_card: Card,
@@ -223,7 +216,6 @@ def make_cast_artifact_action(
         target_position=target_position,
         target_id=target_unit_id
     )
-
 
 def make_move_action(
     player: Literal["p1", "p2"],
@@ -245,7 +237,6 @@ def make_move_action(
         target_location=target_location
     )
 
-
 def make_move_vertical_action(
     player: Literal["p1", "p2"],
     unit_id: str,
@@ -264,7 +255,6 @@ def make_move_vertical_action(
         metadata={'target_region': target_region}
     )
 
-
 def make_attack_unit_action(
     player: Literal["p1", "p2"],
     attacker_id: str,
@@ -277,7 +267,6 @@ def make_attack_unit_action(
         source_id=attacker_id,
         target_id=defender_id
     )
-
 
 def make_attack_site_action(
     player: Literal["p1", "p2"],
@@ -292,24 +281,20 @@ def make_attack_site_action(
         target_position=site_position
     )
 
-
 def make_attack_avatar_action(
     player: Literal["p1", "p2"],
     attacker_id: str,
-    target_avatar: Literal["p1", "p2"]
+    target_avatar_id: str
 ) -> Action:
     """
-    Create an attack_avatar action.
-    
-    Explicitly target enemy avatar (not just "unit at position").
+    Create an attack_avatar action with explicit avatar instance_id target.
     """
     return Action(
         type=ActionType.ATTACK_AVATAR,
         player=player,
         source_id=attacker_id,
-        metadata={'target_avatar': target_avatar}
+        target_id=target_avatar_id
     )
-
 
 def make_defend_action(
     player: Literal["p1", "p2"],
@@ -339,7 +324,6 @@ def make_defend_action(
         }
     )
 
-
 def make_use_ranged_action(
     player: Literal["p1", "p2"],
     shooter_id: str,
@@ -362,7 +346,6 @@ def make_use_ranged_action(
         source_id=shooter_id,
         metadata={'direction': direction}
     )
-
 
 def make_choose_draw_source_action(
     player: Literal["p1", "p2"],

@@ -11,7 +11,6 @@ Future improvements should enhance this separately from the decision architectur
 from models import GameState, CardType
 from typing import Literal
 
-
 # ============================================================================
 # EVALUATION WEIGHTS
 # ============================================================================
@@ -25,7 +24,6 @@ WEIGHT_MINION_POWER = 1.0    # Minion attack power
 WEIGHT_MINION_DEFENSE = 0.5  # Minion defense
 WEIGHT_CARDS_IN_HAND = 1.0   # Cards in hand (options)
 WEIGHT_MANA = 0.5            # Current mana pool
-
 
 # ============================================================================
 # EVALUATION FUNCTION
@@ -68,7 +66,6 @@ def evaluate_state(state: GameState, perspective: Literal["p1", "p2"]) -> float:
     
     # Return difference (our advantage)
     return our_score - opponent_score
-
 
 def _evaluate_player(state: GameState, player: Literal["p1", "p2"]) -> float:
     """
@@ -122,7 +119,6 @@ def _evaluate_player(state: GameState, player: Literal["p1", "p2"]) -> float:
     
     return score
 
-
 # ============================================================================
 # HELPER FUNCTIONS
 # ============================================================================
@@ -144,16 +140,13 @@ def evaluate_state_delta(
     new_eval = evaluate_state(new_state, perspective)
     return new_eval - old_eval
 
-
 def is_winning_state(state: GameState, player: Literal["p1", "p2"]) -> bool:
     """Check if the state represents a win for the player"""
     return state.is_game_over() and state.winner == player
 
-
 def is_losing_state(state: GameState, player: Literal["p1", "p2"]) -> bool:
     """Check if the state represents a loss for the player"""
     return state.is_game_over() and state.winner is not None and state.winner != player
-
 
 # ============================================================================
 # NOTES FOR FUTURE IMPROVEMENTS

@@ -1,5 +1,5 @@
 """
-Action Enumeration - COMPLETE REFACTOR (v0.7)
+Action Enumeration - COMPLETE REFACTOR
 Enumerate ALL legal actions that the engine can execute.
 
 CRITICAL PRINCIPLES:
@@ -15,8 +15,7 @@ Design:
 - If unit can move to 5 locations → 5 distinct Actions
 - No shortcuts. No assumptions. Complete fidelity.
 
-Version: 0.7 - Complete engine alignment
-"""
+Complete engine alignment"""
 
 from typing import List, Literal, Optional
 from copy import deepcopy
@@ -42,6 +41,7 @@ from actions import (
     validate_avatar_play_site,
     validate_minion_summon,
     validate_attack,
+    validate_move,
     find_closest_void_to_avatar
 )
 
@@ -51,7 +51,6 @@ from magic_spells import (
     get_valid_spell_targets,
     get_spell_targeting_info
 )
-
 
 # ============================================================================
 # HELPERS: AFFORDABILITY & CASTING
@@ -72,7 +71,7 @@ def can_afford_spell(state: GameState, card: Card, player: Literal["p1", "p2"]) 
     
     # Check threshold
     # Get player's affinity from sites
-    affinity = state.get_player_affinity(player)
+    affinity = state.get_elemental_affinity(player)
     
     # Check if threshold is met
     if card.thresholds:
@@ -80,7 +79,6 @@ def can_afford_spell(state: GameState, card: Card, player: Literal["p1", "p2"]) 
             return False
     
     return True
-
 
 def get_avatar_position(state: GameState, player: Literal["p1", "p2"]) -> Optional[Position]:
     """
@@ -92,6 +90,33 @@ def get_avatar_position(state: GameState, player: Literal["p1", "p2"]) -> Option
     from setup import get_avatar_starting_position
     return get_avatar_starting_position(player)
 
+
+def _enumerate_choose_draw_source_actions(
+    state: GameState, player: Literal["p1", "p2"]
+) -> List[Action]:
+    """
+    Enumerate START-phase draw source choices.
+    """
+    actions: List[Action] = []
+
+    if state.phase != Phase.START:
+        return actions
+    if state.active_player != player:
+        return actions
+    if state.is_game_over():
+        return actions
+
+    zones = state.p1_zones if player == "p1" else state.p2_zones
+
+    if len(zones.atlas) > 0:
+        actions.append(make_choose_draw_source_action(player, "atlas"))
+    if len(zones.spellbook) > 0:
+        actions.append(make_choose_draw_source_action(player, "spellbook"))
+
+    if not actions:
+        actions.append(make_choose_draw_source_action(player, "none"))
+
+    return actions
 
 # ============================================================================
 # ENUMERATION: STRUCTURAL ACTIONS
@@ -147,7 +172,6 @@ def _enumerate_play_site_actions(state: GameState, player: Literal["p1", "p2"]) 
     
     return actions
 
-
 def _enumerate_cast_minion_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
     Enumerate all legal cast_minion actions.
@@ -183,7 +207,6 @@ def _enumerate_cast_minion_actions(state: GameState, player: Literal["p1", "p2"]
                 actions.append(make_cast_minion_action(player, minion_card, site_square.position))
     
     return actions
-
 
 def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
@@ -240,7 +263,6 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
     
     return actions
 
-
 def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
     Enumerate all legal cast_artifact actions.
@@ -250,8 +272,9 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
     - Equipped to unit (if equippable)
     - Some artifacts (Monuments) have restrictions
     
-    TODO: Full artifact system not yet implemented.
-    For now, enumerate placement at controlled sites.
+    TODO: Full artifact system is not implemented in actions.py yet.
+    This helper remains for future use but should not be added to
+    the standard action list until execution exists.
     """
     actions = []
     
@@ -277,15 +300,13 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
         if not can_afford_spell(state, artifact_card, player):
             continue
         
-        # TODO: Validate artifact placement rules
-        # For now, allow on any controlled site
+        # TODO: Validate artifact placement rules when execution is available.
         for site_square in controlled_sites:
             actions.append(make_cast_artifact_action(
                 player, artifact_card, site_square.position
             ))
     
     return actions
-
 
 # ============================================================================
 # ENUMERATION: MOVEMENT
@@ -295,14 +316,8 @@ def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     """
     Enumerate all legal move actions.
     
-    IMPROVED: Use movement.py to get reachable locations.
-    This handles:
-    - Basic movement (adjacent)
-    - Airborne (diagonal)
-    - Movement +X (multi-step)
-    - Burrowing/Submerge (vertical movement)
-    
-    Each reachable location = distinct Action.
+    Enumerate only moves that pass engine validation.
+    Each legal destination = distinct Action.
     """
     actions = []
     
@@ -321,12 +336,9 @@ def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
             if unit.tapped or unit.summoning_sick:
                 continue
             
-            # Get reachable locations
-            # TODO: Use movement.get_reachable_locations() when available
-            # For now, enumerate adjacent (basic movement)
             current_pos = square.position
             
-            # Try all 8 directions (including diagonals for Airborne)
+            # Try neighboring squares and delegate legality to validate_move().
             for dx in [-1, 0, 1]:
                 for dy in [-1, 0, 1]:
                     if dx == 0 and dy == 0:
@@ -336,10 +348,7 @@ def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
                         target_pos = Position(current_pos.x + dx, current_pos.y + dy)
                         target_loc = Location(target_pos, Region.SURFACE)
                         
-                        # Validate move
-                        # TODO: Use proper movement validation
-                        # For now, basic check
-                        if state.board.get_square(target_pos) is not None:
+                        if validate_move(state, unit_id, target_pos, player).valid:
                             actions.append(make_move_action(
                                 player, unit_id, target_loc
                             ))
@@ -349,7 +358,6 @@ def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
                         continue
     
     return actions
-
 
 # ============================================================================
 # ENUMERATION: COMBAT
@@ -410,7 +418,7 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
         if enemy_avatar_pos == attacker_pos:
             # Avatar at same position - can attack
             actions.append(make_attack_avatar_action(
-                player, attacker_id, enemy_avatar.card.owner
+                player, attacker_id, enemy_avatar.card.instance_id
             ))
     
     # Enumerate from all our minions
@@ -430,7 +438,6 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
         enumerate_attacks_from(avatar.card.instance_id, avatar_pos)
     
     return actions
-
 
 def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
@@ -491,7 +498,6 @@ def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]
     
     return actions
 
-
 # ============================================================================
 # MAIN ENUMERATION FUNCTION
 # ============================================================================
@@ -500,7 +506,7 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     """
     Enumerate ALL legal actions for a player.
     
-    COMPLETE REFACTOR (v0.7):
+    COMPLETE REFACTOR:
     - Covers all action types engine supports
     - Explicit targeting for spells
     - Avatar attacks included
@@ -517,23 +523,28 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     """
     all_actions = []
     
-    # Only MAIN phase
-    if state.phase != Phase.MAIN:
-        return all_actions
-    
     # Only active player
     if state.active_player != player:
         return all_actions
-    
+
     # Game over check
     if state.is_game_over():
+        return all_actions
+
+    # START phase choices (draw source selection).
+    if state.phase == Phase.START:
+        all_actions.extend(_enumerate_choose_draw_source_actions(state, player))
+        return all_actions
+
+    # MAIN phase actions.
+    if state.phase != Phase.MAIN:
         return all_actions
     
     # Enumerate each type
     all_actions.extend(_enumerate_play_site_actions(state, player))
     all_actions.extend(_enumerate_cast_minion_actions(state, player))
     all_actions.extend(_enumerate_cast_magic_actions(state, player))     # NEW
-    all_actions.extend(_enumerate_cast_artifact_actions(state, player))  # NEW
+    # TODO: Enable artifact actions only when cast_artifact execution is available.
     all_actions.extend(_enumerate_move_actions(state, player))
     all_actions.extend(_enumerate_attack_unit_actions(state, player))
     all_actions.extend(_enumerate_attack_site_actions(state, player))
@@ -548,15 +559,54 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     return all_actions
 
 
+def enumerate_reactive_actions(
+    state: GameState,
+    player: Literal["p1", "p2"],
+    context: Optional[dict] = None
+) -> List[Action]:
+    """
+    Enumerate reactive actions for the given player in a reaction window.
+
+    Supported now:
+    - defend (when context provides an attack location)
+
+    TODO:
+    - intercept (no execution path in actions.py yet)
+    """
+    if context is None:
+        return []
+
+    reactive_actions: List[Action] = []
+
+    attack_location = context.get("attack_location")
+    if attack_location is not None:
+        from defend import enumerate_defend_actions
+        from action_types_refactored import make_defend_action
+
+        defend_tuples = enumerate_defend_actions(state, attack_location, player)
+        for defender_id, location, remove_original in defend_tuples:
+            reactive_actions.append(
+                make_defend_action(
+                    player=player,
+                    defender_id=defender_id,
+                    attack_location=location,
+                    keep_original_target=remove_original
+                )
+            )
+
+    # TODO: Add intercept enumeration when execution exists.
+
+    return reactive_actions
+
 def enumerate_legal_actions_with_pass(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
     Enumerate all legal actions including pass.
     Convenience wrapper.
     """
     actions = enumerate_legal_actions(state, player)
-    actions.append(make_pass_action(player))
+    if state.phase == Phase.MAIN and state.active_player == player:
+        actions.append(make_pass_action(player))
     return actions
-
 
 # ============================================================================
 # DIAGNOSTICS
@@ -580,7 +630,6 @@ def enumerate_and_categorize(state: GameState, player: Literal["p1", "p2"]) -> d
         categorized[action_type].append(action)
     
     return categorized
-
 
 def print_action_summary(state: GameState, player: Literal["p1", "p2"]):
     """Print summary of available actions (debugging)"""

@@ -17,7 +17,6 @@ Types:
 - Pull: Move unit toward source  
 - Drag: Move unit along with your movement
 
-Version: 0.5
 """
 
 from typing import List, Tuple, Optional
@@ -27,7 +26,6 @@ from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
 import movement
 from abilities import get_card_keywords
-
 
 # ============================================================================
 # DIRECTION CALCULATION
@@ -62,7 +60,6 @@ def get_push_direction(from_pos: Position, target_pos: Position) -> Tuple[int, i
     
     return (dx, dy)
 
-
 def get_pull_direction(from_pos: Position, target_pos: Position) -> Tuple[int, int]:
     """
     Calculate pull direction (toward source).
@@ -78,7 +75,6 @@ def get_pull_direction(from_pos: Position, target_pos: Position) -> Tuple[int, i
     """
     dx, dy = get_push_direction(from_pos, target_pos)
     return (-dx, -dy)
-
 
 def apply_direction_to_position(
     pos: Position,
@@ -101,7 +97,6 @@ def apply_direction_to_position(
         pos.x + (dx * steps),
         pos.y + (dy * steps)
     )
-
 
 # ============================================================================
 # PUSH MECHANICS
@@ -161,7 +156,6 @@ def validate_push(
     
     return ValidationResult.ok()
 
-
 def execute_push(
     state: GameState,
     target_id: str,
@@ -215,7 +209,6 @@ def execute_push(
         log.append(f"{target.name} does not tap from forced movement")
     
     return new_state, ValidationResult.ok(), log
-
 
 # ============================================================================
 # PULL MECHANICS
@@ -275,7 +268,6 @@ def validate_pull(
     
     return ValidationResult.ok()
 
-
 def execute_pull(
     state: GameState,
     target_id: str,
@@ -329,7 +321,6 @@ def execute_pull(
     
     return new_state, ValidationResult.ok(), log
 
-
 # ============================================================================
 # DRAG MECHANICS
 # ============================================================================
@@ -375,7 +366,6 @@ def validate_drag(
     
     return ValidationResult.ok()
 
-
 def execute_drag(
     state: GameState,
     dragger_id: str,
@@ -420,7 +410,6 @@ def execute_drag(
         log.append(f"{dragged.name} does not tap from being dragged")
     
     return new_state, ValidationResult.ok(), log
-
 
 # ============================================================================
 # COLLISION & BOUNDARY HANDLING
@@ -484,7 +473,6 @@ def find_push_destination_with_collision(
     
     # No collision, return final position
     return apply_direction_to_position(current_loc.position, direction, steps)
-
 
 # ============================================================================
 # HELPER FUNCTIONS

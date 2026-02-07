@@ -1,5 +1,5 @@
 """
-Sorcery: Contested Realm - Stable Game Runner (v0.7)
+Sorcery: Contested Realm - Stable Game Runner
 Executes complete, realistic games with full integration.
 
 Features:
@@ -41,7 +41,6 @@ from actions import (
     ValidationResult
 )
 
-
 # ============================================================================
 # CONFIGURATION
 # ============================================================================
@@ -56,7 +55,6 @@ class GameConfig:
     
     # Bot intelligence level
     BOT_STRATEGY = "random"  # "random", "greedy", "smart"
-
 
 # ============================================================================
 # LOGGING
@@ -139,7 +137,6 @@ class GameLogger:
             for action_type, count in sorted(action_types.items(), key=lambda x: -x[1]):
                 print(f"  {action_type:20s}: {count:3d}")
 
-
 # ============================================================================
 # ACTION EXECUTION
 # ============================================================================
@@ -211,7 +208,6 @@ def execute_action(state: GameState, action: Action, logger: GameLogger) -> Tupl
         traceback.print_exc()
         return state, False
 
-
 # ============================================================================
 # BOT PLAYER
 # ============================================================================
@@ -252,7 +248,6 @@ def choose_bot_action(state: GameState, available_actions: List[Action]) -> Opti
     else:
         # Default to random
         return random.choice(available_actions)
-
 
 # ============================================================================
 # MAIN GAME LOOP
@@ -371,7 +366,6 @@ def run_game(seed: Optional[int] = None) -> GameState:
     logger.print_summary()
     
     return state
-
 
 # ============================================================================
 # ENTRY POINT

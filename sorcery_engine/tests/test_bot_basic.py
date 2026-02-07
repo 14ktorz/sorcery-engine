@@ -11,14 +11,12 @@ from bot_basic import choose_action
 from tests.helpers import create_test_avatar, create_test_site, create_test_minion, create_test_decks
 from setup import create_initial_game_state
 
-
 def test_bot_returns_pass_when_not_main_phase(game_state_start):
     """In START phase the bot should return pass."""
     assert game_state_start.phase == Phase.START
     action, params = choose_action(game_state_start)
     assert action == "pass"
     assert params is None
-
 
 def test_bot_returns_play_site_when_possible(game_state_main):
     """In MAIN, with site in hand and avatar not tapped, bot should choose play_site."""
@@ -31,7 +29,6 @@ def test_bot_returns_play_site_when_possible(game_state_main):
     # Executing the action should be valid
     new_state, result = play_site(game_state_main, site_card, target_position, player)
     assert result.valid
-
 
 def test_bot_after_site_played_returns_cast_minion_or_pass(game_state_main):
     """With avatar tapped (site already played), bot cannot play_site; returns cast_minion or pass."""
@@ -48,7 +45,6 @@ def test_bot_after_site_played_returns_cast_minion_or_pass(game_state_main):
         assert player == state.active_player
         new_state, result = cast_minion(state, minion_card, target_position, player)
         assert result.valid
-
 
 def test_bot_returns_pass_when_nothing_to_do():
     """If not MAIN or no valid action, returns pass."""
@@ -70,7 +66,6 @@ def test_bot_returns_pass_when_nothing_to_do():
     action, params = choose_action(state)
     assert action == "pass"
     assert params is None
-
 
 def test_bot_action_format():
     """Return must be (str, tuple) or (str, None)."""

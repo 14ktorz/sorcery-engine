@@ -13,21 +13,23 @@ NO ADVANCED HEURISTICS - uses simple evaluation
 """
 
 from typing import Literal, Tuple, Optional
-from copy import deepcopy
 
-from models import GameState
+from models import GameState, Phase
 from action_types import Action
 from action_enumeration import enumerate_legal_actions_with_pass
 from state_evaluation import evaluate_state
 from actions import (
     play_site,
     cast_minion,
+    cast_magic,
     move_minion,
     attack_unit,
     attack_site,
+    advance_phase,
+    check_minion_deaths,
     ValidationResult
 )
-
+from state_consistency import validate_runtime_invariants
 
 # ============================================================================
 # ACTION EXECUTION
@@ -49,54 +51,131 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
         - If action is invalid, returns (original_state, failed_validation)
         - If action is valid, returns (new_state, success_validation)
     """
-    if action.type == "play_site":
+    action_type = action.type.value if hasattr(action.type, "value") else action.type
+    source_card = getattr(action, "card", None) or getattr(action, "source_card", None)
+    source_id = getattr(action, "minion_id", None) or getattr(action, "source_id", None)
+    target_id = getattr(action, "defender_id", None) or getattr(action, "target_id", None)
+    target_position = getattr(action, "target_position", None)
+    target_location = getattr(action, "target_location", None)
+    move_target_position = target_position or (
+        target_location.position if target_location is not None else None
+    )
+
+    if action_type == "play_site":
         return play_site(
             state,
-            action.card,
-            action.target_position,
+            source_card,
+            target_position,
             action.player
         )
     
-    elif action.type == "cast_minion":
+    elif action_type == "cast_minion":
         return cast_minion(
             state,
-            action.card,
-            action.target_position,
+            source_card,
+            target_position,
             action.player
         )
     
-    elif action.type == "move":
+    elif action_type == "cast_magic":
+        if target_id is not None:
+            return cast_magic(
+                state,
+                source_card,
+                action.player,
+                target_unit_id=target_id
+            )
+        return cast_magic(
+            state,
+            source_card,
+            action.player
+        )
+
+    elif action_type == "cast_artifact":
+        return state, ValidationResult.fail(
+            "cast_artifact is not implemented in actions.py yet"
+        )
+
+    elif action_type == "move":
         return move_minion(
             state,
-            action.minion_id,
-            action.target_position,
+            source_id,
+            move_target_position,
             action.player
         )
     
-    elif action.type == "attack_unit":
+    elif action_type == "attack_unit":
         return attack_unit(
             state,
-            action.minion_id,  # attacker_id
-            action.defender_id,
+            source_id,  # attacker_id
+            target_id,
             action.player
         )
     
-    elif action.type == "attack_site":
+    elif action_type == "attack_site":
         return attack_site(
             state,
-            action.minion_id,  # attacker_id
-            action.target_position,
+            source_id,  # attacker_id
+            target_position,
             action.player
         )
     
-    elif action.type == "pass":
+    elif action_type == "attack_avatar":
+        return attack_unit(
+            state,
+            source_id,
+            target_id,
+            action.player
+        )
+
+    elif action_type == "defend":
+        from defend import execute_defend
+        keep_original_target = bool(action.metadata.get("keep_original_target", False))
+        new_state, validation, _ = execute_defend(
+            state=state,
+            defender_id=source_id,
+            attack_location=target_location,
+            player=action.player,
+            remove_original_target=keep_original_target
+        )
+        return new_state, validation
+
+    elif action_type == "intercept":
+        return state, ValidationResult.fail(
+            "intercept execution is not implemented yet"
+        )
+
+    elif action_type == "choose_draw_source":
+        if state.phase != Phase.START:
+            return state, ValidationResult.fail("choose_draw_source is only valid in START phase")
+        source = action.metadata.get("source", "spellbook")
+        if source not in ("atlas", "spellbook", "none"):
+            return state, ValidationResult.fail(f"Invalid draw source: {source}")
+        return advance_phase(state, source), ValidationResult.ok()
+
+    elif action_type == "pass":
         # Pass does nothing, just returns same state
         return state, ValidationResult.ok()
     
     else:
         # Unknown action type - should never happen
-        return state, ValidationResult.fail(f"Unknown action type: {action.type}")
+        return state, ValidationResult.fail(f"Unknown action type: {action_type}")
 
+
+def resolve_state_based_effects(state: GameState) -> GameState:
+    """
+    Resolve generic state-based effects after action execution.
+    """
+    new_state = check_minion_deaths(state)
+    new_state.check_win_conditions()
+    return new_state
+
+
+def validate_state_debug(state: GameState) -> Tuple[bool, list[str]]:
+    """
+    Validate runtime invariants for debug mode.
+    """
+    return validate_runtime_invariants(state)
 
 # ============================================================================
 # DECISION MAKING
@@ -104,7 +183,8 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
 
 def choose_action_with_lookahead(
     state: GameState,
-    player: Literal["p1", "p2"]
+    player: Literal["p1", "p2"],
+    legal_actions: Optional[list[Action]] = None
 ) -> Tuple[Action, float]:
     """
     Choose the best action using 1-step lookahead.
@@ -126,22 +206,31 @@ def choose_action_with_lookahead(
         - best_score: The evaluation score of that action's result
     """
     # Get all legal actions
-    legal_actions = enumerate_legal_actions_with_pass(state, player)
+    if legal_actions is None:
+        legal_actions = enumerate_legal_actions_with_pass(state, player)
     
     if not legal_actions:
         # Should never happen since we always add pass
         from action_types import make_pass_action
         return make_pass_action(player), 0.0
     
+    # Fast path: only one action available
+    if len(legal_actions) == 1:
+        only_action = legal_actions[0]
+        new_state, validation = execute_action(state, only_action)
+        if validation.valid:
+            return only_action, evaluate_state(new_state, player)
+        from action_types import make_pass_action
+        return make_pass_action(player), evaluate_state(state, player)
+
     # Evaluate each action
     best_action = None
     best_score = float('-inf')
     
     for action in legal_actions:
-        # Simulate the action
-        # Use deepcopy to avoid modifying the original state
-        state_copy = deepcopy(state)
-        new_state, validation = execute_action(state_copy, action)
+        # Simulate the action.
+        # execute_action delegates to action functions that already return new state objects.
+        new_state, validation = execute_action(state, action)
         
         # Skip invalid actions (shouldn't happen if enumeration is correct)
         if not validation.valid:
@@ -163,8 +252,11 @@ def choose_action_with_lookahead(
     
     return best_action, best_score
 
-
-def choose_action(state: GameState, player: Literal["p1", "p2"]) -> Action:
+def choose_action(
+    state: GameState,
+    player: Literal["p1", "p2"],
+    legal_actions: Optional[list[Action]] = None
+) -> Action:
     """
     Choose the best action for the player.
     Simplified interface that returns just the action (not the score).
@@ -176,9 +268,8 @@ def choose_action(state: GameState, player: Literal["p1", "p2"]) -> Action:
     Returns:
         The chosen Action
     """
-    action, _ = choose_action_with_lookahead(state, player)
+    action, _ = choose_action_with_lookahead(state, player, legal_actions=legal_actions)
     return action
-
 
 # ============================================================================
 # DEBUGGING / ANALYSIS HELPERS
@@ -200,8 +291,7 @@ def evaluate_all_actions(
     
     results = []
     for action in legal_actions:
-        state_copy = deepcopy(state)
-        new_state, validation = execute_action(state_copy, action)
+        new_state, validation = execute_action(state, action)
         
         if not validation.valid:
             continue
@@ -213,7 +303,6 @@ def evaluate_all_actions(
     results.sort(key=lambda x: x[1], reverse=True)
     
     return results
-
 
 def explain_choice(
     state: GameState,
@@ -254,7 +343,6 @@ def explain_choice(
         lines.append(f"Expected score: {best_score:.2f}")
     
     return "\n".join(lines)
-
 
 # ============================================================================
 # NOTES

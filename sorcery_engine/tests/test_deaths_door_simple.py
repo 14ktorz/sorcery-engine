@@ -12,7 +12,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from models import GameState, Avatar, Card, CardType, Rarity, Position, Board, PlayerZones
 from actions import apply_damage_to_avatar, apply_life_loss_to_avatar, can_avatar_gain_life
 
-
 def create_test_avatar(owner="p1", life=25):
     """Create a test avatar"""
     avatar_card = Card(
@@ -27,7 +26,6 @@ def create_test_avatar(owner="p1", life=25):
         attack=3
     )
     return Avatar(card=avatar_card, life=life, max_life=25)
-
 
 def create_test_state():
     """Create minimal game state"""
@@ -47,7 +45,6 @@ def create_test_state():
     
     return state
 
-
 def test_normal_damage():
     """Test 1: Normal damage reduces life"""
     print("Test 1: Normal damage reduces life...")
@@ -60,7 +57,6 @@ def test_normal_damage():
     assert not new_state.p1_avatar.at_deaths_door, "Should not be at death's door"
     assert not new_state.game_over, "Game should not be over"
     print("✓ PASS")
-
 
 def test_enters_deaths_door():
     """Test 2: Avatar enters death's door when life reaches 0"""
@@ -75,7 +71,6 @@ def test_enters_deaths_door():
     assert new_state.p1_avatar.deaths_door_immunity_turn == 1, "Immunity turn should be set"
     assert not new_state.game_over, "Game not over yet (immune this turn)"
     print("✓ PASS")
-
 
 def test_immune_same_turn():
     """Test 3: Avatar immune to damage on turn they enter death's door"""
@@ -96,7 +91,6 @@ def test_immune_same_turn():
     assert new_state2.p1_avatar.life == 0, "Life stays at 0"
     print("✓ PASS")
 
-
 def test_death_blow():
     """Test 4: Death blow after immunity ends"""
     print("\nTest 4: Death blow after immunity...")
@@ -113,7 +107,6 @@ def test_death_blow():
     assert new_state.winner == "p2", f"P2 should win, got {new_state.winner}"
     print("✓ PASS")
 
-
 def test_life_loss_enters_deaths_door():
     """Test 5: Life loss can enter death's door"""
     print("\nTest 5: Life loss enters death's door...")
@@ -126,7 +119,6 @@ def test_life_loss_enters_deaths_door():
     assert new_state.p1_avatar.at_deaths_door, "Should be at death's door"
     assert not new_state.game_over, "Life loss never causes death blow"
     print("✓ PASS")
-
 
 def test_life_loss_cannot_death_blow():
     """Test 6: Life loss cannot cause death blow"""
@@ -144,7 +136,6 @@ def test_life_loss_cannot_death_blow():
     assert new_state.p1_avatar.life == 0, "Life stays at 0"
     print("✓ PASS")
 
-
 def test_cannot_gain_life():
     """Test 7: Cannot gain life at death's door"""
     print("\nTest 7: Cannot gain life at death's door...")
@@ -154,7 +145,6 @@ def test_cannot_gain_life():
     avatar.at_deaths_door = True
     assert not can_avatar_gain_life(avatar), "Avatar at death's door cannot gain life"
     print("✓ PASS")
-
 
 def test_scenario_typical():
     """Test 8: Typical death sequence scenario"""
@@ -178,7 +168,6 @@ def test_scenario_typical():
     assert state3.game_over, "Death blow!"
     assert state3.winner == "p2"
     print("✓ PASS")
-
 
 def main():
     print("="*70)
@@ -215,7 +204,6 @@ def main():
         return 1
     
     return 0
-
 
 if __name__ == "__main__":
     exit(main())

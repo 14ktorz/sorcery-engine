@@ -6,10 +6,9 @@ Extends basic combat from actions.py with:
 - Strike First mechanics
 - Lethal damage
 - Airborne targeting restrictions
-- Defend triggered ability (v0.5)
+- Defend triggered ability
 - Multiple combatants (future)
 
-Version: 0.5
 """
 
 from typing import List, Tuple, Optional
@@ -24,7 +23,6 @@ from abilities import (
     can_be_targeted_by_attack,
     can_intercept
 )
-
 
 # ============================================================================
 # COMBAT VALIDATION WITH KEYWORDS
@@ -93,7 +91,6 @@ def validate_attack_with_keywords(
                 )
     
     return ValidationResult.ok()
-
 
 # ============================================================================
 # STRIKE ORDER RESOLUTION
@@ -173,7 +170,6 @@ def resolve_combat(
     
     return new_state, log
 
-
 def _apply_strike(
     state: GameState,
     striker: Card,
@@ -208,21 +204,26 @@ def _apply_strike(
         target.damage += damage
     
     # Check if target died
-    if target.type == CardType.MINION:
-        if target.defence and target.damage >= target.defence:
+    if target.type == CardType.MINION and target.defence is not None:
+        is_dead = (
+            (target.defence == 0 and target.damage > 0)
+            or (target.defence > 0 and target.damage >= target.defence)
+        )
+        if is_dead:
             log.append(f"{target.name} has {target.damage}/{target.defence} damage and dies")
-
 
 def _is_alive(state: GameState, card: Card) -> bool:
     """Check if a card is still alive"""
     if card.type != CardType.MINION:
         return True  # Avatars handled separately
     
-    if not card.defence:
-        return True  # 0 power units need at least 1 damage to die
-    
-    return card.damage < card.defence
+    if card.defence is None:
+        return True
 
+    if card.defence == 0:
+        return card.damage <= 0
+
+    return card.damage < card.defence
 
 # ============================================================================
 # ATTACK EXECUTION WITH KEYWORDS
@@ -267,7 +268,6 @@ def execute_attack_with_keywords(
     new_state.check_win_conditions()
     
     return new_state, ValidationResult.ok(), combat_log
-
 
 # ============================================================================
 # DEFEND MECHANICS (FUTURE)
@@ -320,7 +320,6 @@ def can_defend_attack(
     
     return ValidationResult.ok()
 
-
 # ============================================================================
 # INTERCEPT MECHANICS (FUTURE)
 # ============================================================================
@@ -368,7 +367,6 @@ def can_intercept_movement(
     
     return ValidationResult.ok()
 
-
 # ============================================================================
 # DAMAGE HELPERS
 # ============================================================================
@@ -401,13 +399,11 @@ def deal_damage_to_card(
     
     # Check if target is avatar
     if card_id == new_state.p1_avatar.card.instance_id:
-        new_state.p1_avatar.life -= damage
-        new_state.check_win_conditions()
-        return new_state
+        from actions import apply_damage_to_avatar
+        return apply_damage_to_avatar(new_state, "p1", damage)
     elif card_id == new_state.p2_avatar.card.instance_id:
-        new_state.p2_avatar.life -= damage
-        new_state.check_win_conditions()
-        return new_state
+        from actions import apply_damage_to_avatar
+        return apply_damage_to_avatar(new_state, "p2", damage)
     
     # Otherwise it's a minion
     card = new_state.get_card(card_id)
@@ -433,7 +429,6 @@ def deal_damage_to_card(
     new_state = check_minion_deaths(new_state)
     
     return new_state
-
 
 # ============================================================================
 # NOTES
@@ -464,9 +459,8 @@ TODO - Future Combat Features:
    - Damage triggers
 """
 
-
 # ============================================================================
-# DEFEND INTEGRATION (v0.5)
+# DEFEND INTEGRATION
 # ============================================================================
 
 def create_defend_window(
@@ -515,7 +509,6 @@ def create_defend_window(
             "opportunity": None,
             "attacker_id": attacker_id
         }
-
 
 def execute_attack_with_defenders(
     state: GameState,

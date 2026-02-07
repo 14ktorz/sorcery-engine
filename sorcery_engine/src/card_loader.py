@@ -11,14 +11,12 @@ from pathlib import Path
 
 from models import Card, CardType, Thresholds, Rarity
 
-
 # ============================================================================
 # CARD DATABASE
 # ============================================================================
 
 # Database path (relative to src/)
 DEFAULT_DB_PATH = Path(__file__).parent.parent / "data" / "cards_database.json"
-
 
 class CardDatabase:
     """Manages the Sorcery cards database"""
@@ -76,7 +74,6 @@ class CardDatabase:
         """Get all minions with given element"""
         return self.get_cards_by_element(element, 'Minion')
 
-
 # ============================================================================
 # CARD CONVERSION
 # ============================================================================
@@ -94,7 +91,6 @@ def _parse_rarity(rarity_str: Optional[str]) -> Rarity:
     }
     return rarity_map.get(rarity_str, Rarity.ORDINARY)
 
-
 def _parse_card_type(type_str: str) -> CardType:
     """Convert database type to enum"""
     type_map = {
@@ -107,13 +103,11 @@ def _parse_card_type(type_str: str) -> CardType:
     }
     return type_map.get(type_str, CardType.MINION)
 
-
 def _create_slug(name: str, expansion: str) -> str:
     """Create slug from name and expansion"""
     name_slug = name.lower().replace(' ', '_').replace("'", '').replace(',', '').replace('.', '')
     exp_slug = expansion.lower()[:3]
     return f"{exp_slug}-{name_slug}"
-
 
 def db_card_to_engine_card(
     db_card: Dict,
@@ -172,7 +166,6 @@ def db_card_to_engine_card(
         sub_types=sub_types,
         text=db_card.get('rulesText')
     )
-
 
 # ============================================================================
 # DECK BUILDING
@@ -285,7 +278,6 @@ def build_mono_element_deck(
     
     return atlas, spellbook
 
-
 def get_avatar_for_element(
     element: Literal["fire", "water", "air", "earth"],
     owner: Literal["p1", "p2"],
@@ -315,7 +307,6 @@ def get_avatar_for_element(
     
     return card, life
 
-
 # ============================================================================
 # CONVENIENCE FUNCTIONS
 # ============================================================================
@@ -329,7 +320,6 @@ def get_card_db() -> CardDatabase:
     if _db_instance is None:
         _db_instance = CardDatabase()
     return _db_instance
-
 
 def create_deck_for_element(
     element: Literal["fire", "water", "air", "earth"],

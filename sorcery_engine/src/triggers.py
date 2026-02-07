@@ -8,7 +8,6 @@ Deathrite: When a card dies
 These triggers are called explicitly at the right moments in the game flow.
 NO automatic chaining, NO implicit triggers.
 
-Version: 0.4
 """
 
 from typing import Tuple, Optional, Callable
@@ -17,7 +16,6 @@ from copy import deepcopy
 from models import GameState, Card, CardType
 from actions import ValidationResult
 from abilities import parse_keywords_from_text
-
 
 # ============================================================================
 # TRIGGER DETECTION
@@ -35,7 +33,6 @@ def has_genesis(card: Card) -> bool:
     text_lower = card.text.lower()
     return 'genesis' in text_lower
 
-
 def has_deathrite(card: Card) -> bool:
     """
     Check if a card has Deathrite trigger.
@@ -48,7 +45,6 @@ def has_deathrite(card: Card) -> bool:
     text_lower = card.text.lower()
     return 'deathrite' in text_lower
 
-
 def get_genesis_text(card: Card) -> Optional[str]:
     """Extract Genesis text from card"""
     if not has_genesis(card):
@@ -58,7 +54,6 @@ def get_genesis_text(card: Card) -> Optional[str]:
     # TODO: Parse out just the Genesis portion
     return card.text
 
-
 def get_deathrite_text(card: Card) -> Optional[str]:
     """Extract Deathrite text from card"""
     if not has_deathrite(card):
@@ -67,7 +62,6 @@ def get_deathrite_text(card: Card) -> Optional[str]:
     # For now, return full text
     # TODO: Parse out just the Deathrite portion
     return card.text
-
 
 # ============================================================================
 # GENESIS TRIGGERS
@@ -109,7 +103,6 @@ def trigger_genesis(
     # Return unchanged state for now
     return state, log
 
-
 # ============================================================================
 # DEATHRITE TRIGGERS
 # ============================================================================
@@ -150,7 +143,6 @@ def trigger_deathrite(
     # Return unchanged state for now
     return state, log
 
-
 # ============================================================================
 # INTEGRATION HELPERS
 # ============================================================================
@@ -179,7 +171,6 @@ def check_and_trigger_genesis(
     
     return trigger_genesis(state, card, controller)
 
-
 def check_and_trigger_deathrite(
     state: GameState,
     card_id: str,
@@ -203,7 +194,6 @@ def check_and_trigger_deathrite(
         return state, []
     
     return trigger_deathrite(state, card, controller)
-
 
 # ============================================================================
 # TRIGGER CALL POINTS
@@ -255,7 +245,6 @@ IMPORTANT:
 - Don't chain triggers automatically
 - Log everything for debugging
 """
-
 
 # ============================================================================
 # NOTES & LIMITATIONS

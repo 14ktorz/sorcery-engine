@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Literal
 from enum import Enum
 
-
 # ============================================================================
 # ENUMS & CONSTANTS
 # ============================================================================
@@ -18,7 +17,6 @@ class Element(Enum):
     FIRE = "fire"
     WATER = "water"
 
-
 class CardType(Enum):
     AVATAR = "Avatar"
     SITE = "Site"
@@ -27,13 +25,11 @@ class CardType(Enum):
     AURA = "Aura"
     MAGIC = "Magic"
 
-
 class Rarity(Enum):
     ORDINARY = "Ordinary"
     EXCEPTIONAL = "Exceptional"
     ELITE = "Elite"
     UNIQUE = "Unique"
-
 
 class Region(Enum):
     """The four regions in the realm (pg 13)"""
@@ -42,13 +38,11 @@ class Region(Enum):
     UNDERGROUND = "underground"
     UNDERWATER = "underwater"
 
-
 class Phase(Enum):
     """Turn phases (pg 16)"""
     START = "start"
     MAIN = "main"
     END = "end"
-
 
 # ============================================================================
 # CORE CARD STRUCTURES
@@ -70,7 +64,6 @@ class Thresholds:
             self.fire <= other.fire and
             self.water <= other.water
         )
-
 
 @dataclass
 class Card:
@@ -97,7 +90,6 @@ class Card:
     tapped: bool = False
     summoning_sick: bool = False  # NEW: Can't tap until next turn (pg 19)
 
-
 @dataclass
 @dataclass
 class Avatar:
@@ -115,7 +107,6 @@ class Avatar:
     max_life: int  # Starting life (also max)
     at_deaths_door: bool = False  # Entered death's door (life = 0)
     deaths_door_immunity_turn: Optional[int] = None  # Turn when entered death's door (immune that turn)
-
 
 # ============================================================================
 # BOARD & POSITION
@@ -185,7 +176,6 @@ class Position:
         """Calculate Manhattan distance to another position"""
         return abs(self.x - other.x) + abs(self.y - other.y)
 
-
 @dataclass
 class Location:
     """A location is a region in a square (pg 14)"""
@@ -199,7 +189,6 @@ class Location:
         return (isinstance(other, Location) and 
                 self.position == other.position and 
                 self.region == other.region)
-
 
 @dataclass
 class SiteSquare:
@@ -226,7 +215,6 @@ class SiteSquare:
     def is_land_site(self) -> bool:
         """All non-water sites are land sites (pg 12)"""
         return not self.is_water_site()
-
 
 @dataclass
 class Board:
@@ -272,7 +260,6 @@ class Board:
                 return pos
         return None
 
-
 # ============================================================================
 # ZONES
 # ============================================================================
@@ -286,7 +273,6 @@ class PlayerZones:
     graveyard: List[Card] = field(default_factory=list)  # Cemetery
     banished: List[Card] = field(default_factory=list)  # Removed from game
     collection: List[Card] = field(default_factory=list)  # Extra cards (pg 32)
-
 
 # ============================================================================
 # GAME STATE
@@ -387,16 +373,22 @@ class GameState:
     def check_win_conditions(self):
         """
         Check win conditions and update game_over/winner
-        Simplified v0.2: 0 life = immediate loss (no death's door)
+        Death's Door-aware:
+        - 0 life enters death's door (no immediate loss)
+        - death blow resolution is handled by apply_damage_to_avatar()
         Also check for empty decks
         """
-        # Check life totals
-        if self.p1_avatar.life <= 0:
-            self.winner = "p2"
-            self.game_over = True
-        elif self.p2_avatar.life <= 0:
-            self.winner = "p1"
-            self.game_over = True
+        if self.game_over or self.winner is not None:
+            return
+
+        # Normalize avatar life/death's door state without auto-ending the game.
+        for avatar in (self.p1_avatar, self.p2_avatar):
+            if avatar.life <= 0 and not avatar.at_deaths_door:
+                avatar.life = 0
+                avatar.at_deaths_door = True
+                avatar.deaths_door_immunity_turn = self.turn
+            elif avatar.life < 0:
+                avatar.life = 0
         
         # Check empty decks (attempting to draw from empty deck = loss)
         # This is checked during draw phase, not here

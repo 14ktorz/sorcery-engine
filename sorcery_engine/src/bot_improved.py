@@ -13,7 +13,6 @@ from actions import (
 )
 from setup import get_avatar_starting_position
 
-
 def _candidate_site_positions(state: GameState, player: str) -> List[Position]:
     """Candidate positions to place a site (void and adjacent to our site or avatar)."""
     controlled = [
@@ -33,7 +32,6 @@ def _candidate_site_positions(state: GameState, player: str) -> List[Position]:
         if any(pos.is_adjacent(s.position) for s in controlled):
             candidates.append(pos)
     return candidates
-
 
 def _find_enemy_targets(state: GameState, player: str, attacker_pos: Position) -> List[Tuple[str, str]]:
     """
@@ -56,7 +54,6 @@ def _find_enemy_targets(state: GameState, player: str, attacker_pos: Position) -
     
     return targets
 
-
 def _find_enemy_positions(state: GameState, player: str) -> List[Position]:
     """Find positions with enemy units or sites"""
     enemy_positions = []
@@ -76,7 +73,6 @@ def _find_enemy_positions(state: GameState, player: str) -> List[Position]:
                     enemy_positions.append(pos)
     
     return enemy_positions
-
 
 def _find_move_towards_enemy(
     state: GameState, 
@@ -124,7 +120,6 @@ def _find_move_towards_enemy(
                 continue
     
     return best_target
-
 
 def choose_action(state: GameState) -> Tuple[str, Any]:
     """

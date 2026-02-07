@@ -1,6 +1,6 @@
 """
 Tests for Defend and Forced Movement
-Tests the new v0.5 mechanics.
+Tests the defend and forced movement mechanics.
 
 Run with: pytest test_defend_and_forced_movement.py -v
 """
@@ -10,7 +10,6 @@ from copy import deepcopy
 
 # Note: These are SPECIFICATION tests - they define expected behavior
 # Actual implementation in test files will import from src/
-
 
 class TestDefend:
     """Test Defend triggered ability"""
@@ -91,7 +90,6 @@ class TestDefend:
         # 3. Site not damaged (defender takes hit)
         pass
 
-
 class TestPush:
     """Test Push forced movement"""
     
@@ -162,7 +160,6 @@ class TestPush:
         # 3. Verify it moves (forced movement works)
         pass
 
-
 class TestPull:
     """Test Pull forced movement"""
     
@@ -194,7 +191,6 @@ class TestPull:
         # 4. Verify they're opposite
         pass
 
-
 class TestDrag:
     """Test Drag forced movement"""
     
@@ -217,7 +213,6 @@ class TestDrag:
         # TODO: Implement
         pass
 
-
 class TestCollision:
     """Test collision handling in forced movement"""
     
@@ -234,7 +229,6 @@ class TestCollision:
         """Push stops at board edge"""
         # TODO: Implement
         pass
-
 
 class TestDirectionCalculation:
     """Test direction calculation helpers"""
@@ -256,7 +250,6 @@ class TestDirectionCalculation:
         # TODO: Implement
         pass
 
-
 class TestIntegration:
     """Integration tests combining defend and forced movement"""
     
@@ -276,7 +269,6 @@ class TestIntegration:
         # 3. Now in range
         # 4. Can defend
         pass
-
 
 # ============================================================================
 # TEST UTILITIES
@@ -298,18 +290,15 @@ def create_test_state_with_units(positions: dict):
     # TODO: Implement
     pass
 
-
 def assert_unit_at_position(state, unit_name, expected_pos):
     """Assert that a unit is at expected position"""
     # TODO: Implement
     pass
 
-
 def assert_unit_tapped(state, unit_name, expected_tapped):
     """Assert unit tap state"""
     # TODO: Implement
     pass
-
 
 # ============================================================================
 # IMPLEMENTATION CHECKLIST

@@ -2,7 +2,6 @@
 Sorcery: Contested Realm - Game Engine
 A deterministic state machine for the Sorcery TCG
 
-Version 0.1 - Basic Engine
 """
 
 from .models import (
@@ -24,7 +23,7 @@ from .actions import (
     ValidationResult,
     play_site,
     cast_minion,
-    cast_artifact,
+    cast_magic,
     advance_phase,
     start_phase,
     end_phase,
@@ -49,7 +48,7 @@ __all__ = [
     'must_establish_domain',
     
     # Action functions
-    'ValidationResult', 'play_site', 'cast_minion', 'cast_artifact',
+    'ValidationResult', 'play_site', 'cast_minion', 'cast_magic',
     'advance_phase', 'start_phase', 'end_phase',
     
     # Validation functions

@@ -11,9 +11,8 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from models import GameState, Avatar, Card, CardType, Rarity, Position
-from actions import apply_damage_to_avatar, apply_life_loss_to_avatar, can_avatar_gain_life
-
+from models import GameState, Avatar, Card, CardType, Rarity, Position, Board, PlayerZones, Phase, SiteSquare
+from actions import apply_damage_to_avatar, apply_life_loss_to_avatar, can_avatar_gain_life, attack_unit
 
 def create_test_avatar(owner="p1", life=25):
     """Create a test avatar"""
@@ -30,23 +29,25 @@ def create_test_avatar(owner="p1", life=25):
     )
     return Avatar(card=avatar_card, life=life, max_life=25)
 
-
 def create_test_state():
     """Create minimal game state"""
     p1_avatar = create_test_avatar("p1")
     p2_avatar = create_test_avatar("p2")
-    
-    from setup import create_empty_game_state
+
     state = GameState(
         player_ids=["p1", "p2"],
         p1_avatar=p1_avatar,
         p2_avatar=p2_avatar,
+        board=Board(),
+        p1_zones=PlayerZones(),
+        p2_zones=PlayerZones(),
         active_player="p1",
-        turn_number=1
+        turn=1
     )
-    
-    return state
 
+    state.register_card(p1_avatar.card)
+    state.register_card(p2_avatar.card)
+    return state
 
 class TestDeathsDoor:
     """Test Death's Door mechanics"""
@@ -80,7 +81,7 @@ class TestDeathsDoor:
         """Avatar immune to damage on turn they enter death's door"""
         state = create_test_state()
         state.p1_avatar.life = 1
-        state.turn_number = 5
+        state.turn = 5
         
         # First damage - enters death's door
         new_state = apply_damage_to_avatar(state, "p1", 1)
@@ -99,7 +100,7 @@ class TestDeathsDoor:
         state.p1_avatar.at_deaths_door = True
         state.p1_avatar.life = 0
         state.p1_avatar.deaths_door_immunity_turn = 5
-        state.turn_number = 6  # Next turn - immunity ended
+        state.turn = 6  # Next turn - immunity ended
         
         # Any damage = death blow
         new_state = apply_damage_to_avatar(state, "p1", 1)
@@ -125,7 +126,7 @@ class TestDeathsDoor:
         state.p1_avatar.at_deaths_door = True
         state.p1_avatar.life = 0
         state.p1_avatar.deaths_door_immunity_turn = 5
-        state.turn_number = 6  # Immunity ended
+        state.turn = 6  # Immunity ended
         
         # Life loss - still no death blow
         new_state = apply_life_loss_to_avatar(state, "p1", 10)
@@ -151,7 +152,6 @@ class TestDeathsDoor:
         new_state2 = apply_damage_to_avatar(state, "p1", -5)
         assert new_state2.p1_avatar.life == 25
 
-
 class TestDeathsDoorIntegration:
     """Test Death's Door in game context"""
     
@@ -159,7 +159,7 @@ class TestDeathsDoorIntegration:
         """Typical game ending scenario"""
         state = create_test_state()
         state.p1_avatar.life = 3
-        state.turn_number = 10
+        state.turn = 10
         
         # Turn 10: P2 attacks, P1 goes to death's door
         state1 = apply_damage_to_avatar(state, "p1", 5)
@@ -172,7 +172,7 @@ class TestDeathsDoorIntegration:
         assert not state2.game_over
         
         # Turn 11: New turn, immunity ended
-        state2.turn_number = 11
+        state2.turn = 11
         
         # Turn 11: Any damage = death blow
         state3 = apply_damage_to_avatar(state2, "p1", 1)
@@ -183,7 +183,7 @@ class TestDeathsDoorIntegration:
         """Site attack puts at death's door, then unit delivers death blow"""
         state = create_test_state()
         state.p1_avatar.life = 2
-        state.turn_number = 8
+        state.turn = 8
         
         # Site attack - life loss
         state1 = apply_life_loss_to_avatar(state, "p1", 3)
@@ -196,10 +196,79 @@ class TestDeathsDoorIntegration:
         assert not state2.game_over
         
         # Next turn - death blow
-        state2.turn_number = 9
+        state2.turn = 9
         state3 = apply_damage_to_avatar(state2, "p1", 1)
         assert state3.game_over
 
+    def test_check_win_conditions_does_not_auto_lose_at_zero(self):
+        state = create_test_state()
+        state.p1_avatar.life = 0
+        state.p1_avatar.at_deaths_door = True
+        state.p1_avatar.deaths_door_immunity_turn = state.turn
+
+        state.check_win_conditions()
+
+        assert not state.game_over
+        assert state.winner is None
+
+    def test_attack_to_zero_enters_deaths_door_not_immediate_loss(self):
+        state = create_test_state()
+        state.active_player = "p2"
+        state.phase = Phase.MAIN
+        state.turn = 7
+        state.p1_avatar.life = 1
+
+        def add_attacker(instance_id: str, x: int) -> str:
+            attacker = Card(
+                instance_id=instance_id,
+                card_id=500,
+                name=f"Attacker {instance_id}",
+                type=CardType.MINION,
+                owner="p2",
+                rarity=Rarity.ORDINARY,
+                slug=f"attacker-{instance_id}",
+                variant_id=1,
+                attack=1,
+                defence=1,
+                summoning_sick=False,
+                tapped=False,
+            )
+            site = Card(
+                instance_id=f"site_{instance_id}",
+                card_id=501,
+                name=f"Site {instance_id}",
+                type=CardType.SITE,
+                owner="p2",
+                rarity=Rarity.ORDINARY,
+                slug=f"site-{instance_id}",
+                variant_id=1,
+            )
+            pos = Position(x, 3)
+            state.board.squares[pos] = SiteSquare(position=pos, site=site, owner="p2")
+            state.board.squares[pos].units_on_surface.append(attacker.instance_id)
+            state.register_card(site)
+            state.register_card(attacker)
+            return attacker.instance_id
+
+        attacker_1 = add_attacker("a1", 0)
+        attacker_2 = add_attacker("a2", 1)
+        attacker_3 = add_attacker("a3", 2)
+
+        state1, result1 = attack_unit(state, attacker_1, state.p1_avatar.card.instance_id, "p2")
+        assert result1.valid
+        assert state1.p1_avatar.life == 0
+        assert state1.p1_avatar.at_deaths_door
+        assert not state1.game_over
+
+        state2, result2 = attack_unit(state1, attacker_2, state1.p1_avatar.card.instance_id, "p2")
+        assert result2.valid
+        assert not state2.game_over
+
+        state2.turn += 1
+        state3, result3 = attack_unit(state2, attacker_3, state2.p1_avatar.card.instance_id, "p2")
+        assert result3.valid
+        assert state3.game_over
+        assert state3.winner == "p2"
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

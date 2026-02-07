@@ -12,7 +12,6 @@ from models import (
     CardType, Phase
 )
 
-
 # ============================================================================
 # DECK VALIDATION (pg 26)
 # ============================================================================
@@ -53,7 +52,6 @@ def validate_deck(
 
     return True, ""
 
-
 # ============================================================================
 # DECK SHUFFLING
 # ============================================================================
@@ -68,7 +66,6 @@ def shuffle_deck(cards: List[Card], seed: Optional[int] = None) -> List[Card]:
         random.seed(seed)
     random.shuffle(shuffled)
     return shuffled
-
 
 # ============================================================================
 # MULLIGAN (pg 11)
@@ -123,7 +120,6 @@ def execute_mulligan(
             new_hand.append(new_spellbook.pop(0))
 
     return new_hand, new_atlas, new_spellbook
-
 
 # ============================================================================
 # GAME INITIALIZATION (pg 11)
@@ -240,7 +236,6 @@ def create_initial_game_state(
 
     return state
 
-
 # ============================================================================
 # FIRST DOMAIN ESTABLISHMENT (pg 16)
 # ============================================================================
@@ -258,7 +253,6 @@ def is_first_main_phase(state: GameState, player: Literal["p1", "p2"]) -> bool:
     )
     return not has_site and state.phase == Phase.MAIN
 
-
 def get_avatar_starting_position(player: Literal["p1", "p2"]) -> Position:
     """
     Get the starting position for an avatar (pg 11)
@@ -270,7 +264,6 @@ def get_avatar_starting_position(player: Literal["p1", "p2"]) -> Position:
         return Position(2, 0)
     else:
         return Position(2, 3)
-
 
 def must_establish_domain(state: GameState) -> bool:
     """

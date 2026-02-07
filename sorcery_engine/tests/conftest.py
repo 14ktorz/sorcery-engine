@@ -13,7 +13,6 @@ from tests.helpers import (
     create_test_decks,
 )
 
-
 @pytest.fixture
 def game_state_start():
     """Initial game state (START phase, p1 active)."""
@@ -33,7 +32,6 @@ def game_state_start():
         first_player="p1",
         shuffle_seed=42,
     )
-
 
 @pytest.fixture
 def game_state_main(game_state_start):

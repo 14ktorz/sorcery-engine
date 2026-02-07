@@ -1,6 +1,5 @@
 """
 State Consistency - Enforce game state invariants
-Version 0.7 - Stability
 
 CRITICAL INVARIANT: A card instance can exist in EXACTLY ONE place at a time.
 
@@ -26,7 +25,6 @@ This module provides:
 
 from typing import List, Set, Tuple, Optional
 from models import GameState, Card, CardType
-
 
 # ============================================================================
 # VALIDATION
@@ -105,6 +103,82 @@ def validate_state_consistency(state: GameState) -> Tuple[bool, List[str]]:
     return (len(errors) == 0, errors)
 
 
+def validate_runtime_invariants(state: GameState) -> Tuple[bool, List[str]]:
+    """
+    Validate runtime invariants used after action resolution in debug mode.
+
+    Checks:
+    1) No minion that should be dead remains on board.
+    2) No card exists in multiple locations.
+    3) No avatar life or card defence is negative.
+    4) Every referenced instance_id exists in state.all_cards.
+    """
+    errors: List[str] = []
+
+    consistent, consistency_errors = validate_state_consistency(state)
+    if not consistent:
+        errors.extend(consistency_errors)
+
+    # Life should never be negative.
+    if state.p1_avatar is not None and state.p1_avatar.life < 0:
+        errors.append("p1 avatar life is negative")
+    if state.p2_avatar is not None and state.p2_avatar.life < 0:
+        errors.append("p2 avatar life is negative")
+
+    # Card stats and board references.
+    for card in state.all_cards.values():
+        if card.defence is not None and card.defence < 0:
+            errors.append(f"Card {card.instance_id} has negative defence")
+        if card.damage < 0:
+            errors.append(f"Card {card.instance_id} has negative damage")
+
+    # Validate board references and ensure no dead minion remains there.
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+
+        for region_name, unit_ids in [
+            ("surface", square.units_on_surface),
+            ("underground", square.units_underground),
+            ("underwater", square.units_underwater),
+        ]:
+            for unit_id in unit_ids:
+                card = state.get_card(unit_id)
+                if card is None:
+                    errors.append(
+                        f"Unknown instance_id on board ({region_name} {pos}): {unit_id}"
+                    )
+                    continue
+
+                if card.type == CardType.MINION and card.defence is not None:
+                    is_dead = (
+                        (card.defence == 0 and card.damage > 0)
+                        or (card.defence > 0 and card.damage >= card.defence)
+                    )
+                    if is_dead:
+                        errors.append(
+                            f"Dead minion still on board ({region_name} {pos}): {unit_id}"
+                        )
+
+    # Validate zone references against all_cards.
+    for zone_name, zone_cards in [
+        ("p1_hand", state.p1_zones.hand),
+        ("p1_spellbook", state.p1_zones.spellbook),
+        ("p1_atlas", state.p1_zones.atlas),
+        ("p1_graveyard", state.p1_zones.graveyard),
+        ("p1_banished", state.p1_zones.banished),
+        ("p2_hand", state.p2_zones.hand),
+        ("p2_spellbook", state.p2_zones.spellbook),
+        ("p2_atlas", state.p2_zones.atlas),
+        ("p2_graveyard", state.p2_zones.graveyard),
+        ("p2_banished", state.p2_zones.banished),
+    ]:
+        for card in zone_cards:
+            if card.instance_id not in state.all_cards:
+                errors.append(f"Card in {zone_name} missing from all_cards: {card.instance_id}")
+
+    return (len(errors) == 0, errors)
+
 def find_card_location(state: GameState, instance_id: str) -> Optional[str]:
     """
     Find where a card is located.
@@ -162,7 +236,6 @@ def find_card_location(state: GameState, instance_id: str) -> Optional[str]:
     
     return None
 
-
 # ============================================================================
 # SAFE MOVEMENT HELPERS
 # ============================================================================
@@ -178,7 +251,6 @@ def remove_card_from_hand(state: GameState, card: Card):
     else:
         if card in state.p2_zones.hand:
             state.p2_zones.hand.remove(card)
-
 
 def move_card_from_board_to_graveyard(
     state: GameState,
@@ -205,7 +277,6 @@ def move_card_from_board_to_graveyard(
         if card not in state.p2_zones.graveyard:
             state.p2_zones.graveyard.append(card)
 
-
 def move_card_from_deck_to_hand(
     state: GameState,
     card: Card,
@@ -231,7 +302,6 @@ def move_card_from_deck_to_hand(
         if card not in state.p2_zones.hand:
             state.p2_zones.hand.append(card)
 
-
 def move_card_from_hand_to_board(
     state: GameState,
     card: Card,
@@ -256,7 +326,6 @@ def move_card_from_hand_to_board(
     if card.instance_id not in square_units_list:
         square_units_list.append(card.instance_id)
 
-
 def move_card_from_hand_to_graveyard(
     state: GameState,
     card: Card
@@ -280,7 +349,6 @@ def move_card_from_hand_to_graveyard(
         if not any(c.instance_id == card.instance_id for c in state.p2_zones.graveyard):
             state.p2_zones.graveyard.append(card)
 
-
 def remove_card_from_all_locations(state: GameState, card_id: str):
     """
     Nuclear option: Remove a card from EVERYWHERE on board.
@@ -301,7 +369,6 @@ def remove_card_from_all_locations(state: GameState, card_id: str):
             square.units_underground.remove(card_id)
         if card_id in square.units_underwater:
             square.units_underwater.remove(card_id)
-
 
 # ============================================================================
 # DEBUGGING
@@ -351,7 +418,6 @@ def print_card_location_report(state: GameState):
     
     print(f"\nTotal units on board: {total_units}")
     print("=" * 60)
-
 
 def verify_no_duplicates(state: GameState) -> bool:
     """

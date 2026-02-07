@@ -11,7 +11,6 @@ from models import GameState, Card, CardType, Phase, Position
 from actions import validate_avatar_play_site, validate_minion_summon
 from setup import get_avatar_starting_position
 
-
 def _candidate_site_positions(state: GameState, player: str) -> List[Position]:
     """Candidate positions to place a site (void and adjacent to our site or avatar)."""
     controlled = [
@@ -40,7 +39,6 @@ def _candidate_site_positions(state: GameState, player: str) -> List[Position]:
         if any(pos.is_adjacent(s.position) for s in controlled):
             candidates.append(pos)
     return candidates
-
 
 def choose_action(state: GameState) -> Tuple[str, Any]:
     """

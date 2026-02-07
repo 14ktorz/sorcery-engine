@@ -13,7 +13,6 @@ from models import GameState, Card, CardType, Position, PlayerZones, Board, Avat
 from actions import attack_unit, check_minion_deaths
 from state_consistency import validate_state_consistency, print_card_location_report
 
-
 def create_test_minion(name: str, attack: int, defence: int, owner: str) -> Card:
     """Helper to create a test minion"""
     from models import Rarity
@@ -34,7 +33,6 @@ def create_test_minion(name: str, attack: int, defence: int, owner: str) -> Card
         cost=3,
         thresholds={}
     )
-
 
 def test_both_die_in_combat():
     """Test that both minions die when both deal lethal damage"""
@@ -178,7 +176,6 @@ def test_both_die_in_combat():
     print("=" * 60)
     
     return success
-
 
 if __name__ == "__main__":
     success = test_both_die_in_combat()

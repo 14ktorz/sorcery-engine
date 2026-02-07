@@ -12,7 +12,6 @@ from abilities import (
     can_be_targeted_by_attack, ignores_summoning_sickness
 )
 
-
 # ============================================================================
 # KEYWORD PARSING TESTS
 # ============================================================================
@@ -24,7 +23,6 @@ def test_parse_airborne():
     assert keywords.airborne is True
     assert keywords.burrowing is False
 
-
 def test_parse_burrowing():
     """Test parsing Burrowing keyword"""
     text = "Burrowing - This unit can move underground."
@@ -32,20 +30,17 @@ def test_parse_burrowing():
     assert keywords.burrowing is True
     assert keywords.submerge is False
 
-
 def test_parse_submerge():
     """Test parsing Submerge keyword"""
     text = "Submerge (This unit can move underwater)"
     keywords = parse_keywords_from_text(text)
     assert keywords.submerge is True
 
-
 def test_parse_voidwalk():
     """Test parsing Voidwalk keyword"""
     text = "Voidwalk - Can exist in the void"
     keywords = parse_keywords_from_text(text)
     assert keywords.voidwalk is True
-
 
 def test_parse_movement_plus():
     """Test parsing Movement +X"""
@@ -55,18 +50,15 @@ def test_parse_movement_plus():
     keywords = parse_keywords_from_text("Movement +1")
     assert keywords.movement_plus == 1
 
-
 def test_parse_strike_first():
     """Test parsing Strike First"""
     keywords = parse_keywords_from_text("This unit strikes first in combat")
     assert keywords.strike_first is True
 
-
 def test_parse_lethal():
     """Test parsing Lethal"""
     keywords = parse_keywords_from_text("Lethal (Any damage kills)")
     assert keywords.lethal is True
-
 
 def test_parse_ranged():
     """Test parsing Ranged"""
@@ -76,24 +68,20 @@ def test_parse_ranged():
     keywords = parse_keywords_from_text("Ranged")
     assert keywords.ranged == 1  # Default
 
-
 def test_parse_charge():
     """Test parsing Charge"""
     keywords = parse_keywords_from_text("Charge - Can tap when summoned")
     assert keywords.charge is True
-
 
 def test_parse_stealth():
     """Test parsing Stealth"""
     keywords = parse_keywords_from_text("Stealth (Can't be targeted)")
     assert keywords.stealth is True
 
-
 def test_parse_immobile():
     """Test parsing Immobile"""
     keywords = parse_keywords_from_text("Immobile - This unit can't move")
     assert keywords.immobile is True
-
 
 def test_parse_multiple_keywords():
     """Test parsing multiple keywords"""
@@ -102,7 +90,6 @@ def test_parse_multiple_keywords():
     assert keywords.airborne is True
     assert keywords.movement_plus == 1
     assert keywords.strike_first is True
-
 
 # ============================================================================
 # REGION VALIDATION TESTS
@@ -128,7 +115,6 @@ def test_can_exist_in_region():
     keywords = Keywords(voidwalk=True)
     assert keywords.can_exist_in_region(Region.VOID) is True
 
-
 def test_can_move_to_region():
     """Test region transition checking"""
     keywords = Keywords()
@@ -146,7 +132,6 @@ def test_can_move_to_region():
     # Can't go between underground and underwater
     keywords = Keywords(burrowing=True, submerge=True)
     assert keywords.can_move_to_region(Region.UNDERGROUND, Region.UNDERWATER) is False
-
 
 # ============================================================================
 # MOVEMENT MODIFIER TESTS
@@ -171,7 +156,6 @@ def test_diagonal_movement():
     card.text = None
     assert can_take_diagonal_step(card, from_pos, to_pos) is False
 
-
 def test_max_steps():
     """Test step counting with Movement +X"""
     card = Card(
@@ -186,7 +170,6 @@ def test_max_steps():
     # Immobile can't move
     card.text = 'Immobile'
     assert get_max_steps(card) == 0
-
 
 # ============================================================================
 # COMBAT MODIFIER TESTS
@@ -218,7 +201,6 @@ def test_strike_first_order():
     assert striker_first is True
     assert normal_first is True
 
-
 def test_lethal_damage():
     """Test Lethal keyword"""
     lethal_card = Card(
@@ -241,7 +223,6 @@ def test_lethal_damage():
     
     # Normal damage is not lethal
     assert is_lethal_damage(normal_card, 1) is False
-
 
 def test_airborne_targeting():
     """Test Airborne targeting restrictions"""
@@ -267,7 +248,6 @@ def test_airborne_targeting():
     # Airborne can target ground
     assert can_be_targeted_by_attack(ground, airborne) is True
 
-
 def test_charge_summoning_sickness():
     """Test Charge keyword bypasses summoning sickness"""
     charge_card = Card(
@@ -285,7 +265,6 @@ def test_charge_summoning_sickness():
     
     assert ignores_summoning_sickness(charge_card) is True
     assert ignores_summoning_sickness(normal_card) is False
-
 
 # ============================================================================
 # INTEGRATION TEST
@@ -307,7 +286,6 @@ def test_complete_card_keywords():
     assert keywords.movement_plus == 1
     assert keywords.strike_first is True
     assert keywords.has_movement_ability() is True
-
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

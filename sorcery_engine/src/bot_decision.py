@@ -15,8 +15,7 @@ from typing import Tuple, Any
 
 from models import GameState, Phase
 from decision_engine import choose_action as engine_choose_action
-from action_types import Action
-
+from action_types import Action, ActionType
 
 def choose_action_bot(state: GameState) -> Tuple[str, Any]:
     """
@@ -53,7 +52,6 @@ def choose_action_bot(state: GameState) -> Tuple[str, Any]:
     # Convert Action to old-style tuple format
     return _action_to_tuple(action)
 
-
 def _action_to_tuple(action: Action) -> Tuple[str, Any]:
     """
     Convert an Action object to the old-style tuple format.
@@ -61,28 +59,39 @@ def _action_to_tuple(action: Action) -> Tuple[str, Any]:
     This is a compatibility layer between the new Action representation
     and the existing game_runner interface.
     """
-    if action.type == "play_site":
-        return ("play_site", (action.card, action.target_position, action.player))
+    action_type = action.type.value if hasattr(action.type, "value") else action.type
+    source_card = getattr(action, "card", None) or getattr(action, "source_card", None)
+    source_id = getattr(action, "minion_id", None) or getattr(action, "source_id", None)
+    target_id = getattr(action, "defender_id", None) or getattr(action, "target_id", None)
+    target_position = getattr(action, "target_position", None)
+    target_location = getattr(action, "target_location", None)
+    if target_location is not None and target_position is None:
+        target_position = target_location.position
+
+    if action_type == ActionType.PLAY_SITE.value:
+        return (ActionType.PLAY_SITE.value, (source_card, target_position, action.player))
     
-    elif action.type == "cast_minion":
-        return ("cast_minion", (action.card, action.target_position, action.player))
+    elif action_type == ActionType.CAST_MINION.value:
+        return (ActionType.CAST_MINION.value, (source_card, target_position, action.player))
+
+    elif action_type == ActionType.CAST_MAGIC.value:
+        return (ActionType.CAST_MAGIC.value, (source_card, target_id, action.player))
     
-    elif action.type == "move":
-        return ("move", (action.minion_id, action.target_position, action.player))
+    elif action_type == ActionType.MOVE.value:
+        return (ActionType.MOVE.value, (source_id, target_position, action.player))
     
-    elif action.type == "attack_unit":
-        return ("attack_unit", (action.minion_id, action.defender_id, action.player))
+    elif action_type == ActionType.ATTACK_UNIT.value:
+        return (ActionType.ATTACK_UNIT.value, (source_id, target_id, action.player))
     
-    elif action.type == "attack_site":
-        return ("attack_site", (action.minion_id, action.target_position, action.player))
+    elif action_type == ActionType.ATTACK_SITE.value:
+        return (ActionType.ATTACK_SITE.value, (source_id, target_position, action.player))
     
-    elif action.type == "pass":
-        return ("pass", None)
+    elif action_type == ActionType.PASS.value:
+        return (ActionType.PASS.value, None)
     
     else:
         # Unknown action type - default to pass
-        return ("pass", None)
-
+        return (ActionType.PASS.value, None)
 
 # ============================================================================
 # BACKWARD COMPATIBILITY

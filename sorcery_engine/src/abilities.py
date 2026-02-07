@@ -8,13 +8,11 @@ This module provides:
 3. Combat modifiers (Strike First, Lethal, etc.)
 4. Ability parsing from card text
 
-Version: 0.3 - Movement Keywords
 """
 
 from typing import Set, Optional, Literal
 from dataclasses import dataclass
 from models import Card, CardType, Region, Position, Location
-
 
 # ============================================================================
 # KEYWORD DEFINITIONS
@@ -97,7 +95,6 @@ class Keywords:
         
         return False
 
-
 # ============================================================================
 # KEYWORD PARSING
 # ============================================================================
@@ -166,7 +163,6 @@ def parse_keywords_from_text(card_text: Optional[str]) -> Keywords:
     
     return keywords
 
-
 def get_card_keywords(card: Card) -> Keywords:
     """
     Get all keywords for a card.
@@ -193,7 +189,6 @@ def get_card_keywords(card: Card) -> Keywords:
     keywords.silenced = getattr(card, 'silenced', False)
     
     return keywords
-
 
 # ============================================================================
 # MOVEMENT VALIDATION WITH KEYWORDS
@@ -228,7 +223,6 @@ def can_take_diagonal_step(card: Card, from_pos: Position, to_pos: Position) -> 
     # TODO: Need to check if card is on surface
     # For now, assume it is (will need GameState context)
     return keywords.airborne
-
 
 def get_available_regions_for_step(
     card: Card,
@@ -290,7 +284,6 @@ def get_available_regions_for_step(
     
     return available
 
-
 def get_max_steps(card: Card) -> int:
     """
     Get the maximum number of steps a card can take.
@@ -309,7 +302,6 @@ def get_max_steps(card: Card) -> int:
         return 0
     
     return 1 + keywords.movement_plus
-
 
 # ============================================================================
 # COMBAT MODIFIERS
@@ -334,7 +326,6 @@ def should_strike_first(attacker: Card, defender: Card) -> tuple[bool, bool]:
     
     return (attacker_keywords.strike_first, defender_keywords.strike_first)
 
-
 def is_lethal_damage(attacker: Card, damage: int) -> bool:
     """
     Check if damage from attacker is lethal (kills regardless of amount).
@@ -348,7 +339,6 @@ def is_lethal_damage(attacker: Card, damage: int) -> bool:
     """
     keywords = get_card_keywords(attacker)
     return keywords.lethal and damage > 0
-
 
 # ============================================================================
 # TARGETING AND PROTECTION
@@ -385,7 +375,6 @@ def can_be_targeted_by_attack(
     
     return True
 
-
 def can_intercept(interceptor: Card, moving_unit: Card) -> bool:
     """
     Check if interceptor can intercept a moving unit.
@@ -408,7 +397,6 @@ def can_intercept(interceptor: Card, moving_unit: Card) -> bool:
     
     return True
 
-
 # ============================================================================
 # SUMMONING SICKNESS OVERRIDE
 # ============================================================================
@@ -427,7 +415,6 @@ def ignores_summoning_sickness(card: Card) -> bool:
     """
     keywords = get_card_keywords(card)
     return keywords.charge
-
 
 # ============================================================================
 # NOTES FOR FUTURE EXPANSION

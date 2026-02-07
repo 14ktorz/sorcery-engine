@@ -4,7 +4,6 @@ Shared fixtures and helpers for engine tests.
 
 from models import Card, CardType, Rarity, Thresholds
 
-
 def create_test_avatar(owner: str, name: str = "Test Avatar") -> Card:
     """Create an avatar card for testing."""
     return Card(
@@ -19,7 +18,6 @@ def create_test_avatar(owner: str, name: str = "Test Avatar") -> Card:
         cost=None,
         attack=3,
     )
-
 
 def create_test_site(
     owner: str,
@@ -41,7 +39,6 @@ def create_test_site(
         cost=None,
         thresholds=thresholds,
     )
-
 
 def create_test_minion(
     owner: str,
@@ -67,7 +64,6 @@ def create_test_minion(
         defence=power,
         thresholds=thresholds,
     )
-
 
 def create_test_decks(owner: str):
     """Create minimal atlas and spellbook for testing."""

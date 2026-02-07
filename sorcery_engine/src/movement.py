@@ -8,7 +8,6 @@ This extends the basic movement in actions.py to support:
 - Diagonal movement (Airborne)
 - Movement validation with keywords
 
-Version: 0.3
 """
 
 from typing import List, Optional, Tuple
@@ -22,7 +21,6 @@ from abilities import (
     get_available_regions_for_step,
     get_max_steps
 )
-
 
 # ============================================================================
 # REGION DETECTION
@@ -59,7 +57,6 @@ def get_card_region(state: GameState, card_id: str) -> Optional[Region]:
     
     return None
 
-
 def get_card_location(state: GameState, card_id: str) -> Optional[Location]:
     """
     Get the full location (position + region) of a card.
@@ -88,7 +85,6 @@ def get_card_location(state: GameState, card_id: str) -> Optional[Location]:
     # TODO: Check void
     return None
 
-
 def get_site_subsurface_region(site: SiteSquare) -> Region:
     """
     Get the subsurface region type for a site.
@@ -103,7 +99,6 @@ def get_site_subsurface_region(site: SiteSquare) -> Region:
         UNDERGROUND or UNDERWATER
     """
     return Region.UNDERWATER if site.is_water_site() else Region.UNDERGROUND
-
 
 # ============================================================================
 # STEP VALIDATION
@@ -142,7 +137,6 @@ def validate_single_step(
     else:
         # Horizontal movement (to adjacent position)
         return validate_horizontal_step(state, card, from_location, to_location)
-
 
 def validate_vertical_step(
     state: GameState,
@@ -190,7 +184,6 @@ def validate_vertical_step(
                 return ValidationResult.fail("Cannot go underwater on land site")
     
     return ValidationResult.ok()
-
 
 def validate_horizontal_step(
     state: GameState,
@@ -246,7 +239,6 @@ def validate_horizontal_step(
             )
     
     return ValidationResult.ok()
-
 
 # ============================================================================
 # MULTI-STEP MOVEMENT
@@ -311,7 +303,6 @@ def validate_movement_path(
     
     return ValidationResult.ok()
 
-
 # ============================================================================
 # MOVEMENT EXECUTION
 # ============================================================================
@@ -348,7 +339,6 @@ def move_card_to_location(
     
     return new_state
 
-
 def _remove_from_location(
     state: GameState,
     card_id: str,
@@ -367,7 +357,6 @@ def _remove_from_location(
         if card_id in square.units_underwater:
             square.units_underwater.remove(card_id)
     # TODO: Handle void
-
 
 def _add_to_location(
     state: GameState,
@@ -390,7 +379,6 @@ def _add_to_location(
     elif location.region == Region.VOID:
         # TODO: Track void units
         pass
-
 
 # ============================================================================
 # INTEGRATION WITH EXISTING SYSTEM
@@ -430,7 +418,6 @@ def validate_move_advanced(
     path = [current_location, target_location]
     
     return validate_movement_path(state, minion_id, path, player)
-
 
 # ============================================================================
 # HELPER FUNCTIONS
@@ -492,7 +479,6 @@ def get_reachable_locations(
                 continue
     
     return reachable
-
 
 # ============================================================================
 # NOTES

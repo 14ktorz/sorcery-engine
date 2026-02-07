@@ -13,7 +13,6 @@ Key Rules:
 - Defender's controller decides if original target stays in fight
 - Only works on "attacks" (Move & Attack or explicit attack text)
 
-Version: 0.5
 """
 
 from typing import List, Tuple, Optional
@@ -23,7 +22,6 @@ from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
 import movement
 from abilities import get_card_keywords
-
 
 # ============================================================================
 # DEFEND VALIDATION
@@ -85,7 +83,6 @@ def can_defend(
     
     return ValidationResult.ok()
 
-
 def validate_defend_movement(
     state: GameState,
     defender_id: str,
@@ -117,7 +114,6 @@ def validate_defend_movement(
     
     # Validate using movement.py
     return movement.validate_movement_path(state, defender_id, path, player)
-
 
 # ============================================================================
 # DEFEND EXECUTION
@@ -184,7 +180,6 @@ def execute_defend(
     
     return new_state, ValidationResult.ok(), log
 
-
 # ============================================================================
 # DEFEND ENUMERATION
 # ============================================================================
@@ -240,7 +235,6 @@ def enumerate_defend_actions(
     
     return actions
 
-
 # ============================================================================
 # INTEGRATION HELPERS
 # ============================================================================
@@ -286,7 +280,6 @@ def get_defenders_in_range(
     
     return defenders
 
-
 def create_defend_opportunity(
     state: GameState,
     attack_location: Location,
@@ -317,7 +310,6 @@ def create_defend_opportunity(
         "available_defenders": defenders,
         "can_remove_target": original_target_id is not None
     }
-
 
 # ============================================================================
 # COMBAT INTEGRATION
@@ -366,7 +358,6 @@ def apply_defenders_to_combat(
             all_logs.append(f"Defend failed for {defender.name}: {result.error}")
     
     return new_state, all_logs
-
 
 # ============================================================================
 # RANGE OF MOTION

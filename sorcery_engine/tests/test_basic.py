@@ -15,7 +15,6 @@ from tests.helpers import (
     create_test_decks,
 )
 
-
 def test_basic_setup():
     """Test basic game setup"""
     print("=" * 60)
@@ -58,7 +57,6 @@ def test_basic_setup():
     print("\nSUCCESS: Basic setup working!\n")
 
     return state
-
 
 def test_first_turn():
     """Test first turn sequence"""
@@ -120,7 +118,6 @@ def test_first_turn():
     print("\nSUCCESS: First turn working!\n")
     return new_state
 
-
 def test_cast_minion():
     """Test casting a minion"""
     print("=" * 60)
@@ -166,7 +163,6 @@ def test_cast_minion():
     print("\nSUCCESS: Casting working!\n")
     return new_state
 
-
 def test_end_turn():
     """Test end of turn and passing to next player"""
     print("=" * 60)
@@ -195,7 +191,6 @@ def test_end_turn():
 
     print("\nSUCCESS: Turn transitions working!\n")
     return state
-
 
 def test_p2_turn():
     """Test P2's first turn"""
@@ -233,7 +228,6 @@ def test_p2_turn():
     print("\nSUCCESS: P2 turn working!\n")
     return new_state
 
-
 def run_all_tests():
     """Run all tests"""
     print("\n" + "=" * 60)
@@ -259,7 +253,6 @@ def run_all_tests():
     except Exception as e:
         print(f"\n❌ ERROR: {e}")
         raise
-
 
 if __name__ == "__main__":
     final_state = run_all_tests()
