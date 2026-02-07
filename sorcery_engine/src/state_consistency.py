@@ -158,14 +158,14 @@ def validate_runtime_invariants(state: GameState) -> Tuple[bool, List[str]]:
                     )
                     continue
 
-                if card.type == CardType.MINION and card.defence is not None:
+                if card.type in {CardType.MINION, CardType.ARTIFACT} and card.defence is not None:
                     is_dead = (
                         (card.defence == 0 and card.damage > 0)
                         or (card.defence > 0 and card.damage >= card.defence)
                     )
                     if is_dead:
                         errors.append(
-                            f"Dead minion still on board ({region_name} {pos}): {unit_id}"
+                            f"Destroyed unit still on board ({region_name} {pos}): {unit_id}"
                         )
 
         for artifact_id in square.artifacts_on_surface:
@@ -175,6 +175,13 @@ def validate_runtime_invariants(state: GameState) -> Tuple[bool, List[str]]:
                 continue
             if artifact.type != CardType.ARTIFACT:
                 errors.append(f"Non-artifact on artifact surface list ({pos}): {artifact_id}")
+            if artifact.defence is not None:
+                is_destroyed = (
+                    (artifact.defence == 0 and artifact.damage > 0)
+                    or (artifact.defence > 0 and artifact.damage >= artifact.defence)
+                )
+                if is_destroyed:
+                    errors.append(f"Destroyed artifact still on board ({pos}): {artifact_id}")
             if artifact.bearer_id is not None:
                 errors.append(f"Artifact {artifact_id} on board and carried by {artifact.bearer_id}")
 

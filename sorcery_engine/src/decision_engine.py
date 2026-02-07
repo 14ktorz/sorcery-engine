@@ -22,6 +22,7 @@ from actions import (
     play_site,
     cast_minion,
     cast_magic,
+    cast_artifact,
     move_minion,
     pick_up_artifact,
     drop_artifact,
@@ -94,8 +95,11 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
         )
 
     elif action_type == "cast_artifact":
-        return state, ValidationResult.fail(
-            "cast_artifact is not implemented in actions.py yet"
+        return cast_artifact(
+            state,
+            source_card,
+            target_position,
+            action.player,
         )
 
     elif action_type == "move":
@@ -140,20 +144,31 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
 
     elif action_type == "defend":
         from defend import execute_defend
-        keep_original_target = bool(action.metadata.get("keep_original_target", False))
+        remove_original_target = bool(
+            action.metadata.get(
+                "remove_original_target",
+                action.metadata.get("keep_original_target", False),
+            )
+        )
         new_state, validation, _ = execute_defend(
             state=state,
             defender_id=source_id,
             attack_location=target_location,
             player=action.player,
-            remove_original_target=keep_original_target
+            remove_original_target=remove_original_target,
         )
         return new_state, validation
 
     elif action_type == "intercept":
-        return state, ValidationResult.fail(
-            "intercept execution is not implemented yet"
+        from intercept import execute_intercept
+
+        new_state, validation, _ = execute_intercept(
+            state=state,
+            interceptor_id=source_id,
+            moving_unit_id=target_id,
+            player=action.player,
         )
+        return new_state, validation
 
     elif action_type == "choose_draw_source":
         if state.phase != Phase.START:

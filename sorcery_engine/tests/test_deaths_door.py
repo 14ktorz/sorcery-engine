@@ -218,7 +218,7 @@ class TestDeathsDoorIntegration:
         state.turn = 7
         state.p1_avatar.life = 1
 
-        def add_attacker(instance_id: str, x: int) -> str:
+        def add_attacker(instance_id: str, _x: int) -> str:
             attacker = Card(
                 instance_id=instance_id,
                 card_id=500,
@@ -243,7 +243,8 @@ class TestDeathsDoorIntegration:
                 slug=f"site-{instance_id}",
                 variant_id=1,
             )
-            pos = Position(x, 3)
+            # Avatar attacks require same location in the current combat model.
+            pos = Position(2, 0)
             state.board.squares[pos] = SiteSquare(position=pos, site=site, owner="p2")
             state.board.squares[pos].units_on_surface.append(attacker.instance_id)
             state.register_card(site)

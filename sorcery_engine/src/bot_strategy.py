@@ -6,6 +6,8 @@ All decision logic used by game_runner lives here.
 from typing import List
 
 from action_types import Action, ActionType, make_pass_action
+from effect_preview import predict_effects
+from effects import EffectType
 from models import CardType, GameState, Phase
 from setup import get_avatar_starting_position
 
@@ -136,3 +138,86 @@ def choose_action(state: GameState, legal_actions: List[Action]) -> Action:
         return _choose_main_action(state, legal_actions, player)
 
     return make_pass_action(player)
+
+
+def choose_reactive_action(
+    state: GameState,
+    player: str,
+    legal_actions: List[Action],
+    context: dict | None = None,
+) -> Action:
+    """
+    Choose one reactive action (defend/intercept) or pass.
+    """
+    if context is None:
+        context = {}
+    if not legal_actions:
+        return make_pass_action(player)
+
+    incoming_action = context.get("incoming_action")
+    incoming_effects = predict_effects(incoming_action, state) if incoming_action else []
+
+    our_avatar_id = state.p1_avatar.card.instance_id if player == "p1" else state.p2_avatar.card.instance_id
+
+    lethal_to_avatar = False
+    lethal_to_unit = False
+
+    for effect in incoming_effects:
+        if effect.effect_type == EffectType.DEAL_DAMAGE:
+            if not effect.target_card_id:
+                continue
+            target = state.get_card(effect.target_card_id)
+            amount = effect.amount or 0
+
+            if effect.target_card_id == our_avatar_id:
+                avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+                if avatar.at_deaths_door and amount > 0:
+                    lethal_to_avatar = True
+                elif avatar.life <= amount:
+                    lethal_to_avatar = True
+                continue
+
+            if target is None or target.owner != player:
+                continue
+            if target.defence is None:
+                continue
+            if target.defence == 0:
+                lethal_to_unit = lethal_to_unit or (target.damage + amount > 0)
+            else:
+                lethal_to_unit = lethal_to_unit or (target.damage + amount >= target.defence)
+
+        if effect.effect_type == EffectType.LOSE_LIFE:
+            amount = effect.amount or 0
+            target_player = effect.target_player
+            if target_player == player:
+                avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+                if avatar.life <= amount:
+                    lethal_to_avatar = True
+
+    def _score(action: Action) -> int:
+        if action.type == ActionType.PASS:
+            return 10
+
+        score = 0
+        if action.type in {ActionType.DEFEND, ActionType.INTERCEPT}:
+            score = 1
+
+        if lethal_to_avatar and action.type in {ActionType.DEFEND, ActionType.INTERCEPT}:
+            score += 200
+        elif lethal_to_unit and action.type in {ActionType.DEFEND, ActionType.INTERCEPT}:
+            score += 120
+
+        if action.type == ActionType.DEFEND and bool(
+            action.metadata.get(
+                "remove_original_target",
+                action.metadata.get("keep_original_target", False),
+            )
+        ):
+            score += 10
+
+        return score
+
+    actions_with_pass = list(legal_actions)
+    actions_with_pass.append(make_pass_action(player))
+    ranked = sorted(actions_with_pass, key=lambda action: (_score(action), str(action)), reverse=True)
+    return ranked[0]

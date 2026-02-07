@@ -34,18 +34,22 @@ from action_types import (
     make_pick_up_artifact_action,
     make_drop_artifact_action,
     make_use_ranged_action,
-    make_choose_draw_source_action
+    make_choose_draw_source_action,
+    make_intercept_action,
 )
 
 # Import validation from engine
 from actions import (
     validate_avatar_play_site,
     validate_minion_summon,
+    validate_cast_artifact,
     validate_attack,
     validate_move,
     validate_pick_up_artifact,
     validate_drop_artifact,
-    find_closest_void_to_avatar
+    find_closest_void_to_avatar,
+    is_automaton_artifact,
+    is_monument_artifact,
 )
 
 # Import magic spell helpers
@@ -275,9 +279,9 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
     - Equipped to unit (if equippable)
     - Some artifacts (Monuments) have restrictions
     
-    TODO: Full artifact system is not implemented in actions.py yet.
-    This helper remains for future use but should not be added to
-    the standard action list until execution exists.
+    Artifacts are cast to controlled sites.
+    - Automaton enters as a unit.
+    - Monument/other artifacts enter as artifact permanents.
     """
     actions = []
     
@@ -303,11 +307,11 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
         if not can_afford_spell(state, artifact_card, player):
             continue
         
-        # TODO: Validate artifact placement rules when execution is available.
         for site_square in controlled_sites:
-            actions.append(make_cast_artifact_action(
-                player, artifact_card, site_square.position
-            ))
+            if validate_cast_artifact(state, artifact_card, site_square.position, player).valid:
+                actions.append(make_cast_artifact_action(
+                    player, artifact_card, site_square.position
+                ))
     
     return actions
 
@@ -413,6 +417,18 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
                 actions.append(make_attack_unit_action(
                     player, attacker_id, defender_id
                 ))
+
+        # Monuments can be attacked and destroyed.
+        for artifact_id in square.artifacts_on_surface:
+            artifact = state.get_card(artifact_id)
+            if artifact is None or artifact.owner == player:
+                continue
+            if not is_monument_artifact(artifact):
+                continue
+            if validate_attack(state, attacker_id, artifact_id, None, player).valid:
+                actions.append(make_attack_unit_action(
+                    player, attacker_id, artifact_id
+                ))
         
         # Attack enemy avatar at same location
         enemy_avatar = state.p2_avatar if player == "p1" else state.p1_avatar
@@ -431,7 +447,11 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
         
         for unit_id in square.units_on_surface:
             unit = state.get_card(unit_id)
-            if unit and unit.owner == player and unit.type == CardType.MINION:
+            if (
+                unit
+                and unit.owner == player
+                and (unit.type == CardType.MINION or is_automaton_artifact(unit))
+            ):
                 enumerate_attacks_from(unit_id, square.position)
     
     # Enumerate from our avatar
@@ -490,7 +510,11 @@ def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]
         
         for unit_id in square.units_on_surface:
             unit = state.get_card(unit_id)
-            if unit and unit.owner == player and unit.type == CardType.MINION:
+            if (
+                unit
+                and unit.owner == player
+                and (unit.type == CardType.MINION or is_automaton_artifact(unit))
+            ):
                 enumerate_site_attacks_from(unit_id, square.position)
     
     # From avatar
@@ -634,7 +658,7 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     all_actions.extend(_enumerate_play_site_actions(state, player))
     all_actions.extend(_enumerate_cast_minion_actions(state, player))
     all_actions.extend(_enumerate_cast_magic_actions(state, player))     # NEW
-    # TODO: Enable artifact actions only when cast_artifact execution is available.
+    all_actions.extend(_enumerate_cast_artifact_actions(state, player))
     all_actions.extend(_enumerate_move_actions(state, player))
     all_actions.extend(_enumerate_attack_unit_actions(state, player))
     all_actions.extend(_enumerate_attack_site_actions(state, player))
@@ -680,11 +704,23 @@ def enumerate_reactive_actions(
                     player=player,
                     defender_id=defender_id,
                     attack_location=location,
-                    keep_original_target=remove_original
+                    remove_original_target=remove_original,
                 )
             )
 
-    # TODO: Add intercept enumeration when execution exists.
+    moving_unit_id = context.get("moving_unit_id")
+    if moving_unit_id is not None:
+        from intercept import enumerate_intercept_actions
+
+        intercept_tuples = enumerate_intercept_actions(state, moving_unit_id, player)
+        for interceptor_id, target_id in intercept_tuples:
+            reactive_actions.append(
+                make_intercept_action(
+                    player=player,
+                    interceptor_id=interceptor_id,
+                    moving_unit_id=target_id,
+                )
+            )
 
     return reactive_actions
 

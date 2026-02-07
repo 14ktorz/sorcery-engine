@@ -32,7 +32,8 @@ def validate_attack_with_keywords(
     state: GameState,
     attacker_id: str,
     defender_id: Optional[str],
-    player: str
+    player: str,
+    ignore_turn_restrictions: bool = False,
 ) -> ValidationResult:
     """
     Validate an attack with keyword support.
@@ -50,6 +51,19 @@ def validate_attack_with_keywords(
     Returns:
         ValidationResult
     """
+    from actions import validate_attack
+
+    base_validation = validate_attack(
+        state=state,
+        attacker_id=attacker_id,
+        target_id=defender_id,
+        target_position=None,
+        player=player,
+        ignore_turn_restrictions=ignore_turn_restrictions,
+    )
+    if not base_validation.valid:
+        return base_validation
+
     # Get attacker
     attacker = state.get_card(attacker_id)
     if not attacker:
@@ -57,14 +71,6 @@ def validate_attack_with_keywords(
     
     if attacker.owner != player:
         return ValidationResult.fail("Not your unit")
-    
-    # Basic checks
-    if attacker.tapped:
-        return ValidationResult.fail("Attacker is tapped")
-    
-    keywords = get_card_keywords(attacker)
-    if attacker.summoning_sick and not keywords.charge:
-        return ValidationResult.fail("Attacker has summoning sickness")
     
     # If attacking a unit, check targeting restrictions
     if defender_id:
@@ -204,7 +210,7 @@ def _apply_strike(
         target.damage += damage
     
     # Check if target died
-    if target.type == CardType.MINION and target.defence is not None:
+    if target.type in {CardType.MINION, CardType.ARTIFACT} and target.defence is not None:
         is_dead = (
             (target.defence == 0 and target.damage > 0)
             or (target.defence > 0 and target.damage >= target.defence)
@@ -214,7 +220,7 @@ def _apply_strike(
 
 def _is_alive(state: GameState, card: Card) -> bool:
     """Check if a card is still alive"""
-    if card.type != CardType.MINION:
+    if card.type not in {CardType.MINION, CardType.ARTIFACT}:
         return True  # Avatars handled separately
     
     if card.defence is None:
@@ -233,7 +239,8 @@ def execute_attack_with_keywords(
     state: GameState,
     attacker_id: str,
     defender_id: str,
-    player: str
+    player: str,
+    ignore_turn_restrictions: bool = False,
 ) -> Tuple[GameState, ValidationResult, List[str]]:
     """
     Execute an attack between two units with keyword support.
@@ -248,7 +255,13 @@ def execute_attack_with_keywords(
         (new_state, validation, combat_log)
     """
     # Validate
-    validation = validate_attack_with_keywords(state, attacker_id, defender_id, player)
+    validation = validate_attack_with_keywords(
+        state,
+        attacker_id,
+        defender_id,
+        player,
+        ignore_turn_restrictions=ignore_turn_restrictions,
+    )
     if not validation.valid:
         return state, validation, []
     

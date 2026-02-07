@@ -12,18 +12,18 @@ from typing import Literal
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from action_enumeration import enumerate_legal_actions_with_pass
+from action_enumeration import enumerate_legal_actions_with_pass, enumerate_reactive_actions
 from action_types import Action, ActionType
 from actions import advance_phase
-from bot_strategy import choose_action as choose_bot_action
+from bot_strategy import choose_action as choose_bot_action, choose_reactive_action
 from card_loader import create_deck_for_element
 from decision_engine import (
     execute_action,
     resolve_state_based_effects,
     validate_state_debug,
 )
-from models import GameState, Phase
-from setup import create_initial_game_state
+from models import GameState, Location, Phase, Position, Region
+from setup import create_initial_game_state, get_avatar_starting_position
 
 
 @dataclass
@@ -127,6 +127,83 @@ def _format_action_details(state: GameState, action: Action) -> str:
     return str(action)
 
 
+def _surface_position_for_unit(state: GameState, unit_id: str | None) -> Position | None:
+    if unit_id is None:
+        return None
+    if unit_id == state.p1_avatar.card.instance_id:
+        return get_avatar_starting_position("p1")
+    if unit_id == state.p2_avatar.card.instance_id:
+        return get_avatar_starting_position("p2")
+    return state.board.find_minion_position(unit_id)
+
+
+def _resolve_reactive_window(
+    state: GameState,
+    incoming_action: Action,
+    logger: GameLogger,
+    debug_validate: bool,
+) -> tuple[GameState, Action]:
+    opponent = "p2" if incoming_action.player == "p1" else "p1"
+
+    context: dict = {"incoming_action": incoming_action}
+    if incoming_action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE}:
+        attack_pos = _surface_position_for_unit(state, incoming_action.source_id)
+        if attack_pos is None:
+            return state, incoming_action
+        context["attack_location"] = Location(attack_pos, Region.SURFACE)
+    elif incoming_action.type == ActionType.MOVE:
+        if incoming_action.source_id is None:
+            return state, incoming_action
+        context["moving_unit_id"] = incoming_action.source_id
+    else:
+        return state, incoming_action
+
+    reactive_actions = enumerate_reactive_actions(state, opponent, context=context)
+    if not reactive_actions:
+        return state, incoming_action
+
+    reactive_choice = choose_reactive_action(state, opponent, reactive_actions, context=context)
+    if reactive_choice.type == ActionType.PASS:
+        return state, incoming_action
+
+    new_state, reactive_validation = execute_action(state, reactive_choice)
+    logger.log(
+        state,
+        f"reactive_{reactive_choice.type.value}",
+        _format_action_details(state, reactive_choice),
+        reactive_validation.valid,
+    )
+    if not reactive_validation.valid:
+        logger.log(
+            state,
+            "ERROR",
+            f"Reactive {reactive_choice.type.value} failed: {reactive_validation.error}",
+            False,
+        )
+        return state, incoming_action
+
+    new_state = resolve_state_based_effects(new_state)
+    if debug_validate:
+        _validate_state_or_raise(new_state, logger)
+
+    if incoming_action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE} and reactive_choice.type == ActionType.DEFEND:
+        remove_original = bool(
+            reactive_choice.metadata.get(
+                "remove_original_target",
+                reactive_choice.metadata.get("keep_original_target", False),
+            )
+        )
+        if remove_original and reactive_choice.source_id:
+            incoming_action = Action(
+                type=ActionType.ATTACK_UNIT,
+                player=incoming_action.player,
+                source_id=incoming_action.source_id,
+                target_id=reactive_choice.source_id,
+            )
+
+    return new_state, incoming_action
+
+
 def execute_bot_action(
     state: GameState, logger: GameLogger, debug_validate: bool = True
 ) -> tuple[GameState, bool]:
@@ -140,22 +217,39 @@ def execute_bot_action(
     legal_actions = enumerate_legal_actions_with_pass(state, player)
     action = choose_bot_action(state, legal_actions)
 
-    new_state, validation = execute_action(state, action)
-    logger.log(state, action.type.value, _format_action_details(state, action), validation.valid)
+    state_for_action = state
+    action_to_execute = action
+    if action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE}:
+        state_for_action, action_to_execute = _resolve_reactive_window(
+            state_for_action, action_to_execute, logger, debug_validate
+        )
+
+    new_state, validation = execute_action(state_for_action, action_to_execute)
+    logger.log(
+        state_for_action,
+        action_to_execute.type.value,
+        _format_action_details(state_for_action, action_to_execute),
+        validation.valid,
+    )
 
     if not validation.valid:
         logger.log(
-            state,
+            state_for_action,
             "ERROR",
-            f"{action.type.value} failed: {validation.error}",
+            f"{action_to_execute.type.value} failed: {validation.error}",
             False,
         )
-        return state, True
+        return state_for_action, True
 
     new_state = resolve_state_based_effects(new_state)
 
     if debug_validate:
         _validate_state_or_raise(new_state, logger)
+
+    if action_to_execute.type == ActionType.MOVE:
+        new_state, _ = _resolve_reactive_window(
+            new_state, action_to_execute, logger, debug_validate
+        )
 
     should_end_main = state.phase == Phase.MAIN and action.type == ActionType.PASS
     return new_state, should_end_main

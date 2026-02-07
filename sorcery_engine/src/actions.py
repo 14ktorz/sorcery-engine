@@ -11,6 +11,7 @@ from models import (
     GameState, Card, CardType, Phase, Position, SiteSquare,
     Region, Avatar, Thresholds
 )
+from abilities import can_be_targeted_by_attack
 
 # ============================================================================
 # VALIDATION RESULT
@@ -162,6 +163,31 @@ def _get_unit_position(state: GameState, unit_id: str) -> Optional[Position]:
         from setup import get_avatar_starting_position
         return get_avatar_starting_position("p2")
     return state.board.find_minion_position(unit_id)
+
+
+def _card_has_sub_type(card: Card, subtype: str) -> bool:
+    if not card.sub_types:
+        return False
+    wanted = subtype.lower()
+    return any(part.strip().lower() == wanted for part in card.sub_types.split(","))
+
+
+def is_automaton_artifact(card: Card) -> bool:
+    return card.type == CardType.ARTIFACT and _card_has_sub_type(card, "Automaton")
+
+
+def is_monument_artifact(card: Card) -> bool:
+    return card.type == CardType.ARTIFACT and _card_has_sub_type(card, "Monument")
+
+
+def _get_card_surface_position(state: GameState, card_id: str) -> Optional[Position]:
+    """
+    Resolve surface position for any board card we currently support.
+    """
+    pos = _get_unit_position(state, card_id)
+    if pos is not None:
+        return pos
+    return state.board.find_artifact_position(card_id)
 
 # ============================================================================
 # HELPER: CLOSEST POSITIONS
@@ -389,14 +415,23 @@ def validate_move(
     if state.phase != Phase.MAIN:
         return ValidationResult.fail("Can only move in main phase")
     
-    # Find minion
+    # Find moving unit
     minion = state.get_card(minion_id)
     if not minion:
         return ValidationResult.fail("Minion not found")
-    
+
     if minion.owner != player:
         return ValidationResult.fail("Not your minion")
-    
+
+    if is_monument_artifact(minion):
+        return ValidationResult.fail("Monument cannot move")
+
+    if minion.type not in {CardType.MINION, CardType.ARTIFACT}:
+        return ValidationResult.fail("Only units can move")
+
+    if minion.type == CardType.ARTIFACT and not is_automaton_artifact(minion):
+        return ValidationResult.fail("Only Automaton artifacts can move")
+
     if minion.tapped:
         return ValidationResult.fail("Minion is tapped")
     
@@ -427,7 +462,8 @@ def validate_attack(
     attacker_id: str,
     target_id: Optional[str],  # minion/avatar id, or None for site
     target_position: Optional[Position],  # position if attacking site
-    player: str
+    player: str,
+    ignore_turn_restrictions: bool = False,
 ) -> ValidationResult:
     """
     Validate an attack
@@ -440,11 +476,12 @@ def validate_attack(
     - Target must be at same location as attacker
     - Target must be enemy (unit or site)
     """
-    if state.active_player != player:
-        return ValidationResult.fail("Not your turn")
-    
-    if state.phase != Phase.MAIN:
-        return ValidationResult.fail("Can only attack in main phase")
+    if not ignore_turn_restrictions:
+        if state.active_player != player:
+            return ValidationResult.fail("Not your turn")
+
+        if state.phase != Phase.MAIN:
+            return ValidationResult.fail("Can only attack in main phase")
     
     # Validate attacker
     attacker = state.get_card(attacker_id)
@@ -453,6 +490,15 @@ def validate_attack(
     
     if attacker.owner != player:
         return ValidationResult.fail("Not your minion")
+
+    if attacker.type not in {CardType.MINION, CardType.AVATAR, CardType.ARTIFACT}:
+        return ValidationResult.fail("Only units can attack")
+
+    if attacker.type == CardType.ARTIFACT and not is_automaton_artifact(attacker):
+        return ValidationResult.fail("Only Automaton artifacts can attack")
+
+    if is_monument_artifact(attacker):
+        return ValidationResult.fail("Monument cannot attack")
     
     if attacker.tapped:
         return ValidationResult.fail("Attacker is tapped")
@@ -461,7 +507,7 @@ def validate_attack(
         return ValidationResult.fail("Attacker has summoning sickness")
     
     # Find attacker position
-    attacker_pos = state.board.find_minion_position(attacker_id)
+    attacker_pos = _get_card_surface_position(state, attacker_id)
     if not attacker_pos:
         return ValidationResult.fail("Attacker not on board")
     
@@ -482,12 +528,13 @@ def validate_attack(
         if target.owner == player:
             return ValidationResult.fail("Cannot attack your own units")
         
-        # Check target is at same location
-        if target.type == CardType.MINION:
-            target_pos = state.board.find_minion_position(target_id)
-            if target_pos != attacker_pos:
-                return ValidationResult.fail("Target not at same location")
-        # Avatars don't have positions in current, can attack from anywhere
+        # Check target is at same location (including avatars and artifacts).
+        target_pos = _get_card_surface_position(state, target_id)
+        if target_pos != attacker_pos:
+            return ValidationResult.fail("Target not at same location")
+
+        if not can_be_targeted_by_attack(target, attacker):
+            return ValidationResult.fail("Cannot target this unit with this attacker")
     
     elif target_position:
         # Attacking a site
@@ -697,6 +744,75 @@ def cast_magic(
 
     return new_state, ValidationResult.ok()
 
+
+def validate_cast_artifact(
+    state: GameState,
+    artifact_card: Card,
+    target_position: Position,
+    player: str,
+) -> ValidationResult:
+    """
+    Validate casting an artifact onto a controlled site.
+    """
+    spell_valid = validate_spell_cast(state, artifact_card, player)
+    if not spell_valid:
+        return spell_valid
+
+    if artifact_card.type != CardType.ARTIFACT:
+        return ValidationResult.fail("Card is not an artifact")
+
+    square = state.board.get_square(target_position)
+    if square is None:
+        return ValidationResult.fail("No site at target position")
+    if square.owner != player:
+        return ValidationResult.fail("You don't control that site")
+
+    return ValidationResult.ok()
+
+
+def cast_artifact(
+    state: GameState,
+    artifact_card: Card,
+    target_position: Position,
+    player: str,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Cast an artifact as a permanent.
+
+    - Automaton: enters as a unit on surface.
+    - Other artifacts (including Monument): enter on artifact surface slot.
+    """
+    validation = validate_cast_artifact(state, artifact_card, target_position, player)
+    if not validation:
+        return state, validation
+
+    new_state = deepcopy(state)
+
+    if artifact_card.cost is not None:
+        current_mana = new_state.get_active_mana()
+        new_state.set_active_mana(current_mana - artifact_card.cost)
+
+    square = new_state.board.get_square(target_position)
+
+    from state_consistency import remove_card_from_hand
+
+    remove_card_from_hand(new_state, artifact_card)
+    artifact_card.bearer_id = None
+    artifact_card.carried_artifact_ids = []
+    artifact_card.tapped = False
+
+    if is_automaton_artifact(artifact_card):
+        artifact_card.summoning_sick = True
+        if artifact_card.instance_id not in square.units_on_surface:
+            square.units_on_surface.append(artifact_card.instance_id)
+    else:
+        artifact_card.summoning_sick = False
+        if artifact_card.instance_id not in square.artifacts_on_surface:
+            square.artifacts_on_surface.append(artifact_card.instance_id)
+
+    new_state.register_card(artifact_card)
+    return new_state, ValidationResult.ok()
+
 def move_minion(
     state: GameState,
     minion_id: str,
@@ -766,6 +882,8 @@ def validate_pick_up_artifact(
         return ValidationResult.fail("Artifact not found")
     if artifact.type != CardType.ARTIFACT:
         return ValidationResult.fail("Target is not an artifact")
+    if is_automaton_artifact(artifact) or is_monument_artifact(artifact):
+        return ValidationResult.fail("This artifact type cannot be picked up")
     if artifact.bearer_id is not None:
         return ValidationResult.fail("Artifact already has a bearer")
 
@@ -836,6 +954,8 @@ def validate_drop_artifact(
         return ValidationResult.fail("Artifact not found")
     if artifact.type != CardType.ARTIFACT:
         return ValidationResult.fail("Target is not an artifact")
+    if is_automaton_artifact(artifact) or is_monument_artifact(artifact):
+        return ValidationResult.fail("This artifact type cannot be dropped")
     if artifact.bearer_id != unit_id:
         return ValidationResult.fail("Artifact is not carried by this unit")
     if artifact_id not in unit.carried_artifact_ids:
@@ -949,7 +1069,7 @@ def attack_unit(
         if attacker.attack:
             defender.damage += attacker.attack
         
-        if defender.attack and defender.type == CardType.MINION:
+        if defender.attack and defender.type in {CardType.MINION, CardType.ARTIFACT}:
             attacker.damage += defender.attack
 
         # CRITICAL: Check for deaths IMMEDIATELY after combat
@@ -997,103 +1117,113 @@ def attack_site(
 
 def check_minion_deaths(state: GameState) -> GameState:
     """
-    Check all minions for death (damage >= defence) and move to graveyard.
+    Check destructible permanents for death (damage >= defence) and move to graveyard.
     Returns updated state.
-    
-    CRITICAL FIX Simplified to actually work!
-    
-    Death flow:
-    1. Identify all dead minions
-    2. Trigger Deathrite
-    3. Remove from board
-    4. Move to graveyard
     """
     from copy import deepcopy
     new_state = deepcopy(state)
-    
-    all_dead_minions = []  # List of (unit_id, unit, pos, region)
-    
-    # PHASE 1: Find all dead minions
+
+    def _is_destroyed(card: Card) -> bool:
+        if card.defence is None:
+            return False
+        if card.defence == 0:
+            return card.damage > 0
+        return card.damage >= card.defence
+
+    all_destroyed_cards: list[tuple[str, Card, Position]] = []
+
+    # PHASE 1: Find destroyed cards on board.
     for pos, square in new_state.board.squares.items():
         if square is None:
             continue
-        
-        # Check all three regions
+
+        # Units on board (minions + unit-like artifacts such as automatons).
         for region_name, region_list in [
             ("surface", square.units_on_surface),
             ("underground", square.units_underground),
             ("underwater", square.units_underwater)
         ]:
-            for unit_id in list(region_list):  # Copy list to avoid modification issues
-                # Get the card - this should work now
+            for unit_id in list(region_list):
                 unit = new_state.get_card(unit_id)
-                
                 if not unit:
                     print(f"WARNING: Unit {unit_id} on board but not found in state!")
                     continue
-                
-                if unit.type != CardType.MINION:
-                    continue  # Only check minions
-                
-                # Check if dead:
-                # - defence > 0: dead when damage >= defence
-                # - defence == 0: dead only after taking damage (> 0)
-                if (
-                    unit.defence is not None
-                    and (
-                        (unit.defence == 0 and unit.damage > 0)
-                        or (unit.defence > 0 and unit.damage >= unit.defence)
-                    )
-                ):
-                    all_dead_minions.append((unit_id, unit, pos, region_name))
-    
-    # PHASE 2: Process deaths
-    for unit_id, unit, pos, region_name in all_dead_minions:
-        # Trigger Deathrite BEFORE moving to graveyard
-        try:
-            from triggers import check_and_trigger_deathrite
-            new_state, _ = check_and_trigger_deathrite(new_state, unit_id, unit.owner)
-        except (ImportError, Exception):
-            pass  # Triggers module not available or failed
 
-        # Drop carried artifacts on death square before unit leaves play.
+                if unit.type not in {CardType.MINION, CardType.ARTIFACT}:
+                    continue
+                if _is_destroyed(unit):
+                    all_destroyed_cards.append((unit_id, unit, pos))
+
+        # Surface artifact permanents (includes monuments).
+        for artifact_id in list(square.artifacts_on_surface):
+            artifact = new_state.get_card(artifact_id)
+            if artifact is None or artifact.type != CardType.ARTIFACT:
+                continue
+            if _is_destroyed(artifact):
+                all_destroyed_cards.append((artifact_id, artifact, pos))
+
+    # PHASE 2: Process destruction/death.
+    processed: set[str] = set()
+    for card_id, card, pos in all_destroyed_cards:
+        if card_id in processed:
+            continue
+        processed.add(card_id)
+
+        # Trigger Deathrite only for minions.
+        if card.type == CardType.MINION:
+            try:
+                from triggers import check_and_trigger_deathrite
+                new_state, _ = check_and_trigger_deathrite(new_state, card_id, card.owner)
+            except (ImportError, Exception):
+                pass
+
+        # Drop carried artifacts when a bearing unit dies.
         death_square = new_state.board.get_square(pos)
-        if death_square is not None:
-            for artifact_id in list(unit.carried_artifact_ids):
+        if death_square is not None and card.carried_artifact_ids:
+            for artifact_id in list(card.carried_artifact_ids):
                 artifact = new_state.get_card(artifact_id)
                 if artifact is None or artifact.type != CardType.ARTIFACT:
                     continue
                 artifact.bearer_id = None
                 if artifact_id not in death_square.artifacts_on_surface:
                     death_square.artifacts_on_surface.append(artifact_id)
-            unit.carried_artifact_ids = []
-        
-        # Remove from ALL board locations (exhaustive search)
+            card.carried_artifact_ids = []
+
+        # Remove reverse bearer link if destroyed card is an artifact currently carried.
+        if card.type == CardType.ARTIFACT and card.bearer_id is not None:
+            bearer = new_state.get_card(card.bearer_id)
+            if bearer is not None:
+                bearer.carried_artifact_ids = [
+                    aid for aid in bearer.carried_artifact_ids if aid != card_id
+                ]
+            card.bearer_id = None
+
+        # Remove from all board containers.
         for check_pos, check_square in new_state.board.squares.items():
             if check_square is None:
                 continue
-            
-            # Remove from all three region lists
-            for region_list in [check_square.units_on_surface,
-                               check_square.units_underground,
-                               check_square.units_underwater]:
-                while unit_id in region_list:
-                    region_list.remove(unit_id)
-        
-        # Move to graveyard
-        if unit.owner == "p1":
-            # Ensure not in hand
-            new_state.p1_zones.hand = [c for c in new_state.p1_zones.hand if c.instance_id != unit_id]
-            # Add to graveyard (avoid duplicates)
-            if not any(c.instance_id == unit_id for c in new_state.p1_zones.graveyard):
-                new_state.p1_zones.graveyard.append(unit)
+
+            for region_list in [
+                check_square.units_on_surface,
+                check_square.units_underground,
+                check_square.units_underwater,
+            ]:
+                while card_id in region_list:
+                    region_list.remove(card_id)
+
+            while card_id in check_square.artifacts_on_surface:
+                check_square.artifacts_on_surface.remove(card_id)
+
+        # Move to graveyard and ensure card not in hand.
+        if card.owner == "p1":
+            new_state.p1_zones.hand = [c for c in new_state.p1_zones.hand if c.instance_id != card_id]
+            if not any(c.instance_id == card_id for c in new_state.p1_zones.graveyard):
+                new_state.p1_zones.graveyard.append(card)
         else:
-            # Ensure not in hand
-            new_state.p2_zones.hand = [c for c in new_state.p2_zones.hand if c.instance_id != unit_id]
-            # Add to graveyard (avoid duplicates)
-            if not any(c.instance_id == unit_id for c in new_state.p2_zones.graveyard):
-                new_state.p2_zones.graveyard.append(unit)
-    
+            new_state.p2_zones.hand = [c for c in new_state.p2_zones.hand if c.instance_id != card_id]
+            if not any(c.instance_id == card_id for c in new_state.p2_zones.graveyard):
+                new_state.p2_zones.graveyard.append(card)
+
     return new_state
 
 # ============================================================================

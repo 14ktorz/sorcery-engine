@@ -301,7 +301,8 @@ def make_defend_action(
     player: Literal["p1", "p2"],
     defender_id: str,
     attack_location: Location,
-    keep_original_target: bool = False
+    remove_original_target: bool = False,
+    keep_original_target: Optional[bool] = None,
 ) -> Action:
     """
     Create a defend action.
@@ -310,19 +311,39 @@ def make_defend_action(
         player: Defending player
         defender_id: Unit that will defend
         attack_location: Location of the attack to defend
-        keep_original_target: Whether original target stays in fight
+        remove_original_target: Whether original target is removed from fight
+        keep_original_target: Deprecated alias for remove_original_target
     
     Returns:
         Action representing the defend decision
     """
+    if keep_original_target is not None:
+        remove_original_target = keep_original_target
+
     return Action(
         type=ActionType.DEFEND,
         player=player,
         source_id=defender_id,
         target_location=attack_location,
         metadata={
-            'keep_original_target': keep_original_target
+            'remove_original_target': remove_original_target,
+            'keep_original_target': remove_original_target,
         }
+    )
+
+def make_intercept_action(
+    player: Literal["p1", "p2"],
+    interceptor_id: str,
+    moving_unit_id: str,
+) -> Action:
+    """
+    Create an intercept action.
+    """
+    return Action(
+        type=ActionType.INTERCEPT,
+        player=player,
+        source_id=interceptor_id,
+        target_id=moving_unit_id,
     )
 
 def make_use_ranged_action(

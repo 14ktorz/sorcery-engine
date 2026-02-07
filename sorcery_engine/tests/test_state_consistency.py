@@ -122,7 +122,7 @@ def test_runtime_invariants_detect_dead_minion_on_board():
 
     is_valid, errors = validate_runtime_invariants(state)
     assert not is_valid
-    assert any("Dead minion still on board" in err for err in errors)
+    assert any("Destroyed unit still on board" in err for err in errors)
 
 
 def test_runtime_invariants_detect_unknown_board_reference():
