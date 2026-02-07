@@ -150,6 +150,19 @@ def can_avatar_gain_life(avatar: Avatar) -> bool:
     """
     return not avatar.at_deaths_door
 
+
+def _get_unit_position(state: GameState, unit_id: str) -> Optional[Position]:
+    """
+    Resolve surface position for a unit (minion or avatar).
+    """
+    if unit_id == state.p1_avatar.card.instance_id:
+        from setup import get_avatar_starting_position
+        return get_avatar_starting_position("p1")
+    if unit_id == state.p2_avatar.card.instance_id:
+        from setup import get_avatar_starting_position
+        return get_avatar_starting_position("p2")
+    return state.board.find_minion_position(unit_id)
+
 # ============================================================================
 # HELPER: CLOSEST POSITIONS
 # ============================================================================
@@ -719,6 +732,150 @@ def move_minion(
 
     return new_state, ValidationResult.ok()
 
+
+def validate_pick_up_artifact(
+    state: GameState,
+    unit_id: str,
+    artifact_id: str,
+    player: str,
+) -> ValidationResult:
+    """
+    Validate pick up artifact action.
+
+    Rules:
+    - Active player's main phase
+    - Unit controlled by player
+    - Artifact on same square
+    - Artifact currently has no bearer
+    """
+    if state.active_player != player:
+        return ValidationResult.fail("Not your turn")
+    if state.phase != Phase.MAIN:
+        return ValidationResult.fail("Can only pick up artifacts in main phase")
+
+    unit = state.get_card(unit_id)
+    if unit is None:
+        return ValidationResult.fail("Unit not found")
+    if unit.owner != player:
+        return ValidationResult.fail("Not your unit")
+    if unit.type not in {CardType.MINION, CardType.AVATAR}:
+        return ValidationResult.fail("Only units can pick up artifacts")
+
+    artifact = state.get_card(artifact_id)
+    if artifact is None:
+        return ValidationResult.fail("Artifact not found")
+    if artifact.type != CardType.ARTIFACT:
+        return ValidationResult.fail("Target is not an artifact")
+    if artifact.bearer_id is not None:
+        return ValidationResult.fail("Artifact already has a bearer")
+
+    unit_pos = _get_unit_position(state, unit_id)
+    if unit_pos is None:
+        return ValidationResult.fail("Unit is not on board")
+    artifact_pos = state.board.find_artifact_position(artifact_id)
+    if artifact_pos is None:
+        return ValidationResult.fail("Artifact is not on board")
+    if artifact_pos != unit_pos:
+        return ValidationResult.fail("Artifact must be on the same square as unit")
+
+    return ValidationResult.ok()
+
+
+def pick_up_artifact(
+    state: GameState,
+    unit_id: str,
+    artifact_id: str,
+    player: str,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Execute pick up artifact action.
+    """
+    validation = validate_pick_up_artifact(state, unit_id, artifact_id, player)
+    if not validation:
+        return state, validation
+
+    new_state = deepcopy(state)
+    unit = new_state.get_card(unit_id)
+    artifact = new_state.get_card(artifact_id)
+    artifact_pos = new_state.board.find_artifact_position(artifact_id)
+    square = new_state.board.get_square(artifact_pos)
+
+    if artifact_id in square.artifacts_on_surface:
+        square.artifacts_on_surface.remove(artifact_id)
+    artifact.bearer_id = unit_id
+    if artifact_id not in unit.carried_artifact_ids:
+        unit.carried_artifact_ids.append(artifact_id)
+
+    return new_state, ValidationResult.ok()
+
+
+def validate_drop_artifact(
+    state: GameState,
+    unit_id: str,
+    artifact_id: str,
+    player: str,
+) -> ValidationResult:
+    """
+    Validate drop artifact action.
+    """
+    if state.active_player != player:
+        return ValidationResult.fail("Not your turn")
+    if state.phase != Phase.MAIN:
+        return ValidationResult.fail("Can only drop artifacts in main phase")
+
+    unit = state.get_card(unit_id)
+    if unit is None:
+        return ValidationResult.fail("Unit not found")
+    if unit.owner != player:
+        return ValidationResult.fail("Not your unit")
+    if unit.type not in {CardType.MINION, CardType.AVATAR}:
+        return ValidationResult.fail("Only units can drop artifacts")
+
+    artifact = state.get_card(artifact_id)
+    if artifact is None:
+        return ValidationResult.fail("Artifact not found")
+    if artifact.type != CardType.ARTIFACT:
+        return ValidationResult.fail("Target is not an artifact")
+    if artifact.bearer_id != unit_id:
+        return ValidationResult.fail("Artifact is not carried by this unit")
+    if artifact_id not in unit.carried_artifact_ids:
+        return ValidationResult.fail("Unit does not carry this artifact")
+
+    unit_pos = _get_unit_position(state, unit_id)
+    if unit_pos is None:
+        return ValidationResult.fail("Unit is not on board")
+    if state.board.get_square(unit_pos) is None:
+        return ValidationResult.fail("Cannot drop artifact to void")
+
+    return ValidationResult.ok()
+
+
+def drop_artifact(
+    state: GameState,
+    unit_id: str,
+    artifact_id: str,
+    player: str,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Execute drop artifact action.
+    """
+    validation = validate_drop_artifact(state, unit_id, artifact_id, player)
+    if not validation:
+        return state, validation
+
+    new_state = deepcopy(state)
+    unit = new_state.get_card(unit_id)
+    artifact = new_state.get_card(artifact_id)
+    unit_pos = _get_unit_position(new_state, unit_id)
+    square = new_state.board.get_square(unit_pos)
+
+    artifact.bearer_id = None
+    unit.carried_artifact_ids = [aid for aid in unit.carried_artifact_ids if aid != artifact_id]
+    if artifact_id not in square.artifacts_on_surface:
+        square.artifacts_on_surface.append(artifact_id)
+
+    return new_state, ValidationResult.ok()
+
 def attack_unit(
     state: GameState,
     attacker_id: str,
@@ -898,6 +1055,18 @@ def check_minion_deaths(state: GameState) -> GameState:
             new_state, _ = check_and_trigger_deathrite(new_state, unit_id, unit.owner)
         except (ImportError, Exception):
             pass  # Triggers module not available or failed
+
+        # Drop carried artifacts on death square before unit leaves play.
+        death_square = new_state.board.get_square(pos)
+        if death_square is not None:
+            for artifact_id in list(unit.carried_artifact_ids):
+                artifact = new_state.get_card(artifact_id)
+                if artifact is None or artifact.type != CardType.ARTIFACT:
+                    continue
+                artifact.bearer_id = None
+                if artifact_id not in death_square.artifacts_on_surface:
+                    death_square.artifacts_on_surface.append(artifact_id)
+            unit.carried_artifact_ids = []
         
         # Remove from ALL board locations (exhaustive search)
         for check_pos, check_square in new_state.board.squares.items():

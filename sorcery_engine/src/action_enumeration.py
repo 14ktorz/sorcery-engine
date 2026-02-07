@@ -31,7 +31,8 @@ from action_types import (
     make_move_action,
     make_attack_unit_action,
     make_attack_site_action,
-    make_attack_avatar_action,
+    make_pick_up_artifact_action,
+    make_drop_artifact_action,
     make_use_ranged_action,
     make_choose_draw_source_action
 )
@@ -42,6 +43,8 @@ from actions import (
     validate_minion_summon,
     validate_attack,
     validate_move,
+    validate_pick_up_artifact,
+    validate_drop_artifact,
     find_closest_void_to_avatar
 )
 
@@ -417,7 +420,7 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
         
         if enemy_avatar_pos == attacker_pos:
             # Avatar at same position - can attack
-            actions.append(make_attack_avatar_action(
+            actions.append(make_attack_unit_action(
                 player, attacker_id, enemy_avatar.card.instance_id
             ))
     
@@ -498,6 +501,93 @@ def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]
     
     return actions
 
+
+def _enumerate_pick_up_artifact_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
+    """
+    Enumerate all legal pick_up_artifact actions.
+    """
+    actions: List[Action] = []
+
+    # Minions on board.
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        if not square.artifacts_on_surface:
+            continue
+
+        for unit_id in square.units_on_surface:
+            unit = state.get_card(unit_id)
+            if unit is None or unit.owner != player:
+                continue
+
+            for artifact_id in square.artifacts_on_surface:
+                if validate_pick_up_artifact(state, unit_id, artifact_id, player).valid:
+                    actions.append(
+                        make_pick_up_artifact_action(
+                            player=player,
+                            unit_id=unit_id,
+                            artifact_id=artifact_id,
+                        )
+                    )
+
+    # Avatar as unit at its starting square.
+    from setup import get_avatar_starting_position
+
+    avatar_id = state.p1_avatar.card.instance_id if player == "p1" else state.p2_avatar.card.instance_id
+    avatar_pos = get_avatar_starting_position(player)
+    avatar_square = state.board.get_square(avatar_pos)
+    if avatar_square is not None:
+        for artifact_id in avatar_square.artifacts_on_surface:
+            if validate_pick_up_artifact(state, avatar_id, artifact_id, player).valid:
+                actions.append(
+                    make_pick_up_artifact_action(
+                        player=player,
+                        unit_id=avatar_id,
+                        artifact_id=artifact_id,
+                    )
+                )
+
+    return actions
+
+
+def _enumerate_drop_artifact_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
+    """
+    Enumerate all legal drop_artifact actions.
+    """
+    actions: List[Action] = []
+
+    # Minions on board.
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        for unit_id in square.units_on_surface:
+            unit = state.get_card(unit_id)
+            if unit is None or unit.owner != player:
+                continue
+            for artifact_id in unit.carried_artifact_ids:
+                if validate_drop_artifact(state, unit_id, artifact_id, player).valid:
+                    actions.append(
+                        make_drop_artifact_action(
+                            player=player,
+                            unit_id=unit_id,
+                            artifact_id=artifact_id,
+                        )
+                    )
+
+    # Avatar as unit.
+    avatar_card = state.p1_avatar.card if player == "p1" else state.p2_avatar.card
+    for artifact_id in avatar_card.carried_artifact_ids:
+        if validate_drop_artifact(state, avatar_card.instance_id, artifact_id, player).valid:
+            actions.append(
+                make_drop_artifact_action(
+                    player=player,
+                    unit_id=avatar_card.instance_id,
+                    artifact_id=artifact_id,
+                )
+            )
+
+    return actions
+
 # ============================================================================
 # MAIN ENUMERATION FUNCTION
 # ============================================================================
@@ -548,13 +638,13 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     all_actions.extend(_enumerate_move_actions(state, player))
     all_actions.extend(_enumerate_attack_unit_actions(state, player))
     all_actions.extend(_enumerate_attack_site_actions(state, player))
+    all_actions.extend(_enumerate_pick_up_artifact_actions(state, player))
+    all_actions.extend(_enumerate_drop_artifact_actions(state, player))
     
     # TODO: Add when implemented:
     # - _enumerate_defend_actions (reactive - needs trigger)
     # - _enumerate_intercept_actions (reactive)
     # - _enumerate_use_ranged_actions (activated ability)
-    # - _enumerate_pick_up_actions (artifact carrying)
-    # - _enumerate_drop_actions (artifact carrying)
     
     return all_actions
 

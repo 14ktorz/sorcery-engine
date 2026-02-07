@@ -192,10 +192,13 @@ def run_match(
         shuffle_seed=seed,
     )
 
-    state.p1_avatar.life = p1_life
-    state.p1_avatar.max_life = p1_life
-    state.p2_avatar.life = p2_life
-    state.p2_avatar.max_life = p2_life
+    p1_start_life = p1_life if isinstance(p1_life, int) else state.p1_avatar.life
+    p2_start_life = p2_life if isinstance(p2_life, int) else state.p2_avatar.life
+
+    state.p1_avatar.life = p1_start_life
+    state.p1_avatar.max_life = p1_start_life
+    state.p2_avatar.life = p2_start_life
+    state.p2_avatar.max_life = p2_start_life
 
     logger = GameLogger()
     logger.log(

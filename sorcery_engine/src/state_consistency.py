@@ -92,6 +92,14 @@ def validate_state_consistency(state: GameState) -> Tuple[bool, List[str]]:
         
         for unit_id in square.units_underwater:
             track_card(unit_id, f"board_{pos}_underwater")
+
+        for artifact_id in square.artifacts_on_surface:
+            track_card(artifact_id, f"board_{pos}_artifact_surface")
+
+    # Check carried artifacts
+    for card in state.all_cards.values():
+        for artifact_id in card.carried_artifact_ids:
+            track_card(artifact_id, f"carried_by_{card.instance_id}")
     
     # Check for duplicates
     for instance_id, locations in card_locations.items():
@@ -160,6 +168,16 @@ def validate_runtime_invariants(state: GameState) -> Tuple[bool, List[str]]:
                             f"Dead minion still on board ({region_name} {pos}): {unit_id}"
                         )
 
+        for artifact_id in square.artifacts_on_surface:
+            artifact = state.get_card(artifact_id)
+            if artifact is None:
+                errors.append(f"Unknown artifact instance_id on board ({pos}): {artifact_id}")
+                continue
+            if artifact.type != CardType.ARTIFACT:
+                errors.append(f"Non-artifact on artifact surface list ({pos}): {artifact_id}")
+            if artifact.bearer_id is not None:
+                errors.append(f"Artifact {artifact_id} on board and carried by {artifact.bearer_id}")
+
     # Validate zone references against all_cards.
     for zone_name, zone_cards in [
         ("p1_hand", state.p1_zones.hand),
@@ -176,6 +194,30 @@ def validate_runtime_invariants(state: GameState) -> Tuple[bool, List[str]]:
         for card in zone_cards:
             if card.instance_id not in state.all_cards:
                 errors.append(f"Card in {zone_name} missing from all_cards: {card.instance_id}")
+
+    # Validate artifact bearer links.
+    for card in state.all_cards.values():
+        if card.type == CardType.ARTIFACT and card.bearer_id is not None:
+            bearer = state.get_card(card.bearer_id)
+            if bearer is None:
+                errors.append(f"Artifact {card.instance_id} references missing bearer {card.bearer_id}")
+                continue
+            if card.instance_id not in bearer.carried_artifact_ids:
+                errors.append(
+                    f"Artifact {card.instance_id} bearer mismatch: {card.bearer_id} missing reverse link"
+                )
+
+        for carried_id in card.carried_artifact_ids:
+            artifact = state.get_card(carried_id)
+            if artifact is None:
+                errors.append(f"Card {card.instance_id} carries missing artifact {carried_id}")
+                continue
+            if artifact.type != CardType.ARTIFACT:
+                errors.append(f"Card {card.instance_id} carries non-artifact {carried_id}")
+            if artifact.bearer_id != card.instance_id:
+                errors.append(
+                    f"Card {card.instance_id} carries artifact {carried_id} without matching bearer_id"
+                )
 
     return (len(errors) == 0, errors)
 
@@ -233,6 +275,13 @@ def find_card_location(state: GameState, instance_id: str) -> Optional[str]:
         
         if instance_id in square.units_underwater:
             return f"board_{pos}_underwater"
+
+        if instance_id in square.artifacts_on_surface:
+            return f"board_{pos}_artifact_surface"
+
+    for card in state.all_cards.values():
+        if instance_id in card.carried_artifact_ids:
+            return f"carried_by_{card.instance_id}"
     
     return None
 
@@ -369,6 +418,8 @@ def remove_card_from_all_locations(state: GameState, card_id: str):
             square.units_underground.remove(card_id)
         if card_id in square.units_underwater:
             square.units_underwater.remove(card_id)
+        if card_id in square.artifacts_on_surface:
+            square.artifacts_on_surface.remove(card_id)
 
 # ============================================================================
 # DEBUGGING

@@ -13,7 +13,8 @@ from models import Card, GameState
 from storyline import (
     StorylineEvent,
     StorylineEventType,
-    resolve_storyline_event,
+    enqueue_storyline_event,
+    resolve_storyline_events,
 )
 from storyline_genesis_temp import card_has_canonical_keyword
 
@@ -56,7 +57,8 @@ def trigger_genesis(
         source_card_id=card.instance_id,
         controller=controller,
     )
-    return resolve_storyline_event(state, event)
+    event_queue = enqueue_storyline_event(event)
+    return resolve_storyline_events(state, event_queue)
 
 
 def trigger_deathrite(

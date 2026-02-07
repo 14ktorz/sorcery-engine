@@ -41,7 +41,7 @@ class ActionType(Enum):
     # Combat
     ATTACK_UNIT = "attack_unit"
     ATTACK_SITE = "attack_site"
-    ATTACK_AVATAR = "attack_avatar"  # NEW - explicitly attack avatar
+    ATTACK_AVATAR = "attack_avatar"  # Legacy alias; use ATTACK_UNIT with avatar target.
     
     # Reactive (defensive)
     DEFEND = "defend"          # NEW
@@ -287,10 +287,11 @@ def make_attack_avatar_action(
     target_avatar_id: str
 ) -> Action:
     """
-    Create an attack_avatar action with explicit avatar instance_id target.
+    Backward-compatible helper.
+    Avatar attacks are represented as ATTACK_UNIT with avatar target_id.
     """
     return Action(
-        type=ActionType.ATTACK_AVATAR,
+        type=ActionType.ATTACK_UNIT,
         player=player,
         source_id=attacker_id,
         target_id=target_avatar_id
@@ -345,6 +346,38 @@ def make_use_ranged_action(
         player=player,
         source_id=shooter_id,
         metadata={'direction': direction}
+    )
+
+
+def make_pick_up_artifact_action(
+    player: Literal["p1", "p2"],
+    unit_id: str,
+    artifact_id: str,
+) -> Action:
+    """
+    Create a pick_up_artifact action.
+    """
+    return Action(
+        type=ActionType.PICK_UP_ARTIFACT,
+        player=player,
+        source_id=unit_id,
+        target_id=artifact_id,
+    )
+
+
+def make_drop_artifact_action(
+    player: Literal["p1", "p2"],
+    unit_id: str,
+    artifact_id: str,
+) -> Action:
+    """
+    Create a drop_artifact action.
+    """
+    return Action(
+        type=ActionType.DROP_ARTIFACT,
+        player=player,
+        source_id=unit_id,
+        target_id=artifact_id,
     )
 
 def make_choose_draw_source_action(

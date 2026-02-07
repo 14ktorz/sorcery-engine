@@ -89,6 +89,9 @@ class Card:
     damage: int = 0  # For minions
     tapped: bool = False
     summoning_sick: bool = False  # NEW: Can't tap until next turn (pg 19)
+    # Artifact carrying relationship (minimum viable system).
+    bearer_id: Optional[str] = None  # For artifacts: which unit bears this artifact.
+    carried_artifact_ids: List[str] = field(default_factory=list)  # For units: carried artifacts.
 
 @dataclass
 @dataclass
@@ -257,6 +260,13 @@ class Board:
         """Find the position of a minion on the board. Returns None if not found."""
         for pos, square in self.squares.items():
             if square is not None and minion_id in square.units_on_surface:
+                return pos
+        return None
+
+    def find_artifact_position(self, artifact_id: str) -> Optional[Position]:
+        """Find the position of an artifact on the board surface. Returns None if not found."""
+        for pos, square in self.squares.items():
+            if square is not None and artifact_id in square.artifacts_on_surface:
                 return pos
         return None
 

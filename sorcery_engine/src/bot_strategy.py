@@ -7,6 +7,7 @@ from typing import List
 
 from action_types import Action, ActionType, make_pass_action
 from models import CardType, GameState, Phase
+from setup import get_avatar_starting_position
 
 
 def _choose_draw_source_action(state: GameState, legal_actions: List[Action]) -> Action:
@@ -51,7 +52,6 @@ def _choose_main_action(state: GameState, legal_actions: List[Action], player: s
 
     priorities = {
         ActionType.ATTACK_UNIT: 70,
-        ActionType.ATTACK_AVATAR: 68,
         ActionType.ATTACK_SITE: 65,
         ActionType.CAST_MAGIC: 60,
         ActionType.CAST_MINION: 50,
@@ -61,8 +61,31 @@ def _choose_main_action(state: GameState, legal_actions: List[Action], player: s
         ActionType.PASS: 0,
     }
 
+    opponent = "p2" if player == "p1" else "p1"
+    opponent_avatar_id = (
+        state.p2_avatar.card.instance_id if player == "p1" else state.p1_avatar.card.instance_id
+    )
+    opponent_avatar_pos = get_avatar_starting_position(opponent)
+
     def _is_direct_avatar_attack(action: Action) -> bool:
-        return action.type == ActionType.ATTACK_AVATAR
+        if action.target_id != opponent_avatar_id:
+            return False
+        return action.type == ActionType.ATTACK_UNIT
+
+    def _move_closer_delta(action: Action) -> int:
+        if action.type != ActionType.MOVE or not action.source_id:
+            return 0
+        if action.target_location is None:
+            return 0
+
+        current_pos = state.board.find_minion_position(action.source_id)
+        if current_pos is None:
+            return 0
+
+        new_pos = action.target_location.position
+        before = current_pos.manhattan_distance(opponent_avatar_pos)
+        after = new_pos.manhattan_distance(opponent_avatar_pos)
+        return before - after
 
     def _score(action: Action) -> int:
         score = priorities.get(action.type, 10)
@@ -74,8 +97,21 @@ def _choose_main_action(state: GameState, legal_actions: List[Action], player: s
         else:
             opponent_at_deaths_door = bool(state.p1_avatar.at_deaths_door)
 
-        if opponent_at_deaths_door and _is_direct_avatar_attack(action):
-            score += 100
+        if opponent_at_deaths_door:
+            if _is_direct_avatar_attack(action):
+                score += 1000
+            elif action.type == ActionType.ATTACK_SITE:
+                score -= 100
+            elif action.type == ActionType.ATTACK_UNIT:
+                score -= 20
+            elif action.type == ActionType.MOVE:
+                closer_delta = _move_closer_delta(action)
+                if closer_delta > 0:
+                    score += 120 + (closer_delta * 10)
+                elif closer_delta == 0:
+                    score -= 10
+                else:
+                    score -= 40
 
         return score
 

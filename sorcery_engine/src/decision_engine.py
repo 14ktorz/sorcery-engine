@@ -23,6 +23,8 @@ from actions import (
     cast_minion,
     cast_magic,
     move_minion,
+    pick_up_artifact,
+    drop_artifact,
     attack_unit,
     attack_site,
     advance_phase,
@@ -103,28 +105,36 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
             move_target_position,
             action.player
         )
+
+    elif action_type == "pick_up_artifact":
+        return pick_up_artifact(
+            state,
+            source_id,
+            target_id,
+            action.player,
+        )
+
+    elif action_type == "drop_artifact":
+        return drop_artifact(
+            state,
+            source_id,
+            target_id,
+            action.player,
+        )
     
-    elif action_type == "attack_unit":
+    elif action_type in {"attack_unit", "attack_avatar"}:
         return attack_unit(
             state,
             source_id,  # attacker_id
             target_id,
             action.player
         )
-    
+
     elif action_type == "attack_site":
         return attack_site(
             state,
             source_id,  # attacker_id
             target_position,
-            action.player
-        )
-    
-    elif action_type == "attack_avatar":
-        return attack_unit(
-            state,
-            source_id,
-            target_id,
             action.player
         )
 

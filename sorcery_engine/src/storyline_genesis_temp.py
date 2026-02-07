@@ -21,6 +21,7 @@ from pathlib import Path
 from actions import apply_life_loss_to_avatar, can_avatar_gain_life
 from models import Card, GameState
 from state_consistency import move_card_from_deck_to_hand
+from storyline_genesis_effects import MIGRATED_GENESIS_CARDS
 
 
 _DEFAULT_DB_PATH = Path(__file__).parent.parent / "data" / "cards_database.json"
@@ -168,6 +169,10 @@ def resolve_genesis_temporary(
         return state, []
 
     logs = [f"{card.name} Genesis trigger"]
+
+    if card.name in MIGRATED_GENESIS_CARDS:
+        logs.append("  TEMPORARY: migrated Genesis card should resolve via structured effects.")
+        return state, logs
 
     # TEMPORARY safety check: relies on rules text parity with DB.
     if not card_has_canonical_keyword(card, "Genesis") or not _matches_canonical_text(card):

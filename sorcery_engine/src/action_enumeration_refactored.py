@@ -31,7 +31,6 @@ from action_types_refactored import (
     make_move_action,
     make_attack_unit_action,
     make_attack_site_action,
-    make_attack_avatar_action,
     make_use_ranged_action,
     make_choose_draw_source_action
 )
@@ -417,7 +416,7 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
         
         if enemy_avatar_pos == attacker_pos:
             # Avatar at same position - can attack
-            actions.append(make_attack_avatar_action(
+            actions.append(make_attack_unit_action(
                 player, attacker_id, enemy_avatar.card.instance_id
             ))
     
