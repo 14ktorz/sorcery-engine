@@ -13,9 +13,9 @@ from models import Card, GameState
 from storyline import (
     StorylineEvent,
     StorylineEventType,
-    card_has_canonical_keyword,
     resolve_storyline_event,
 )
+from storyline_genesis_temp import card_has_canonical_keyword
 
 
 def has_genesis(card: Card) -> bool:
@@ -98,4 +98,3 @@ def check_and_trigger_deathrite(
     if not card:
         return state, []
     return trigger_deathrite(state, card, controller)
-

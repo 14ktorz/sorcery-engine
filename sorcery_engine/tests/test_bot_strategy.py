@@ -2,7 +2,14 @@
 Tests for bot strategy policy module.
 """
 
-from action_types import ActionType, make_attack_unit_action, make_choose_draw_source_action, make_pass_action
+from action_types import (
+    ActionType,
+    make_attack_avatar_action,
+    make_attack_site_action,
+    make_attack_unit_action,
+    make_choose_draw_source_action,
+    make_pass_action,
+)
 from bot_strategy import choose_action
 from models import Position, SiteSquare
 from tests.helpers import create_test_minion, create_test_site
@@ -56,3 +63,17 @@ def test_main_phase_prefers_attack_over_pass(game_state_main):
     pass_action = make_pass_action("p1")
     chosen = choose_action(state, [pass_action, attack_action])
     assert chosen.type == ActionType.ATTACK_UNIT
+
+
+def test_main_phase_prioritizes_avatar_attack_when_opponent_at_deaths_door(game_state_main):
+    state = game_state_main
+    attacker = create_test_minion("p1", "Attacker")
+    state.register_card(attacker)
+
+    state.p2_avatar.at_deaths_door = True
+
+    attack_avatar = make_attack_avatar_action("p1", attacker.instance_id, state.p2_avatar.card.instance_id)
+    attack_site = make_attack_site_action("p1", attacker.instance_id, Position(2, 2))
+
+    chosen = choose_action(state, [attack_site, attack_avatar])
+    assert chosen.type == ActionType.ATTACK_AVATAR

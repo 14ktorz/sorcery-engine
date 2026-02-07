@@ -118,3 +118,26 @@ def test_unimplemented_canonical_genesis_returns_todo_log():
     _, logs = resolve_storyline_event(state, event)
     assert any("TODO: Genesis effect not implemented" in entry for entry in logs)
 
+
+def test_genesis_text_mismatch_is_marked_temporary():
+    state = _make_state()
+    mismatched = Card(
+        instance_id="ls_mismatch_1",
+        card_id=203,
+        name="Land Surveyor",
+        type=CardType.MINION,
+        owner="p1",
+        rarity=Rarity.ORDINARY,
+        slug="land-surveyor",
+        variant_id=5,
+        text="Genesis - custom non-canonical text",
+    )
+    state.register_card(mismatched)
+
+    event = StorylineEvent(
+        event_type=StorylineEventType.GENESIS_ON_ENTER,
+        source_card_id=mismatched.instance_id,
+        controller="p1",
+    )
+    _, logs = resolve_storyline_event(state, event)
+    assert any("TEMPORARY" in entry for entry in logs)

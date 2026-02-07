@@ -45,7 +45,7 @@ def _choose_draw_source_action(state: GameState, legal_actions: List[Action]) ->
     return sorted(legal_actions, key=str)[0]
 
 
-def _choose_main_action(legal_actions: List[Action], player: str) -> Action:
+def _choose_main_action(state: GameState, legal_actions: List[Action], player: str) -> Action:
     if not legal_actions:
         return make_pass_action(player)
 
@@ -61,9 +61,27 @@ def _choose_main_action(legal_actions: List[Action], player: str) -> Action:
         ActionType.PASS: 0,
     }
 
+    def _is_direct_avatar_attack(action: Action) -> bool:
+        return action.type == ActionType.ATTACK_AVATAR
+
+    def _score(action: Action) -> int:
+        score = priorities.get(action.type, 10)
+
+        # Minimal explicit policy:
+        # if opponent is at Death's Door, prioritize direct avatar attacks.
+        if player == "p1":
+            opponent_at_deaths_door = bool(state.p2_avatar.at_deaths_door)
+        else:
+            opponent_at_deaths_door = bool(state.p1_avatar.at_deaths_door)
+
+        if opponent_at_deaths_door and _is_direct_avatar_attack(action):
+            score += 100
+
+        return score
+
     ranked = sorted(
         legal_actions,
-        key=lambda action: (priorities.get(action.type, 10), str(action)),
+        key=lambda action: (_score(action), str(action)),
         reverse=True,
     )
     return ranked[0]
@@ -79,6 +97,6 @@ def choose_action(state: GameState, legal_actions: List[Action]) -> Action:
         return _choose_draw_source_action(state, legal_actions)
 
     if state.phase == Phase.MAIN:
-        return _choose_main_action(legal_actions, player)
+        return _choose_main_action(state, legal_actions, player)
 
     return make_pass_action(player)
