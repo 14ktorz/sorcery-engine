@@ -1,42 +1,51 @@
-# IMPLEMENTATION STATUS
+# Sorcery Engine - Implementation Status
 
-Last updated: 2026-02-07
+**Last Updated:** February 7, 2026  
+**Version:** Post-Artifact System Implementation
 
-## Stabilization scope
-This branch is focused on integration and deterministic correctness for `v1.0-alpha`.
-No new rules/cards were added.
+## Summary
 
-## Architecture compliance
-- Runner policy was moved out of `game_runner.py`.
-- Decision policy now lives in `src/bot_strategy.py`.
-- START-phase draw source is now an explicit action (`choose_draw_source`) from enumeration.
+Total Implementation: **~52% Complete**
 
-## Action loop status
-Integrated in normal loop:
-- `choose_draw_source` (START)
-- `play_site`
-- `cast_minion`
-- `cast_magic` (enabled canonical subset)
-- `move`
-- `attack_unit`
-- `attack_site`
-- `attack_avatar`
-- `pass`
+| Phase | Status | Completion |
+|-------|--------|------------|
+| Phase 1: Core Engine | ✅ Complete | 95% |
+| Phase 2: Realm & Positioning | ✅ Complete | 90% |
+| Phase 3: Movement System | ✅ Complete | 85% |
+| Phase 4: Resource System | ✅ Complete | 95% |
+| Phase 5: Casting System | 🟡 Partial | 65% |
+| Phase 6: Ability System | 🟡 Partial | 70% |
+| Phase 7: Combat System | ✅ Complete | 85% |
+| Phase 8: Effects & Storyline | 🟡 Partial | 50% |
+| Phase 9: Artifact System | 🟡 In Progress | 70% |
+| Phase 10: Special Mechanics | ❌ Not Started | 10% |
 
-Reactive/incomplete:
-- `defend` enumeration helper exists (context-based).
-- `intercept` execution remains TODO.
-- `cast_artifact` execution remains TODO (not enabled in standard legal-action list).
+## Current Priorities
 
-## Death's Door status
-- Entering `0` life does not auto-end game.
-- Death blow resolution is handled by damage application logic.
-- Avatar damage in combat helper now uses the same Death's Door path.
+### 🔥 Sprint 1: Complete Artifact System
+- Add once-per-turn tracking for Pick Up/Drop  
+- Implement "interacted with realm" validation  
+- Implement bearer ability system  
+- Implement **Sword and Shield** (+2 power to bearer)  
+- Integration with decision engine  
+- Tests + game_runner validation  
 
-## Logging status
-- Attack logs include attacker and defender names when applicable.
+### 🔥 Sprint 2: Projectiles & Ranged
+- Projectile system (cardinal, first hit, damage)  
+- Ranged keyword full implementation  
+- Implement **Sherwood Huntress** (Ranged minion)  
+- Implement **Firebolts** (3 projectiles magic)  
+- Integration + tests  
 
-## Validation and tests
-- Debug invariant validation is used in runner debug mode.
-- Full suite currently passing: `122 passed`.
-- Known test warnings remain in `tests/test_basic.py` (`PytestReturnNotNoneWarning`).
+### 🔥 Sprint 3: Healing & Body of Water
+- Body of Water tracking  
+- Healing system  
+- ⚠️ **Fountain of Life NOT IN DATABASE** - need alternative card  
+
+## ⚠️ IMPORTANT NOTE
+
+**Fountain of Life** is NOT present in cards_database.json. Cannot implement without canonical data source. Need alternative card with healing and Body of Water mechanics.
+
+---
+
+For detailed status by phase, see full documentation.

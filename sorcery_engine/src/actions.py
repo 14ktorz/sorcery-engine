@@ -845,6 +845,9 @@ def move_minion(
     # Tap the minion
     minion = new_state.get_card(minion_id)
     minion.tapped = True
+    
+    # Track that this unit moved this turn (for drop artifact validation)
+    new_state.units_that_moved_this_turn.add(minion_id)
 
     return new_state, ValidationResult.ok()
 
@@ -863,6 +866,7 @@ def validate_pick_up_artifact(
     - Unit controlled by player
     - Artifact on same square
     - Artifact currently has no bearer
+    - Unit hasn't picked up this turn (once per turn, pg 25)
     """
     if state.active_player != player:
         return ValidationResult.fail("Not your turn")
@@ -876,6 +880,10 @@ def validate_pick_up_artifact(
         return ValidationResult.fail("Not your unit")
     if unit.type not in {CardType.MINION, CardType.AVATAR}:
         return ValidationResult.fail("Only units can pick up artifacts")
+    
+    # Once per turn validation (pg 25)
+    if unit_id in state.units_picked_up_this_turn:
+        return ValidationResult.fail("Unit has already picked up an artifact this turn")
 
     artifact = state.get_card(artifact_id)
     if artifact is None:
@@ -923,6 +931,9 @@ def pick_up_artifact(
     artifact.bearer_id = unit_id
     if artifact_id not in unit.carried_artifact_ids:
         unit.carried_artifact_ids.append(artifact_id)
+    
+    # Track that this unit picked up this turn (once per turn rule)
+    new_state.units_picked_up_this_turn.add(unit_id)
 
     return new_state, ValidationResult.ok()
 
@@ -935,6 +946,10 @@ def validate_drop_artifact(
 ) -> ValidationResult:
     """
     Validate drop artifact action.
+    
+    Rules (pg 25):
+    - Once per turn per unit
+    - Unit hasn't interacted with the realm this turn (moved, attacked, etc)
     """
     if state.active_player != player:
         return ValidationResult.fail("Not your turn")
@@ -948,6 +963,14 @@ def validate_drop_artifact(
         return ValidationResult.fail("Not your unit")
     if unit.type not in {CardType.MINION, CardType.AVATAR}:
         return ValidationResult.fail("Only units can drop artifacts")
+    
+    # Once per turn validation (pg 25)
+    if unit_id in state.units_dropped_this_turn:
+        return ValidationResult.fail("Unit has already dropped an artifact this turn")
+    
+    # Cannot drop if unit has interacted with realm this turn (pg 25)
+    if unit_id in state.units_that_moved_this_turn:
+        return ValidationResult.fail("Unit has moved this turn and cannot drop artifacts")
 
     artifact = state.get_card(artifact_id)
     if artifact is None:
@@ -993,6 +1016,9 @@ def drop_artifact(
     unit.carried_artifact_ids = [aid for aid in unit.carried_artifact_ids if aid != artifact_id]
     if artifact_id not in square.artifacts_on_surface:
         square.artifacts_on_surface.append(artifact_id)
+    
+    # Track that this unit dropped this turn (once per turn rule)
+    new_state.units_dropped_this_turn.add(unit_id)
 
     return new_state, ValidationResult.ok()
 
@@ -1324,6 +1350,11 @@ def end_phase(state: GameState) -> GameState:
     # Reset both players' mana before passing turn
     new_state.p1_mana = 0
     new_state.p2_mana = 0
+    
+    # Clear artifact action tracking (once per turn resets)
+    new_state.units_picked_up_this_turn.clear()
+    new_state.units_dropped_this_turn.clear()
+    new_state.units_that_moved_this_turn.clear()
 
     # Step 4: Pass turn
     new_state.active_player = "p2" if new_state.active_player == "p1" else "p1"
@@ -1351,4 +1382,3 @@ def advance_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "no
     elif state.phase == Phase.END:
         return end_phase(state)
     return state
-
