@@ -3,7 +3,6 @@ Bot strategy/policy module.
 All decision logic used by game_runner lives here.
 """
 
-from copy import deepcopy
 from typing import List
 
 from action_types import Action, ActionType, make_pass_action
@@ -12,7 +11,7 @@ from decision_engine import execute_action, resolve_state_based_effects
 from execution_mode import ExecutionMode
 from effect_preview import predict_effects
 from effects import EffectType
-from models import Card, CardType, GameState, Phase
+from models import CardType, GameState, Phase
 
 
 def _choose_draw_source_action(state: GameState, legal_actions: List[Action]) -> Action:
@@ -53,44 +52,6 @@ def _choose_draw_source_action(state: GameState, legal_actions: List[Action]) ->
 
 def _opponent_of(player: str) -> str:
     return "p2" if player == "p1" else "p1"
-
-
-def _resolve_card_by_instance_id(state: GameState, instance_id: str) -> Card | None:
-    card = state.get_card(instance_id)
-    if card is not None:
-        return card
-
-    for zone_cards in (
-        state.p1_zones.hand,
-        state.p1_zones.atlas,
-        state.p1_zones.spellbook,
-        state.p1_zones.graveyard,
-        state.p2_zones.hand,
-        state.p2_zones.atlas,
-        state.p2_zones.spellbook,
-        state.p2_zones.graveyard,
-    ):
-        for zone_card in zone_cards:
-            if zone_card.instance_id == instance_id:
-                return zone_card
-    return None
-
-
-def _remap_action_for_state(action: Action, state: GameState) -> Action:
-    remapped_source_card = None
-    if action.source_card is not None:
-        remapped_source_card = _resolve_card_by_instance_id(state, action.source_card.instance_id)
-
-    return Action(
-        type=action.type,
-        player=action.player,
-        source_id=action.source_id,
-        source_card=remapped_source_card,
-        target_id=action.target_id,
-        target_position=action.target_position,
-        target_location=action.target_location,
-        metadata=dict(action.metadata or {}),
-    )
 
 
 def _count_minions(state: GameState, player: str) -> int:
@@ -144,19 +105,18 @@ def _attacker_died_in_simulation(state: GameState, new_state: GameState, action:
 
 def evaluate_action(state: GameState, action: Action) -> float:
     """
-    Simulate one action on a deep-copied state and score the resulting delta.
+    Simulate one action and score the resulting delta.
 
     IMPORTANT:
     - Simulation mode intentionally does not open reactive windows.
     - This prevents simulation-inside-simulation recursion and keeps bot scoring finite.
     - Reactive/intercept/defend behavior stays in REAL execution (game_runner).
+    - We do not pre-deepcopy here; action executors already return fresh states.
+      This avoids redundant deepcopy cascades during bot evaluation.
     """
-    sim_state = deepcopy(state)
-    sim_action = _remap_action_for_state(action, sim_state)
-
     new_state, validation = execute_action(
-        sim_state,
-        sim_action,
+        state,
+        action,
         mode=ExecutionMode.SIMULATION,
     )
     if not validation.valid:
