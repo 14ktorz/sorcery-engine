@@ -20,10 +20,10 @@ Types:
 """
 
 from typing import List, Tuple, Optional
-from copy import deepcopy
 
 from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
+from effects import Effect, EffectType, resolve_effect
 import movement
 from abilities import get_card_keywords
 
@@ -166,30 +166,32 @@ def execute_push(
     """
     Execute a push action.
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy.
+    It mutates the state directly without deepcopy.
+    
     Pushes unit away from source position.
     Does NOT tap the unit.
     Unit abilities do NOT affect the movement.
     
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         target_id: Unit to push
         source_pos: Position to push from
         steps: Number of steps
         respect_boundaries: Whether to respect boundaries
     
     Returns:
-        (new_state, validation_result, log_messages)
+        (updated_state, validation_result, log_messages)
     """
     # Validate
     validation = validate_push(state, target_id, source_pos, steps, respect_boundaries)
     if not validation.valid:
         return state, validation, []
     
-    new_state = deepcopy(state)
     log = []
     
-    target = new_state.get_card(target_id)
-    current_loc = movement.get_card_location(new_state, target_id)
+    target = state.get_card(target_id)
+    current_loc = movement.get_card_location(state, target_id)
     
     # Calculate push
     direction = get_push_direction(source_pos, current_loc.position)
@@ -199,16 +201,21 @@ def execute_push(
     log.append(f"{target.name} pushed {steps} step(s) from {current_loc.position} to {dest_pos}")
     
     # Execute movement (forced, so no tap)
-    new_state = movement.move_card_to_location(new_state, target_id, dest_loc)
+    state = movement.move_card_to_location(state, target_id, dest_loc)
     
     # CRITICAL: Forced movement does NOT tap the unit
     # So we need to untap if movement.py tapped it
-    target = new_state.get_card(target_id)
+    target = state.get_card(target_id)
     if target.tapped:
-        target.tapped = False
+        state, _ = resolve_effect(
+            state,
+            Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=target_id),
+            target.owner,
+        )
+        target = state.get_card(target_id)
         log.append(f"{target.name} does not tap from forced movement")
     
-    return new_state, ValidationResult.ok(), log
+    return state, ValidationResult.ok(), log
 
 # ============================================================================
 # PULL MECHANICS
@@ -278,30 +285,32 @@ def execute_pull(
     """
     Execute a pull action.
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy.
+    It mutates the state directly without deepcopy.
+    
     Pulls unit toward source position.
     Does NOT tap the unit.
     Unit abilities do NOT affect the movement.
     
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         target_id: Unit to pull
         source_pos: Position to pull toward
         steps: Number of steps
         respect_boundaries: Whether to respect boundaries
     
     Returns:
-        (new_state, validation_result, log_messages)
+        (updated_state, validation_result, log_messages)
     """
     # Validate
     validation = validate_pull(state, target_id, source_pos, steps, respect_boundaries)
     if not validation.valid:
         return state, validation, []
     
-    new_state = deepcopy(state)
     log = []
     
-    target = new_state.get_card(target_id)
-    current_loc = movement.get_card_location(new_state, target_id)
+    target = state.get_card(target_id)
+    current_loc = movement.get_card_location(state, target_id)
     
     # Calculate pull
     direction = get_pull_direction(source_pos, current_loc.position)
@@ -311,15 +320,20 @@ def execute_pull(
     log.append(f"{target.name} pulled {steps} step(s) from {current_loc.position} to {dest_pos}")
     
     # Execute movement
-    new_state = movement.move_card_to_location(new_state, target_id, dest_loc)
+    state = movement.move_card_to_location(state, target_id, dest_loc)
     
     # Untap if needed (forced movement doesn't tap)
-    target = new_state.get_card(target_id)
+    target = state.get_card(target_id)
     if target.tapped:
-        target.tapped = False
+        state, _ = resolve_effect(
+            state,
+            Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=target_id),
+            target.owner,
+        )
+        target = state.get_card(target_id)
         log.append(f"{target.name} does not tap from forced movement")
     
-    return new_state, ValidationResult.ok(), log
+    return state, ValidationResult.ok(), log
 
 # ============================================================================
 # DRAG MECHANICS
@@ -375,41 +389,48 @@ def execute_drag(
     """
     Execute a drag action.
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy.
+    It mutates the state directly without deepcopy.
+    
     When dragger moves, dragged unit moves with it.
     Dragged unit does NOT tap.
     
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         dragger_id: Unit dragging
         dragged_id: Unit being dragged
         dest_location: Where dragger is moving (dragged follows)
     
     Returns:
-        (new_state, validation_result, log_messages)
+        (updated_state, validation_result, log_messages)
     """
     # Validate
     validation = validate_drag(state, dragger_id, dragged_id)
     if not validation.valid:
         return state, validation, []
     
-    new_state = deepcopy(state)
     log = []
     
-    dragger = new_state.get_card(dragger_id)
-    dragged = new_state.get_card(dragged_id)
+    dragger = state.get_card(dragger_id)
+    dragged = state.get_card(dragged_id)
     
     log.append(f"{dragger.name} drags {dragged.name} to {dest_location.position}")
     
     # Move dragged unit to same destination
-    new_state = movement.move_card_to_location(new_state, dragged_id, dest_location)
+    state = movement.move_card_to_location(state, dragged_id, dest_location)
     
     # Untap dragged unit (forced movement doesn't tap)
-    dragged = new_state.get_card(dragged_id)
+    dragged = state.get_card(dragged_id)
     if dragged.tapped:
-        dragged.tapped = False
+        state, _ = resolve_effect(
+            state,
+            Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=dragged_id),
+            dragged.owner,
+        )
+        dragged = state.get_card(dragged_id)
         log.append(f"{dragged.name} does not tap from being dragged")
     
-    return new_state, ValidationResult.ok(), log
+    return state, ValidationResult.ok(), log
 
 # ============================================================================
 # COLLISION & BOUNDARY HANDLING

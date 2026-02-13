@@ -1,0 +1,137 @@
+"""
+Canonical target model and validation helpers.
+
+All gameplay systems should validate targets through Target + TargetSpec instead
+of ad-hoc checks scattered across action handlers.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Literal, Optional
+
+from models import Card, CardType, GameState, Position
+from setup import get_avatar_starting_position
+
+
+class TargetKind(Enum):
+    CARD = "card"
+    SITE_POSITION = "site_position"
+
+
+@dataclass(frozen=True)
+class Target:
+    card_id: Optional[str] = None
+    position: Optional[Position] = None
+
+
+@dataclass(frozen=True)
+class TargetSpec:
+    kind: TargetKind
+    allow_avatar: bool = False
+    allowed_card_types: tuple[CardType, ...] = ()
+    owner_relation: Optional[Literal["ally", "enemy"]] = None
+    require_same_surface_as_source: bool = False
+    site_owner_relation: Optional[Literal["ally", "enemy"]] = None
+
+
+def _surface_position_for_card(state: GameState, card_id: str) -> Optional[Position]:
+    if card_id == state.p1_avatar.card.instance_id:
+        return get_avatar_starting_position("p1")
+    if card_id == state.p2_avatar.card.instance_id:
+        return get_avatar_starting_position("p2")
+
+    unit_pos = state.board.find_minion_position(card_id)
+    if unit_pos is not None:
+        return unit_pos
+    return state.board.find_artifact_position(card_id)
+
+
+def resolve_target_card(
+    state: GameState,
+    target_id: str,
+    *,
+    allow_avatar: bool,
+) -> Optional[Card]:
+    card = state.get_card(target_id)
+    if card is not None:
+        return card
+
+    if not allow_avatar:
+        return None
+
+    if target_id == state.p1_avatar.card.instance_id:
+        return state.p1_avatar.card
+    if target_id == state.p2_avatar.card.instance_id:
+        return state.p2_avatar.card
+    return None
+
+
+def validate_target(
+    state: GameState,
+    *,
+    player: Literal["p1", "p2"],
+    source_id: Optional[str],
+    target: Target,
+    spec: TargetSpec,
+) -> tuple[bool, Optional[str], Optional[Card], Optional[Position]]:
+    """
+    Validate a target against a declarative target spec.
+
+    Returns:
+    - is_valid
+    - error message if invalid
+    - resolved target card (for card targets)
+    - resolved target position (for site/position targets)
+    """
+    if spec.kind == TargetKind.CARD:
+        if target.card_id is None:
+            return False, "Missing card target", None, None
+
+        resolved = resolve_target_card(
+            state,
+            target.card_id,
+            allow_avatar=spec.allow_avatar,
+        )
+        if resolved is None:
+            return False, "Target not found", None, None
+
+        if spec.allowed_card_types and resolved.type not in spec.allowed_card_types:
+            return False, "Target has invalid card type", None, None
+
+        if spec.owner_relation == "ally" and resolved.owner != player:
+            return False, "Target must be allied", None, None
+        if spec.owner_relation == "enemy" and resolved.owner == player:
+            return False, "Target must be enemy", None, None
+
+        if spec.require_same_surface_as_source:
+            if source_id is None:
+                return False, "Missing source for target validation", None, None
+            source_pos = _surface_position_for_card(state, source_id)
+            target_pos = _surface_position_for_card(state, target.card_id)
+            if source_pos is None:
+                return False, "Source not on board", None, None
+            if target_pos is None:
+                return False, "Target not on board", None, None
+            if source_pos != target_pos:
+                return False, "Target not at same location", None, None
+
+        return True, None, resolved, _surface_position_for_card(state, target.card_id)
+
+    if spec.kind == TargetKind.SITE_POSITION:
+        if target.position is None:
+            return False, "Missing target position", None, None
+
+        square = state.board.get_square(target.position)
+        if square is None:
+            return False, "No site at target position", None, None
+
+        if spec.site_owner_relation == "ally" and square.owner != player:
+            return False, "You don't control that site", None, None
+        if spec.site_owner_relation == "enemy" and square.owner == player:
+            return False, "Cannot target your own site", None, None
+
+        return True, None, None, target.position
+
+    return False, "Unsupported target kind", None, None

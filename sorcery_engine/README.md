@@ -13,9 +13,16 @@ Deterministic Sorcery: Contested Realm engine with a single canonical gameplay p
 
 1. Enumerate legal actions (`action_enumeration.enumerate_legal_actions_with_pass`)
 2. Choose action (`bot_strategy.choose_action`)
-3. Execute action (`decision_engine.execute_action`)
-4. Resolve state effects (`decision_engine.resolve_state_based_effects`)
-5. Validate invariants in debug mode (`decision_engine.validate_state_debug`)
+3. Validate targets via canonical target specs (`targeting.Target` / `targeting.TargetSpec`)
+4. Execute action and resolve `Effect.apply(...)` mutations (`decision_engine.execute_action`, `effects.py`)
+5. Resolve state-based effects (`decision_engine.resolve_state_based_effects`)
+6. Validate invariants in debug mode (`decision_engine.validate_state_debug`)
+
+### Canonical Attack Actions
+
+- `ATTACK_UNIT(attacker_id, target_unit_id)` -> `actions.resolve_attack_unit(...)`
+- `ATTACK_SITE(attacker_id, target_site_position)` -> `actions.resolve_attack_site(...)`
+- `attack_avatar(...)` is compatibility-only and maps to `ATTACK_UNIT`.
 
 ## Run Tests
 

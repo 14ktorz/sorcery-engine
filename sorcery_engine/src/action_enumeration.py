@@ -342,13 +342,6 @@ def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
             if not unit or unit.owner != player:
                 continue
             
-            # Skip if can't move
-            keywords = get_card_keywords(unit)
-            if unit.tapped:
-                continue
-            if unit.summoning_sick and not keywords.charge:
-                continue
-            
             current_pos = square.position
             
             # Try neighboring squares and delegate legality to validate_move().
@@ -400,14 +393,6 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
                 attacker = state.p2_avatar.card
             else:
                 return
-        
-        if attacker.tapped:
-            return
-        
-        # Check summoning sickness for minions
-        attacker_keywords = get_card_keywords(attacker)
-        if attacker.type == CardType.MINION and attacker.summoning_sick and not attacker_keywords.charge:
-            return
         
         # Get square
         square = state.board.get_square(attacker_pos)
@@ -493,13 +478,6 @@ def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]
             else:
                 return
         
-        if attacker.tapped:
-            return
-        
-        attacker_keywords = get_card_keywords(attacker)
-        if attacker.type == CardType.MINION and attacker.summoning_sick and not attacker_keywords.charge:
-            return
-        
         # Get square
         square = state.board.get_square(attacker_pos)
         if not square:
@@ -552,12 +530,9 @@ def _enumerate_use_ranged_actions(state: GameState, player: Literal["p1", "p2"])
             if unit.type == CardType.ARTIFACT and not is_automaton_artifact(unit):
                 continue
 
-            keywords = get_card_keywords(unit)
-            if keywords.ranged <= 0:
-                continue
-
             for direction in directions:
                 if validate_use_ranged(state, unit_id, direction, player).valid:
+                    keywords = get_card_keywords(unit)
                     hit_target_id = get_ranged_hit_target_id(
                         state, unit_id, direction, keywords.ranged
                     )
@@ -808,6 +783,17 @@ def enumerate_legal_actions_with_pass(state: GameState, player: Literal["p1", "p
     if state.phase == Phase.MAIN and state.active_player == player:
         actions.append(make_pass_action(player))
     return actions
+
+
+def enumerate_actions(state: GameState) -> List[Action]:
+    """
+    Canonical active-player action enumeration entrypoint.
+
+    Includes pass when in MAIN phase.
+    """
+    if state.active_player not in {"p1", "p2"}:
+        return []
+    return enumerate_legal_actions_with_pass(state, state.active_player)
 
 # ============================================================================
 # DIAGNOSTICS

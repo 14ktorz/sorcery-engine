@@ -13,6 +13,8 @@ from action_types import Action, ActionType
 from effects import Effect, EffectType
 from models import GameState
 from storyline_genesis_effects import get_genesis_effects_for_card
+from actions import get_ranged_hit_target_id
+from abilities import get_card_keywords
 
 
 def _predict_attack_unit_effects(state: GameState, action: Action) -> List[Effect]:
@@ -69,7 +71,7 @@ def _predict_attack_site_effects(state: GameState, action: Action) -> List[Effec
 
     return [
         Effect(
-            effect_type=EffectType.LOSE_LIFE,
+            effect_type=EffectType.LIFE_LOSS,
             amount=attack_value,
             target_player=square.owner,
         )
@@ -80,6 +82,58 @@ def _predict_cast_minion_effects(action: Action) -> List[Effect]:
     if action.source_card is None:
         return []
     return get_genesis_effects_for_card(action.source_card)
+
+
+def _predict_use_ranged_effects(state: GameState, action: Action) -> List[Effect]:
+    shooter_id = action.source_id
+    direction = action.metadata.get("direction")
+    if shooter_id is None or direction is None:
+        return []
+
+    shooter = state.get_card(shooter_id)
+    if shooter is None:
+        return []
+
+    keywords = get_card_keywords(shooter)
+    if keywords.ranged <= 0:
+        return []
+
+    hit_target_id = action.metadata.get("hit_target_id")
+    if hit_target_id is None:
+        hit_target_id = get_ranged_hit_target_id(state, shooter_id, direction, keywords.ranged)
+    if hit_target_id is None:
+        return []
+
+    damage = shooter.attack or 0
+    if damage <= 0:
+        return []
+
+    return [
+        Effect(
+            effect_type=EffectType.DEAL_DAMAGE,
+            amount=damage,
+            target_card_id=hit_target_id,
+            source_card_id=shooter_id,
+        )
+    ]
+
+
+def _predict_cast_magic_effects(action: Action) -> List[Effect]:
+    if action.source_card is None:
+        return []
+
+    spell_name = action.source_card.name
+    target_id = action.target_id
+    if target_id is None:
+        return []
+
+    if spell_name == "Zap!":
+        return [Effect(effect_type=EffectType.DEAL_DAMAGE, amount=1, target_card_id=target_id)]
+    if spell_name == "Trial by Fire":
+        return [Effect(effect_type=EffectType.DEAL_DAMAGE, amount=3, target_card_id=target_id)]
+    if spell_name == "Immolation":
+        return [Effect(effect_type=EffectType.DEAL_DAMAGE, amount=7, target_card_id=target_id)]
+    return []
 
 
 def predict_effects(action: Action, state: GameState) -> List[Effect]:
@@ -97,5 +151,8 @@ def predict_effects(action: Action, state: GameState) -> List[Effect]:
         return _predict_attack_site_effects(state, action)
     if action.type == ActionType.CAST_MINION:
         return _predict_cast_minion_effects(action)
+    if action.type == ActionType.USE_RANGED:
+        return _predict_use_ranged_effects(state, action)
+    if action.type == ActionType.CAST_MAGIC:
+        return _predict_cast_magic_effects(action)
     return []
-

@@ -11,10 +11,10 @@ This extends the basic movement in actions.py to support:
 """
 
 from typing import List, Optional, Tuple
-from copy import deepcopy
 
 from models import GameState, Position, Region, Location, SiteSquare, Card, CardType
 from actions import ValidationResult
+from effects import Effect, EffectType, resolve_effect
 from abilities import (
     get_card_keywords,
     can_take_diagonal_step,
@@ -327,58 +327,19 @@ def move_card_to_location(
     Returns:
         Updated game state
     """
-    new_state = deepcopy(state)
-    
-    # Remove from current location
-    current_location = get_card_location(new_state, card_id)
-    if current_location:
-        _remove_from_location(new_state, card_id, current_location)
-    
-    # Add to new location
-    _add_to_location(new_state, card_id, target_location)
-    
+    card = state.get_card(card_id)
+    controller = card.owner if card is not None else state.active_player
+    new_state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.MOVE_CARD_LOCATION,
+            target_card_id=card_id,
+            target_position=target_location.position,
+            metadata={"target_region": target_location.region.value},
+        ),
+        controller,
+    )
     return new_state
-
-def _remove_from_location(
-    state: GameState,
-    card_id: str,
-    location: Location
-):
-    """Remove card from a location (modifies state in place)"""
-    square = state.board.get_square(location.position)
-    
-    if location.region == Region.SURFACE and square:
-        if card_id in square.units_on_surface:
-            square.units_on_surface.remove(card_id)
-    elif location.region == Region.UNDERGROUND and square:
-        if card_id in square.units_underground:
-            square.units_underground.remove(card_id)
-    elif location.region == Region.UNDERWATER and square:
-        if card_id in square.units_underwater:
-            square.units_underwater.remove(card_id)
-    # TODO: Handle void
-
-def _add_to_location(
-    state: GameState,
-    card_id: str,
-    location: Location
-):
-    """Add card to a location (modifies state in place)"""
-    square = state.board.get_square(location.position)
-    
-    if location.region == Region.SURFACE:
-        if square:
-            square.units_on_surface.append(card_id)
-        # TODO: Handle void surface
-    elif location.region == Region.UNDERGROUND:
-        if square:
-            square.units_underground.append(card_id)
-    elif location.region == Region.UNDERWATER:
-        if square:
-            square.units_underwater.append(card_id)
-    elif location.region == Region.VOID:
-        # TODO: Track void units
-        pass
 
 # ============================================================================
 # INTEGRATION WITH EXISTING SYSTEM

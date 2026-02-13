@@ -4,16 +4,23 @@ Last updated: 2026-02-13
 
 ## Current State
 
-The engine is consolidated to one canonical implementation path per core subsystem.
+The engine now runs a unified gameplay flow:
+`Action -> Target -> Effect -> Resolution -> State`.
 
-### Canonical Subsystems
+### Consolidation Completed
 
-- Game runner: `game_runner.py`
-- Action enumeration: `src/action_enumeration.py`
-- Combat resolution: `src/combat.py`
-- Effect system: `src/effects.py`
-- Storyline/triggers: `src/storyline.py`, `src/triggers.py`, `src/storyline_keywords.py`, `src/storyline_genesis_effects.py`
-- Bot decision logic: `src/bot_strategy.py` + `src/decision_engine.py`
+- Targeting is centralized in `src/targeting.py` and reused by action/spell validation.
+- Gameplay mutations for damage/life/movement/destruction/tap/artifact pickup-drop now resolve through `src/effects.py::Effect.apply`.
+- Canonical separated attack resolvers are in place:
+  - `resolve_attack_unit(...)` for combat/damage attacks
+  - `resolve_attack_site(...)` for site-surface life-loss attacks
+  - `attack_avatar(...)` kept as compatibility shim to `resolve_attack_unit(...)`
+- Combat strike damage and ranged damage apply through effects.
+- Movement/defend/forced movement location and tap updates apply through effects.
+- Death processing (`check_minion_deaths`) now destroys permanents through effects.
+- Attack flows and Genesis fallback handlers dispatch storyline events resolved through effects.
+- Runner and decision execution enforce enumerated-action boundaries.
+- Bot main-phase choice uses simulate-and-score over enumerated actions (with reactive-window simulation when available, uncertainty penalty otherwise).
 
 ## Test Status
 
@@ -26,12 +33,12 @@ pytest -q
 
 Latest result:
 
-- `126 passed`
+- `141 passed`
 - `5 warnings` (all from `tests/test_basic.py` returning non-`None` values)
 - `0 failures`
 
 ## Notes
 
-- Legacy duplicate implementations and compatibility variants were removed from the import path.
-- Script-style and legacy duplicate tests were removed in favor of authoritative pytest tests.
-- No game rules were changed in this consolidation pass.
+- No new cards, rules, or keywords were added.
+- Existing keyword set integration remains: Charge, Ranged, Flying/Airborne, Guard/Defender.
+- Remaining direct assignments are limited to setup/bootstrap and turn/phase bookkeeping.

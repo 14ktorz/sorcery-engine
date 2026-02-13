@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Any
 
 from effects import Effect, resolve_effects
 from models import GameState
@@ -21,6 +22,8 @@ from storyline_keywords import card_has_canonical_keyword, resolve_genesis_tempo
 
 class StorylineEventType(Enum):
     GENESIS_ON_ENTER = "genesis_on_enter"
+    ATTACK_UNIT = "attack_unit"
+    ATTACK_SITE = "attack_site"
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class StorylineEvent:
     source_card_id: str
     controller: str
     effects: list[Effect] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
     use_temporary_fallback: bool = True
 
 
@@ -47,6 +51,7 @@ def _attach_effects_to_event(state: GameState, event: StorylineEvent) -> Storyli
                 source_card_id=event.source_card_id,
                 controller=event.controller,
                 effects=effects,
+                metadata=event.metadata,
                 use_temporary_fallback=False,
             )
     return event
@@ -82,6 +87,10 @@ def resolve_storyline_events(
         if event.effects:
             if event.event_type == StorylineEventType.GENESIS_ON_ENTER:
                 logs.append(f"{source_card.name} Genesis trigger")
+            elif event.event_type == StorylineEventType.ATTACK_UNIT:
+                logs.append(f"{source_card.name} attack-unit trigger")
+            elif event.event_type == StorylineEventType.ATTACK_SITE:
+                logs.append(f"{source_card.name} attack-site trigger")
             current_state, effect_logs = resolve_effects(
                 current_state,
                 event.effects,
@@ -97,6 +106,10 @@ def resolve_storyline_events(
                 event.controller,
             )
             logs.extend(fallback_logs)
+            continue
+
+        if event.event_type in {StorylineEventType.ATTACK_UNIT, StorylineEventType.ATTACK_SITE}:
+            logs.append(f"{source_card.name} {event.event_type.value} event")
             continue
 
         logs.append(f"TODO: Unsupported storyline event type: {event.event_type.value}")

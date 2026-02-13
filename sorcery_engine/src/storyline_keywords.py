@@ -11,9 +11,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from actions import apply_life_loss_to_avatar, can_avatar_gain_life
+from effects import Effect, EffectType, resolve_effect
 from models import Card, GameState
-from state_consistency import move_card_from_deck_to_hand
 from storyline_genesis_effects import MIGRATED_GENESIS_CARDS
 
 
@@ -65,20 +64,20 @@ def _draw_from_deck(
     player: str,
     deck_type: str,
     count: int,
-) -> tuple[GameState, list[str]]:
-    zones = state.p1_zones if player == "p1" else state.p2_zones
-    deck = zones.atlas if deck_type == "atlas" else zones.spellbook
-
-    drawn_names: list[str] = []
-    for _ in range(count):
-        if not deck:
-            break
-        card = deck[0]
-        move_card_from_deck_to_hand(state, card, deck)
-        state.register_card(card)
-        drawn_names.append(card.name)
-
-    return state, drawn_names
+) -> tuple[GameState, int]:
+    before_hand = len(state.p1_zones.hand if player == "p1" else state.p2_zones.hand)
+    effect_type = EffectType.DRAW_SITE if deck_type == "atlas" else EffectType.DRAW_SPELL
+    state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=effect_type,
+            count=count,
+            target_player=player,
+        ),
+        player,
+    )
+    after_hand = len(state.p1_zones.hand if player == "p1" else state.p2_zones.hand)
+    return state, max(0, after_hand - before_hand)
 
 
 def _genesis_land_surveyor(
@@ -87,8 +86,8 @@ def _genesis_land_surveyor(
     controller: str,
 ) -> tuple[GameState, list[str]]:
     state, drawn = _draw_from_deck(state, controller, "atlas", 1)
-    if drawn:
-        return state, [f"  Drew site: {drawn[0]}"]
+    if drawn > 0:
+        return state, [f"  Drew {drawn} site card."]
     return state, ["  TODO: Atlas is empty while resolving Genesis draw-site effect."]
 
 
@@ -98,8 +97,8 @@ def _genesis_apprentice_wizard(
     controller: str,
 ) -> tuple[GameState, list[str]]:
     state, drawn = _draw_from_deck(state, controller, "spellbook", 1)
-    if drawn:
-        return state, [f"  Drew spell: {drawn[0]}"]
+    if drawn > 0:
+        return state, [f"  Drew {drawn} spell card."]
     return state, ["  TODO: Spellbook is empty while resolving Genesis draw-spell effect."]
 
 
@@ -109,10 +108,10 @@ def _genesis_grandmaster_wizard(
     controller: str,
 ) -> tuple[GameState, list[str]]:
     state, drawn = _draw_from_deck(state, controller, "spellbook", 3)
-    if len(drawn) == 3:
-        return state, [f"  Drew 3 spells: {', '.join(drawn)}"]
+    if drawn == 3:
+        return state, [f"  Drew {drawn} spell cards."]
     return state, [
-        f"  TODO: Spellbook had only {len(drawn)} card(s) for Genesis draw-three effect."
+        f"  TODO: Spellbook had only {drawn} card(s) for Genesis draw-three effect."
     ]
 
 
@@ -121,13 +120,20 @@ def _genesis_grain_sparrow(
     _card: Card,
     controller: str,
 ) -> tuple[GameState, list[str]]:
-    avatar = state.p1_avatar if controller == "p1" else state.p2_avatar
-    if not can_avatar_gain_life(avatar):
+    before = (state.p1_avatar if controller == "p1" else state.p2_avatar).life
+    state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.GAIN_LIFE,
+            amount=2,
+            target_player=controller,
+        ),
+        controller,
+    )
+    after = (state.p1_avatar if controller == "p1" else state.p2_avatar).life
+    gained = max(0, after - before)
+    if gained == 0:
         return state, ["  No life gained (avatar is at Death's Door)."]
-
-    before = avatar.life
-    avatar.life = min(avatar.max_life, avatar.life + 2)
-    gained = avatar.life - before
     return state, [f"  Gained {gained} life."]
 
 
@@ -136,7 +142,15 @@ def _genesis_lesser_blood_demon(
     _card: Card,
     controller: str,
 ) -> tuple[GameState, list[str]]:
-    state = apply_life_loss_to_avatar(state, controller, 2)
+    state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.LIFE_LOSS,
+            amount=2,
+            target_player=controller,
+        ),
+        controller,
+    )
     return state, ["  Lost 2 life."]
 
 

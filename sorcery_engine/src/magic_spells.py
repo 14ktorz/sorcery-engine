@@ -12,6 +12,7 @@ from actions import ValidationResult
 from combat import deal_damage_to_card
 from models import Card, CardType, GameState, Position
 from setup import get_avatar_starting_position
+from targeting import Target, TargetKind, TargetSpec, validate_target
 
 SpellEffect = Callable[..., Tuple[GameState, ValidationResult]]
 
@@ -60,11 +61,19 @@ def _validate_target_minion_on_surface(
     state: GameState, target_minion_id: str
 ) -> Tuple[Optional[Card], Optional[str]]:
     """Validate a minion target that must currently be in the realm (surface model)."""
-    target = state.get_card(target_minion_id)
-    if target is None:
-        return None, "Target minion not found"
-    if target.type != CardType.MINION:
-        return None, "Target must be a minion"
+    target_ok, target_error, target, _ = validate_target(
+        state,
+        player="p1",
+        source_id=None,
+        target=Target(card_id=target_minion_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allow_avatar=False,
+            allowed_card_types=(CardType.MINION,),
+        ),
+    )
+    if not target_ok or target is None:
+        return None, target_error or "Target minion not found"
     if state.board.find_minion_position(target_minion_id) is None:
         return None, "Target minion is not in the realm"
     return target, None
@@ -80,12 +89,19 @@ def spell_zap(
     target_unit_id: str,
 ) -> Tuple[GameState, ValidationResult]:
     """Zap!: Deal 1 damage to target unit."""
-    target = state.get_card(target_unit_id)
-    if target is None and target_unit_id not in {
-        state.p1_avatar.card.instance_id,
-        state.p2_avatar.card.instance_id,
-    }:
-        return state, ValidationResult.fail("Target unit not found")
+    target_ok, target_error, _, _ = validate_target(
+        state,
+        player="p1",
+        source_id=None,
+        target=Target(card_id=target_unit_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allow_avatar=True,
+            allowed_card_types=(CardType.MINION, CardType.ARTIFACT, CardType.AVATAR),
+        ),
+    )
+    if not target_ok:
+        return state, ValidationResult.fail(target_error or "Target unit not found")
 
     new_state = deal_damage_to_card(state, target_unit_id, 1, caster_id)
     return new_state, ValidationResult.ok()

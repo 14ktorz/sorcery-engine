@@ -16,7 +16,6 @@ Key Rules:
 """
 
 from typing import List, Tuple, Optional
-from copy import deepcopy
 
 from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
@@ -141,15 +140,18 @@ def execute_defend(
     4. Optionally remove original target from fight
     5. Return new state with defender at attack location
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy.
+    It mutates the state directly without deepcopy.
+    
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         defender_id: Unit defending
         attack_location: Location of attack
         player: Player making defense
         remove_original_target: Whether to remove original target from fight
     
     Returns:
-        (new_state, validation_result, log_messages)
+        (updated_state, validation_result, log_messages)
     """
     # Simulation mode must stay finite and avoid opening any reactive decision flow.
     # Defensive actions are treated as a no-op in simulation-only execution.
@@ -168,31 +170,30 @@ def execute_defend(
     if not move_validation.valid:
         return state, move_validation, []
     
-    new_state = deepcopy(state)
     log = []
     
-    defender = new_state.get_card(defender_id)
+    defender = state.get_card(defender_id)
     log.append(f"{defender.name} defends, moving to {attack_location.position}")
     
     # Move defender to attack location
-    new_state = movement.move_card_to_location(
-        new_state, defender_id, attack_location
+    state = movement.move_card_to_location(
+        state, defender_id, attack_location
     )
     
     # Tap defender
-    new_state, _ = resolve_effect(
-        new_state,
+    state, _ = resolve_effect(
+        state,
         Effect(effect_type=EffectType.TAP_CARD, target_card_id=defender_id),
         player,
     )
-    defender = new_state.get_card(defender_id)  # Get updated reference
+    defender = state.get_card(defender_id)  # Get updated reference
     log.append(f"{defender.name} taps to defend")
     
     # Original target removal handled by combat system
     if remove_original_target:
         log.append("Original target removed from fight")
     
-    return new_state, ValidationResult.ok(), log
+    return state, ValidationResult.ok(), log
 
 # ============================================================================
 # DEFEND ENUMERATION

@@ -12,10 +12,10 @@ Extends basic combat from actions.py with:
 """
 
 from typing import List, Tuple, Optional
-from copy import deepcopy
 
 from models import GameState, Card, CardType, Avatar
 from actions import ValidationResult
+from effects import Effect, EffectType, resolve_effect
 from abilities import (
     get_card_keywords,
     should_strike_first,
@@ -115,22 +115,24 @@ def resolve_combat(
     - Lethal damage
     - Death checking
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy
+    (from bot simulation or runner). It mutates the state directly without deepcopy.
+    
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         attacker_id: Attacking unit
         defender_id: Defending unit
     
     Returns:
-        (new_state, combat_log)
-        - new_state: Updated game state
+        (updated_state, combat_log)
+        - updated_state: The same state object, mutated
         - combat_log: List of combat events for logging
     """
-    new_state = deepcopy(state)
     log = []
     
     # Get combatants
-    attacker = new_state.get_card(attacker_id)
-    defender = new_state.get_card(defender_id)
+    attacker = state.get_card(attacker_id)
+    defender = state.get_card(defender_id)
     
     if not attacker or not defender:
         return state, ["Combat failed: combatant not found"]
@@ -141,28 +143,28 @@ def resolve_combat(
     if attacker_first and not defender_first:
         # Attacker strikes first alone
         log.append(f"{attacker.name} strikes first")
-        _apply_strike(new_state, attacker, defender, log)
+        state = _apply_strike(state, attacker, defender, log)
         
         # Check if defender died
-        if not _is_alive(new_state, defender):
+        if not _is_alive(state, defender):
             log.append(f"{defender.name} dies before striking")
-            return new_state, log
+            return state, log
         
         # Defender strikes
-        _apply_strike(new_state, defender, attacker, log)
+        state = _apply_strike(state, defender, attacker, log)
     
     elif defender_first and not attacker_first:
         # Defender strikes first alone
         log.append(f"{defender.name} strikes first")
-        _apply_strike(new_state, defender, attacker, log)
+        state = _apply_strike(state, defender, attacker, log)
         
         # Check if attacker died
-        if not _is_alive(new_state, attacker):
+        if not _is_alive(state, attacker):
             log.append(f"{attacker.name} dies before striking")
-            return new_state, log
+            return state, log
         
         # Attacker strikes
-        _apply_strike(new_state, attacker, defender, log)
+        state = _apply_strike(state, attacker, defender, log)
     
     else:
         # Simultaneous strikes (both or neither have strike first)
@@ -171,17 +173,17 @@ def resolve_combat(
         else:
             log.append("Units strike simultaneously")
         
-        _apply_strike(new_state, attacker, defender, log)
-        _apply_strike(new_state, defender, attacker, log)
+        state = _apply_strike(state, attacker, defender, log)
+        state = _apply_strike(state, defender, attacker, log)
     
-    return new_state, log
+    return state, log
 
 def _apply_strike(
     state: GameState,
     striker: Card,
     target: Card,
     log: List[str]
-):
+) -> GameState:
     """
     Apply a strike from striker to target.
     
@@ -190,7 +192,7 @@ def _apply_strike(
     """
     if not striker.attack:
         log.append(f"{striker.name} has 0 power, no damage dealt")
-        return
+        return state
     
     damage = striker.attack
     
@@ -198,16 +200,26 @@ def _apply_strike(
     striker_keywords = get_card_keywords(striker)
     if striker_keywords.disabled:
         log.append(f"{striker.name} is disabled, cannot strike")
-        return
+        return state
     
     # Check for lethal
     if is_lethal_damage(striker, damage):
         log.append(f"{striker.name} deals {damage} LETHAL damage to {target.name}")
-        # Lethal kills instantly regardless of power
-        target.damage = target.defence if target.defence else 999
     else:
         log.append(f"{striker.name} deals {damage} damage to {target.name}")
-        target.damage += damage
+
+    new_state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.DEAL_DAMAGE,
+            amount=damage,
+            target_card_id=target.instance_id,
+            source_card_id=striker.instance_id,
+            metadata={"check_destruction": False},
+        ),
+        striker.owner,
+    )
+    target = new_state.get_card(target.instance_id) or target
     
     # Check if target died
     if target.type in {CardType.MINION, CardType.ARTIFACT} and target.defence is not None:
@@ -217,6 +229,7 @@ def _apply_strike(
         )
         if is_dead:
             log.append(f"{target.name} has {target.damage}/{target.defence} damage and dies")
+    return new_state
 
 def _is_alive(state: GameState, card: Card) -> bool:
     """Check if a card is still alive"""
@@ -245,14 +258,17 @@ def execute_attack_with_keywords(
     """
     Execute an attack between two units with keyword support.
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy.
+    It mutates the state directly without deepcopy.
+    
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         attacker_id: Attacking unit
         defender_id: Defending unit
         player: Player making the attack
     
     Returns:
-        (new_state, validation, combat_log)
+        (updated_state, validation, combat_log)
     """
     # Validate
     validation = validate_attack_with_keywords(
@@ -266,21 +282,26 @@ def execute_attack_with_keywords(
         return state, validation, []
     
     # Tap attacker
-    new_state = deepcopy(state)
-    attacker = new_state.get_card(attacker_id)
-    attacker.tapped = True
+    state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.TAP_CARD,
+            target_card_id=attacker_id,
+        ),
+        player,
+    )
     
     # Resolve combat
-    new_state, combat_log = resolve_combat(new_state, attacker_id, defender_id)
+    state, combat_log = resolve_combat(state, attacker_id, defender_id)
     
     # Check for deaths
     from actions import check_minion_deaths
-    new_state = check_minion_deaths(new_state)
+    state = check_minion_deaths(state)
     
     # Check win conditions
-    new_state.check_win_conditions()
+    state.check_win_conditions()
     
-    return new_state, ValidationResult.ok(), combat_log
+    return state, ValidationResult.ok(), combat_log
 
 # ============================================================================
 # DEFEND MECHANICS (FUTURE)
@@ -393,6 +414,9 @@ def deal_damage_to_card(
     """
     Deal damage to a card.
     
+    IMPORTANT: This function assumes it receives an already-isolated state copy.
+    It mutates the state directly without deepcopy.
+    
     Handles:
     - Avatar life loss
     - Minion damage accumulation
@@ -400,48 +424,37 @@ def deal_damage_to_card(
     - Death checking
     
     Args:
-        state: Current game state
+        state: Current game state (already copied if needed)
         card_id: Card receiving damage
         damage: Amount of damage
         source_card_id: Card dealing damage (for lethal check)
     
     Returns:
-        Updated game state
+        Updated game state (same object, mutated)
     """
-    new_state = deepcopy(state)
-    
-    # Check if target is avatar
-    if card_id == new_state.p1_avatar.card.instance_id:
-        from actions import apply_damage_to_avatar
-        return apply_damage_to_avatar(new_state, "p1", damage)
-    elif card_id == new_state.p2_avatar.card.instance_id:
-        from actions import apply_damage_to_avatar
-        return apply_damage_to_avatar(new_state, "p2", damage)
-    
-    # Otherwise it's a minion
-    card = new_state.get_card(card_id)
-    if not card:
-        return state  # Card not found
-    
-    # Check for lethal
-    is_lethal = False
-    if source_card_id:
-        source = new_state.get_card(source_card_id)
-        if source:
-            is_lethal = is_lethal_damage(source, damage)
-    
-    if is_lethal:
-        # Lethal damage kills instantly
-        card.damage = card.defence if card.defence else 999
-    else:
-        # Normal damage accumulates
-        card.damage += damage
+    controller = state.active_player
+    if source_card_id is not None:
+        source = state.get_card(source_card_id)
+        if source is not None:
+            controller = source.owner
+
+    state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.DEAL_DAMAGE,
+            amount=damage,
+            target_card_id=card_id,
+            source_card_id=source_card_id,
+            metadata={"check_destruction": False},
+        ),
+        controller,
+    )
     
     # Check for deaths
     from actions import check_minion_deaths
-    new_state = check_minion_deaths(new_state)
+    state = check_minion_deaths(state)
     
-    return new_state
+    return state
 
 # ============================================================================
 # NOTES
