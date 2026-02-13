@@ -13,6 +13,7 @@ from models import (
 )
 from abilities import can_be_targeted_by_attack, get_card_keywords, has_defender_or_guard
 from effects import Effect, EffectType, resolve_effect, resolve_effects
+from execution_mode import ExecutionMode
 from targeting import Target, TargetKind, TargetSpec, validate_target
 from storyline import (
     StorylineEvent,
@@ -1306,6 +1307,7 @@ def resolve_attack_unit(
     target_unit_id: str,
     player: str,
     ignore_turn_restrictions: bool = False,
+    mode: ExecutionMode = ExecutionMode.REAL,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Canonical ATTACK_UNIT resolver.
@@ -1326,9 +1328,10 @@ def resolve_attack_unit(
     if not validation:
         return state, validation
 
-    reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
-    if not reactive_validation.valid:
-        return state, reactive_validation
+    if mode == ExecutionMode.REAL:
+        reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
+        if not reactive_validation.valid:
+            return state, reactive_validation
 
     defender_is_avatar = target_unit_id in {
         state.p1_avatar.card.instance_id,
@@ -1426,6 +1429,7 @@ def resolve_attack_site(
     attacker_id: str,
     target_site_position: Position,
     player: str,
+    mode: ExecutionMode = ExecutionMode.REAL,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Canonical ATTACK_SITE resolver.
@@ -1439,9 +1443,10 @@ def resolve_attack_site(
     if not validation:
         return state, validation
 
-    reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
-    if not reactive_validation.valid:
-        return state, reactive_validation
+    if mode == ExecutionMode.REAL:
+        reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
+        if not reactive_validation.valid:
+            return state, reactive_validation
 
     new_state = deepcopy(state)
     new_state = _consume_attack_action(new_state, attacker_id, player)

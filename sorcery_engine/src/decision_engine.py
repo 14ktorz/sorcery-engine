@@ -161,7 +161,8 @@ def execute_action(
             state,
             source_id,  # attacker_id
             target_id,  # target_unit_id
-            action.player
+            action.player,
+            mode=mode,
         )
 
     elif action_type == "attack_site":
@@ -169,7 +170,8 @@ def execute_action(
             state,
             source_id,  # attacker_id
             target_position,  # target_site_position
-            action.player
+            action.player,
+            mode=mode,
         )
 
     elif action_type == "defend":
