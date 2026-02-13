@@ -1,51 +1,37 @@
-# Sorcery Engine - Implementation Status
+# Implementation Status
 
-**Last Updated:** February 7, 2026  
-**Version:** Post-Artifact System Implementation
+Last updated: 2026-02-13
 
-## Summary
+## Current State
 
-Total Implementation: **~52% Complete**
+The engine is consolidated to one canonical implementation path per core subsystem.
 
-| Phase | Status | Completion |
-|-------|--------|------------|
-| Phase 1: Core Engine | ✅ Complete | 95% |
-| Phase 2: Realm & Positioning | ✅ Complete | 90% |
-| Phase 3: Movement System | ✅ Complete | 85% |
-| Phase 4: Resource System | ✅ Complete | 95% |
-| Phase 5: Casting System | 🟡 Partial | 65% |
-| Phase 6: Ability System | 🟡 Partial | 70% |
-| Phase 7: Combat System | ✅ Complete | 85% |
-| Phase 8: Effects & Storyline | 🟡 Partial | 50% |
-| Phase 9: Artifact System | 🟡 In Progress | 70% |
-| Phase 10: Special Mechanics | ❌ Not Started | 10% |
+### Canonical Subsystems
 
-## Current Priorities
+- Game runner: `game_runner.py`
+- Action enumeration: `src/action_enumeration.py`
+- Combat resolution: `src/combat.py`
+- Effect system: `src/effects.py`
+- Storyline/triggers: `src/storyline.py`, `src/triggers.py`, `src/storyline_keywords.py`, `src/storyline_genesis_effects.py`
+- Bot decision logic: `src/bot_strategy.py` + `src/decision_engine.py`
 
-### 🔥 Sprint 1: Complete Artifact System
-- Add once-per-turn tracking for Pick Up/Drop  
-- Implement "interacted with realm" validation  
-- Implement bearer ability system  
-- Implement **Sword and Shield** (+2 power to bearer)  
-- Integration with decision engine  
-- Tests + game_runner validation  
+## Test Status
 
-### 🔥 Sprint 2: Projectiles & Ranged
-- Projectile system (cardinal, first hit, damage)  
-- Ranged keyword full implementation  
-- Implement **Sherwood Huntress** (Ranged minion)  
-- Implement **Firebolts** (3 projectiles magic)  
-- Integration + tests  
+Canonical suite run command:
 
-### 🔥 Sprint 3: Healing & Body of Water
-- Body of Water tracking  
-- Healing system  
-- ⚠️ **Fountain of Life NOT IN DATABASE** - need alternative card  
+```powershell
+$env:PYTHONPATH='src'
+pytest -q
+```
 
-## ⚠️ IMPORTANT NOTE
+Latest result:
 
-**Fountain of Life** is NOT present in cards_database.json. Cannot implement without canonical data source. Need alternative card with healing and Body of Water mechanics.
+- `126 passed`
+- `5 warnings` (all from `tests/test_basic.py` returning non-`None` values)
+- `0 failures`
 
----
+## Notes
 
-For detailed status by phase, see full documentation.
+- Legacy duplicate implementations and compatibility variants were removed from the import path.
+- Script-style and legacy duplicate tests were removed in favor of authoritative pytest tests.
+- No game rules were changed in this consolidation pass.

@@ -1,15 +1,8 @@
 """
-TEMPORARY Genesis resolution module.
+Canonical keyword-gated storyline helpers.
 
-Why temporary:
-- Current dispatch still uses card text checks for safety validation.
-- This is intentionally contained outside core storyline infrastructure.
-- Replace with canonical ability IDs/data-driven effect mapping in future.
-
-Rules for this module:
-- Do not invent effects.
-- Do not expand coverage in this pass.
-- Keep unsupported Genesis cards as TODO/no-op.
+This module keeps the existing text-gated Genesis behavior intact while living
+under a stable, non-variant module name.
 """
 
 from __future__ import annotations
@@ -147,7 +140,7 @@ def _genesis_lesser_blood_demon(
     return state, ["  Lost 2 life."]
 
 
-# TEMPORARY dispatch table: name-based implementation mapping.
+# Name-based implementation mapping kept for current behavior compatibility.
 _IMPLEMENTED_GENESIS_HANDLERS = {
     "Land Surveyor": _genesis_land_surveyor,
     "Apprentice Wizard": _genesis_apprentice_wizard,
@@ -162,9 +155,7 @@ def resolve_genesis_temporary(
     card: Card,
     controller: str,
 ) -> tuple[GameState, list[str]]:
-    """
-    TEMPORARY Genesis resolver.
-    """
+    """Genesis resolver with current text-gated fallback behavior."""
     if not _card_name_has_keyword(card.name, "Genesis"):
         return state, []
 
@@ -174,7 +165,7 @@ def resolve_genesis_temporary(
         logs.append("  TEMPORARY: migrated Genesis card should resolve via structured effects.")
         return state, logs
 
-    # TEMPORARY safety check: relies on rules text parity with DB.
+    # Safety check: relies on rules text parity with DB.
     if not card_has_canonical_keyword(card, "Genesis") or not _matches_canonical_text(card):
         logs.append("  TEMPORARY: card text mismatch vs canonical database; Genesis not resolved.")
         return state, logs

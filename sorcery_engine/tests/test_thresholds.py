@@ -2,6 +2,8 @@
 Threshold validation tests for multi-element cards.
 """
 
+from pathlib import Path
+
 from action_enumeration import can_afford_spell
 from actions import validate_spell_cast
 from card_loader import CardDatabase, db_card_to_engine_card
@@ -62,7 +64,8 @@ def _add_site(state: GameState, pos: Position, owner: str, thresholds: Threshold
 
 
 def _load_card(name: str, owner: str, counter: int) -> Card:
-    db = CardDatabase("sorcery_engine/data/cards_database.json")
+    db_path = Path(__file__).resolve().parents[1] / "data" / "cards_database.json"
+    db = CardDatabase(str(db_path))
     db_card = next(card for card in db.cards if card["name"] == name)
     return db_card_to_engine_card(db_card, owner, counter)
 
@@ -115,4 +118,3 @@ def test_sir_lancelot_requires_two_earth_and_two_fire_thresholds():
     result_ok = validate_spell_cast(state_ok, card, "p1")
     assert result_ok.valid
     assert can_afford_spell(state_ok, card, "p1") is True
-

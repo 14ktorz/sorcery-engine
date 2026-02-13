@@ -1,41 +1,43 @@
-# ARCHITECTURE
+# Architecture
 
-## Canonical sources
-- `data/cards_database.json` is the card source of truth.
-- `data/SorceryRulebook.pdf`, `data/codex.csv`, and `data/faq.csv` define rules.
-- If behavior is unclear in canonical sources, keep TODO and do not assume.
+## Sources of Truth
 
-## Core responsibility split
-- `state.all_cards` is the canonical runtime registry.
-- `src/action_enumeration.py` produces explicit `Action` objects.
-- `src/bot_strategy.py` contains decision policy.
-- `src/decision_engine.py` executes actions and resolves state-based effects.
-- `src/actions.py` and specialized modules (`combat`, `movement`, `defend`, `magic_spells`) enforce mechanics.
-- `game_runner.py` orchestrates only the pipeline and logging.
+- Rules/data: `data/cards_database.json`, `data/codex.csv`, `data/faq.csv`, `data/SorceryRulebook_compressed.pdf`
+- Engine state model: `src/models.py`
+- Runner/orchestration: `game_runner.py`
 
-## Pipeline contract
-Every chosen action goes through:
-1. `enumerate_legal_actions_with_pass(...)`
-2. `bot_strategy.choose_action(...)`
-3. `decision_engine.execute_action(...)`
-4. `decision_engine.resolve_state_based_effects(...)`
-5. `decision_engine.validate_state_debug(...)` in debug mode
+## Canonical Subsystems
 
-No mechanic should bypass this flow.
+- Game runner: `game_runner.py`
+- Action enumeration: `src/action_enumeration.py`
+- Combat resolution: `src/combat.py`
+- Effect system: `src/effects.py`
+- Storyline/triggers: `src/storyline.py`, `src/triggers.py`, `src/storyline_keywords.py`, `src/storyline_genesis_effects.py`
+- Bot decision logic: `src/bot_strategy.py` (policy), `src/decision_engine.py` (execution)
 
-## Phase handling
-- START phase uses explicit `choose_draw_source` actions.
-- MAIN phase uses normal gameplay actions plus `pass`.
-- END phase is automatic turn transition (no player choice).
+## Runtime Flow
 
-## Debug invariants
-`src/state_consistency.py::validate_runtime_invariants` checks:
-- no dead minion remains on board
-- no card in multiple locations
-- no negative life/defence/damage
-- every board/zone reference exists in `state.all_cards`
+`game_runner.execute_bot_action` is the canonical decision loop:
 
-## Fidelity policy
-- No invented cards/keywords/effects.
-- No generic free-text parsing.
-- Prefer correct and incomplete over complete and incorrect.
+1. `enumerate_legal_actions_with_pass`
+2. `choose_bot_action`
+3. `execute_action`
+4. `resolve_state_based_effects`
+5. `validate_state_debug` (optional debug gate)
+
+Reactive windows (defend/intercept) are resolved inside runner orchestration before/after applicable actions.
+
+## State Invariants
+
+`src/state_consistency.py` validates runtime integrity, including:
+
+- no dead minion left on board
+- no card in conflicting locations
+- valid card references from zones/board into `state.all_cards`
+- sane life/damage values
+
+## Non-Goals for This Cleanup
+
+- No game rule changes
+- No feature expansion
+- Consolidation only: single canonical implementation per subsystem

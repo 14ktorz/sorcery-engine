@@ -94,7 +94,6 @@ class Card:
     carried_artifact_ids: List[str] = field(default_factory=list)  # For units: carried artifacts.
 
 @dataclass
-@dataclass
 class Avatar:
     """
     Avatar card with game-specific state (pg 5)
@@ -326,6 +325,11 @@ class GameState:
     
     # Card lookup by instance_id
     all_cards: Dict[str, Card] = field(default_factory=dict)
+
+    # Per-turn interaction tracking for artifact and movement rules.
+    units_picked_up_this_turn: set[str] = field(default_factory=set)
+    units_dropped_this_turn: set[str] = field(default_factory=set)
+    units_that_moved_this_turn: set[str] = field(default_factory=set)
 
     def get_active_avatar(self) -> Avatar:
         """Get the avatar of the active player"""

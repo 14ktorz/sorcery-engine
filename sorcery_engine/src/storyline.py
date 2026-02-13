@@ -16,7 +16,7 @@ from enum import Enum
 from effects import Effect, resolve_effects
 from models import GameState
 from storyline_genesis_effects import get_genesis_effects_for_card
-from storyline_genesis_temp import card_has_canonical_keyword, resolve_genesis_temporary
+from storyline_keywords import card_has_canonical_keyword, resolve_genesis_temporary
 
 
 class StorylineEventType(Enum):

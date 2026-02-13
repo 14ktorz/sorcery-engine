@@ -16,7 +16,7 @@ from storyline import (
     enqueue_storyline_event,
     resolve_storyline_events,
 )
-from storyline_genesis_temp import card_has_canonical_keyword
+from storyline_keywords import card_has_canonical_keyword
 
 
 def has_genesis(card: Card) -> bool:
