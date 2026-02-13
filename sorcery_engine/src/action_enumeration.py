@@ -53,7 +53,7 @@ from actions import (
     is_automaton_artifact,
     is_monument_artifact,
 )
-from abilities import get_card_keywords
+from abilities import has_immobile, get_movement_plus, get_ranged_value
 
 # Import magic spell helpers
 from magic_spells import (
@@ -532,9 +532,9 @@ def _enumerate_use_ranged_actions(state: GameState, player: Literal["p1", "p2"])
 
             for direction in directions:
                 if validate_use_ranged(state, unit_id, direction, player).valid:
-                    keywords = get_card_keywords(unit)
+                    ranged_val = get_ranged_value(unit)
                     hit_target_id = get_ranged_hit_target_id(
-                        state, unit_id, direction, keywords.ranged
+                        state, unit_id, direction, ranged_val
                     )
                     actions.append(
                         make_use_ranged_action(
@@ -546,15 +546,15 @@ def _enumerate_use_ranged_actions(state: GameState, player: Literal["p1", "p2"])
                     )
 
     avatar = state.p1_avatar if player == "p1" else state.p2_avatar
-    avatar_keywords = get_card_keywords(avatar.card)
-    if avatar_keywords.ranged > 0:
+    ranged_val = get_ranged_value(avatar.card)
+    if ranged_val > 0:
         for direction in directions:
             if validate_use_ranged(state, avatar.card.instance_id, direction, player).valid:
                 hit_target_id = get_ranged_hit_target_id(
                     state,
                     avatar.card.instance_id,
                     direction,
-                    avatar_keywords.ranged,
+                    ranged_val,
                 )
                 actions.append(
                     make_use_ranged_action(

@@ -4,12 +4,93 @@ Handles deck building with proper rarity limits and element filtering
 """
 
 import json
+import re
 import random
-from typing import List, Dict, Optional, Literal
+from typing import List, Dict, Optional, Literal, Set
 from collections import defaultdict
 from pathlib import Path
 
-from models import Card, CardType, Thresholds, Rarity
+from models import Card, CardType, Thresholds, Rarity, Keyword
+
+# ============================================================================
+# KEYWORD PARSING (OFFLINE ONLY - Used during card load, NOT at runtime)
+# ============================================================================
+
+# Pre-compiled patterns for ONE-TIME parsing during load
+_MOVEMENT_PATTERN = re.compile(r'movement \+(\d+)', re.IGNORECASE)
+_RANGED_PATTERN = re.compile(r'ranged (\d+)', re.IGNORECASE)
+_DEFENDER_GUARD_PATTERN = re.compile(r'\b(defender|guard)\b', re.IGNORECASE)
+
+def _parse_keywords_at_load_time(card_text: Optional[str]) -> tuple[Set[Keyword], int, int]:
+    """
+    Parse keywords from card text during card loading.
+    
+    CRITICAL: This function is ONLY called during card load, never at runtime.
+    It converts text → structured data once, avoiding runtime parsing.
+    
+    Args:
+        card_text: The card's text field
+    
+    Returns:
+        (keywords_set, ranged_value, movement_plus_value)
+    """
+    if not card_text:
+        return (set(), 0, 0)
+    
+    keywords = set()
+    text_lower = card_text.lower()
+    
+    # Movement keywords
+    if 'airborne' in text_lower or re.search(r'\bflying\b', text_lower):
+        keywords.add(Keyword.AIRBORNE)
+    
+    if 'burrowing' in text_lower:
+        keywords.add(Keyword.BURROWING)
+    
+    if 'submerge' in text_lower:
+        keywords.add(Keyword.SUBMERGE)
+    
+    if 'voidwalk' in text_lower:
+        keywords.add(Keyword.VOIDWALK)
+    
+    # Movement +X
+    movement_plus = 0
+    movement_match = _MOVEMENT_PATTERN.search(text_lower)
+    if movement_match:
+        movement_plus = int(movement_match.group(1))
+        keywords.add(Keyword.MOVEMENT_PLUS)
+    
+    # Combat keywords
+    if 'strike first' in text_lower or 'strikes first' in text_lower:
+        keywords.add(Keyword.STRIKE_FIRST)
+    
+    if 'lethal' in text_lower:
+        keywords.add(Keyword.LETHAL)
+    
+    # Ranged X
+    ranged = 0
+    ranged_match = _RANGED_PATTERN.search(text_lower)
+    if ranged_match:
+        ranged = int(ranged_match.group(1))
+        keywords.add(Keyword.RANGED)
+    elif 'ranged' in text_lower:
+        ranged = 1  # Default Ranged is Ranged 1
+        keywords.add(Keyword.RANGED)
+    
+    # Status keywords
+    if 'charge' in text_lower:
+        keywords.add(Keyword.CHARGE)
+
+    if _DEFENDER_GUARD_PATTERN.search(text_lower):
+        keywords.add(Keyword.DEFENDER)
+    
+    if 'stealth' in text_lower:
+        keywords.add(Keyword.STEALTH)
+    
+    if 'immobile' in text_lower or "can't move" in text_lower:
+        keywords.add(Keyword.IMMOBILE)
+    
+    return (keywords, ranged, movement_plus)
 
 # ============================================================================
 # CARD DATABASE
@@ -117,6 +198,9 @@ def db_card_to_engine_card(
     """
     Convert database card format to engine Card format
     
+    IMPORTANT: Keywords are parsed HERE during load, not at runtime.
+    This ensures zero runtime text parsing overhead.
+    
     Args:
         db_card: Card data from database
         owner: Which player owns this card
@@ -149,7 +233,11 @@ def db_card_to_engine_card(
     type_str = card_type.value.lower()
     instance_id = f"{owner}_{type_str}_{instance_counter}"
     
-    # Create card
+    # Parse keywords ONCE at load time
+    card_text = db_card.get('rulesText')
+    keywords, ranged_value, movement_plus_value = _parse_keywords_at_load_time(card_text)
+    
+    # Create card with structured keywords
     return Card(
         instance_id=instance_id,
         card_id=instance_counter,  # Using counter as card_id
@@ -164,7 +252,10 @@ def db_card_to_engine_card(
         attack=db_card.get('attack'),
         defence=db_card.get('defense'),  # Note: DB uses 'defense', engine uses 'defence'
         sub_types=sub_types,
-        text=db_card.get('rulesText')
+        text=card_text,  # Keep for human reference, never parsed at runtime
+        keywords=keywords,  # STRUCTURED DATA - no runtime parsing needed
+        ranged_value=ranged_value,
+        movement_plus_value=movement_plus_value
     )
 
 # ============================================================================

@@ -16,7 +16,6 @@ from models import GameState, Position, Region, Location, SiteSquare, Card, Card
 from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 from abilities import (
-    get_card_keywords,
     can_take_diagonal_step,
     get_available_regions_for_step,
     get_max_steps
@@ -126,8 +125,6 @@ def validate_single_step(
     Returns:
         ValidationResult
     """
-    keywords = get_card_keywords(card)
-    
     # Check if step is vertical (same position)
     same_position = from_location.position == to_location.position
     
@@ -161,10 +158,8 @@ def validate_vertical_step(
     Returns:
         ValidationResult
     """
-    keywords = get_card_keywords(card)
-    
     # Check if can move between these regions
-    if not keywords.can_move_to_region(from_location.region, to_location.region):
+    if not can_move_between_regions(card, from_location.region, to_location.region):
         return ValidationResult.fail(
             f"Cannot move from {from_location.region.value} to {to_location.region.value}"
         )
@@ -203,8 +198,6 @@ def validate_horizontal_step(
     Returns:
         ValidationResult
     """
-    keywords = get_card_keywords(card)
-    
     # Check adjacency
     if not from_location.position.is_adjacent(to_location.position):
         return ValidationResult.fail("Positions not adjacent")
@@ -277,8 +270,7 @@ def validate_movement_path(
     if card.tapped:
         return ValidationResult.fail("Card is tapped")
     
-    keywords = get_card_keywords(card)
-    if card.summoning_sick and not keywords.charge:
+    if card.summoning_sick and not has_charge(card):
         return ValidationResult.fail("Card has summoning sickness")
     
     # Check step count
@@ -415,8 +407,6 @@ def get_reachable_locations(
     reachable = []
     
     current_pos = current_location.position
-    keywords = get_card_keywords(card)
-    
     # Check all adjacent positions
     for dx in [-1, 0, 1]:
         for dy in [-1, 0, 1]:

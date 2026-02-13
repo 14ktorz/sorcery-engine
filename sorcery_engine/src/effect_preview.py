@@ -14,7 +14,7 @@ from effects import Effect, EffectType
 from models import GameState
 from storyline_genesis_effects import get_genesis_effects_for_card
 from actions import get_ranged_hit_target_id
-from abilities import get_card_keywords
+from abilities import get_ranged_value
 
 
 def _predict_attack_unit_effects(state: GameState, action: Action) -> List[Effect]:
@@ -94,8 +94,7 @@ def _predict_use_ranged_effects(state: GameState, action: Action) -> List[Effect
     if shooter is None:
         return []
 
-    keywords = get_card_keywords(shooter)
-    if keywords.ranged <= 0:
+    if get_ranged_value(shooter) <= 0:
         return []
 
     hit_target_id = action.metadata.get("hit_target_id")

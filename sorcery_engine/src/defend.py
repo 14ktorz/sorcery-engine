@@ -22,7 +22,7 @@ from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 from execution_mode import ExecutionMode
 import movement
-from abilities import get_card_keywords, has_defender_or_guard
+from abilities import has_defender_or_guard, has_airborne, has_burrowing
 
 # ============================================================================
 # DEFEND VALIDATION
@@ -70,7 +70,7 @@ def can_defend(
     if defender.tapped:
         return ValidationResult.fail("Defender is tapped")
     
-    keywords = get_card_keywords(defender)
+    keywords =(defender)
     if defender.summoning_sick and not keywords.charge:
         return ValidationResult.fail("Defender has summoning sickness")
     

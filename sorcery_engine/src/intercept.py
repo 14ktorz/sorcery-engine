@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from abilities import can_intercept, get_card_keywords, has_defender_or_guard
+from abilities import can_intercept, has_defender_or_guard, get_ranged_value
 from actions import ValidationResult
 from combat import execute_attack_with_keywords
 from models import CardType, GameState
@@ -42,7 +42,7 @@ def validate_intercept(
     if interceptor.tapped:
         return ValidationResult.fail("Interceptor is tapped")
 
-    interceptor_keywords = get_card_keywords(interceptor)
+    interceptor_keywords =(interceptor)
     if interceptor.summoning_sick and not interceptor_keywords.charge:
         return ValidationResult.fail("Interceptor has summoning sickness")
 

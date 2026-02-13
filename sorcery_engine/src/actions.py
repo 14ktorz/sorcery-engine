@@ -10,7 +10,7 @@ from models import (
     GameState, Card, CardType, Phase, Position, SiteSquare,
     Region, Avatar, Thresholds, Location
 )
-from abilities import can_be_targeted_by_attack, get_card_keywords, has_defender_or_guard
+from abilities import can_be_targeted_by_attack, has_defender_or_guard, has_charge, get_ranged_value
 from effects import Effect, EffectType, resolve_effect, resolve_effects
 from execution_mode import ExecutionMode
 from targeting import Target, TargetKind, TargetSpec, validate_target
@@ -178,7 +178,7 @@ def _can_act_while_summoning_sick(card: Card) -> bool:
     """
     Charge allows paying tap-cost abilities on summon turn.
     """
-    return get_card_keywords(card).charge
+    return has_charge(card)
 
 
 def _unit_can_initiate_attack(card: Card) -> bool:
@@ -681,8 +681,7 @@ def validate_use_ranged(
     if shooter.summoning_sick and not _can_act_while_summoning_sick(shooter):
         return ValidationResult.fail("Shooter has summoning sickness")
 
-    keywords = get_card_keywords(shooter)
-    if keywords.ranged <= 0:
+    if get_ranged_value(shooter) <= 0:
         return ValidationResult.fail("Unit does not have Ranged")
 
     if direction not in _DIRECTION_DELTAS:
@@ -1545,10 +1544,10 @@ def use_ranged(
         return state, validation
 
     shooter = state.get_card(shooter_id)
-    shooter_keywords = get_card_keywords(shooter)
+    ranged_value = get_ranged_value(shooter)
 
     hit_target_id = get_ranged_hit_target_id(
-        state, shooter_id, direction, shooter_keywords.ranged
+        state, shooter_id, direction, ranged_value
     )
     if hit_target_id is None:
         return state, ValidationResult.fail("No unit hit by ranged projectile")

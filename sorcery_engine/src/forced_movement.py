@@ -25,7 +25,7 @@ from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 import movement
-from abilities import get_card_keywords
+from abilities import has_voidwalk
 
 # ============================================================================
 # DIRECTION CALCULATION
@@ -150,8 +150,7 @@ def validate_push(
         # Check if destination has a site (or void if target has Voidwalk)
         dest_square = state.board.squares.get(dest_pos)
         if dest_square is None:  # Void
-            keywords = get_card_keywords(target)
-            if not keywords.voidwalk:
+            if not has_voidwalk(target):
                 return ValidationResult.fail("Cannot push into void (target lacks Voidwalk)")
     
     return ValidationResult.ok()
@@ -269,8 +268,7 @@ def validate_pull(
         
         dest_square = state.board.squares.get(dest_pos)
         if dest_square is None:
-            keywords = get_card_keywords(target)
-            if not keywords.voidwalk:
+            if not has_voidwalk(target):
                 return ValidationResult.fail("Cannot pull into void (target lacks Voidwalk)")
     
     return ValidationResult.ok()

@@ -44,6 +44,37 @@ class Phase(Enum):
     MAIN = "main"
     END = "end"
 
+class Keyword(Enum):
+    """
+    Structured keyword abilities.
+    
+    CRITICAL: Keywords are DATA, not inferred from text at runtime.
+    They are populated once during card loading, never parsed dynamically.
+    """
+    # Movement Keywords
+    AIRBORNE = "airborne"
+    FLYING = "flying"  # Alias for AIRBORNE
+    BURROWING = "burrowing"
+    SUBMERGE = "submerge"
+    VOIDWALK = "voidwalk"
+    
+    # Combat Keywords
+    STRIKE_FIRST = "strike_first"
+    LETHAL = "lethal"
+    CHARGE = "charge"
+    
+    # Defensive Keywords
+    DEFENDER = "defender"
+    GUARD = "guard"  # Some cards use "Guard" instead of "Defender"
+    
+    # Status Keywords
+    STEALTH = "stealth"
+    IMMOBILE = "immobile"
+    
+    # Special Keywords (with values handled separately)
+    RANGED = "ranged"  # Has numeric value
+    MOVEMENT_PLUS = "movement_plus"  # Has numeric value
+
 # ============================================================================
 # CORE CARD STRUCTURES
 # ============================================================================
@@ -83,7 +114,12 @@ class Card:
     attack: Optional[int] = None
     defence: Optional[int] = None
     sub_types: Optional[str] = None
-    text: Optional[str] = None  # Card text - not parsed for now
+    text: Optional[str] = None  # Card text - HUMAN REFERENCE ONLY, never parsed at runtime
+    
+    # STRUCTURED KEYWORDS - Populated once during card load, never inferred dynamically
+    keywords: set['Keyword'] = field(default_factory=set)
+    ranged_value: int = 0  # 0 means no ranged, 1+ is ranged distance
+    movement_plus_value: int = 0  # 0 means no movement bonus
 
     # State fields (not in card definition, but tracked during game)
     damage: int = 0  # For minions
