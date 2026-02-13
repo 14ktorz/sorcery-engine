@@ -9,9 +9,17 @@ from copy import deepcopy
 
 from models import (
     GameState, Card, CardType, Phase, Position, SiteSquare,
-    Region, Avatar, Thresholds
+    Region, Avatar, Thresholds, Location
 )
 from abilities import can_be_targeted_by_attack, get_card_keywords, has_defender_or_guard
+from effects import Effect, EffectType, resolve_effect, resolve_effects
+from targeting import Target, TargetKind, TargetSpec, validate_target
+from storyline import (
+    StorylineEvent,
+    StorylineEventType,
+    enqueue_storyline_event,
+    resolve_storyline_events,
+)
 
 # ============================================================================
 # VALIDATION RESULT
@@ -66,34 +74,17 @@ def apply_damage_to_avatar(
     Returns:
         Updated game state (may have game_over=True)
     """
-    if damage <= 0:
-        return state  # No damage, no effect
-    
-    avatar = state.p1_avatar if avatar_owner == "p1" else state.p2_avatar
-    
-    # Check if at death's door
-    if avatar.at_deaths_door:
-        # Check immunity
-        if avatar.deaths_door_immunity_turn == state.turn:
-            # Still immune this turn - no effect
-            return state
-        else:
-            # Immunity ended - DEATH BLOW!
-            state.game_over = True
-            state.winner = "p2" if avatar_owner == "p1" else "p1"
-            return state
-    
-    # Not at death's door - apply damage as life loss
-    avatar.life -= damage
-    
-    # Check if entering death's door
-    if avatar.life <= 0:
-        avatar.life = 0
-        avatar.at_deaths_door = True
-        avatar.deaths_door_immunity_turn = state.turn
-        # Don't end game yet - immune for rest of THIS turn
-    
-    return state
+    avatar_id = state.p1_avatar.card.instance_id if avatar_owner == "p1" else state.p2_avatar.card.instance_id
+    new_state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.DEAL_DAMAGE,
+            amount=damage,
+            target_card_id=avatar_id,
+        ),
+        avatar_owner,
+    )
+    return new_state
 
 def apply_life_loss_to_avatar(
     state: GameState,
@@ -117,23 +108,16 @@ def apply_life_loss_to_avatar(
     Returns:
         Updated game state
     """
-    if life_loss <= 0:
-        return state
-    
-    avatar = state.p1_avatar if avatar_owner == "p1" else state.p2_avatar
-    
-    # Life loss does NOT cause death blow, even if at death's door
-    if not avatar.at_deaths_door:
-        avatar.life -= life_loss
-        
-        # Can enter death's door from life loss
-        if avatar.life <= 0:
-            avatar.life = 0
-            avatar.at_deaths_door = True
-            avatar.deaths_door_immunity_turn = state.turn
-    
-    # If already at death's door, life loss has no effect
-    return state
+    new_state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.LIFE_LOSS,
+            amount=life_loss,
+            target_player=avatar_owner,
+        ),
+        avatar_owner,
+    )
+    return new_state
 
 def can_avatar_gain_life(avatar: Avatar) -> bool:
     """
@@ -416,14 +400,18 @@ def validate_minion_summon(
     if card.type != CardType.MINION:
         return ValidationResult.fail("Card is not a minion")
 
-    # Check target is a site
-    square = state.board.get_square(target_position)
-    if square is None:
-        return ValidationResult.fail(f"No site at position {target_position}")
-
-    # Check you control the site
-    if square.owner != player:
-        return ValidationResult.fail("You don't control that site")
+    site_target_ok, site_error, _, _ = validate_target(
+        state,
+        player=player,
+        source_id=None,
+        target=Target(position=target_position),
+        spec=TargetSpec(
+            kind=TargetKind.SITE_POSITION,
+            site_owner_relation="ally",
+        ),
+    )
+    if not site_target_ok:
+        return ValidationResult.fail(site_error or "Invalid summon target")
 
     return ValidationResult.ok()
 
@@ -532,7 +520,14 @@ def validate_move(
         return ValidationResult.fail("Target not adjacent")
     
     # Check target has a site (surface only)
-    if state.board.is_void(target_position):
+    site_target_ok, _, _, _ = validate_target(
+        state,
+        player=player,
+        source_id=minion_id,
+        target=Target(position=target_position),
+        spec=TargetSpec(kind=TargetKind.SITE_POSITION),
+    )
+    if not site_target_ok:
         return ValidationResult.fail("Cannot move to void")
     
     return ValidationResult.ok()
@@ -600,25 +595,21 @@ def validate_attack(
     
     # Validate target
     if target_id:
-        # Attacking a unit or avatar
-        target = state.get_card(target_id)
-        if not target:
-            # Maybe it's an avatar
-            if target_id == state.p1_avatar.card.instance_id:
-                target = state.p1_avatar.card
-            elif target_id == state.p2_avatar.card.instance_id:
-                target = state.p2_avatar.card
-            else:
-                return ValidationResult.fail("Target not found")
-        
-        # Check target is enemy
-        if target.owner == player:
-            return ValidationResult.fail("Cannot attack your own units")
-        
-        # Check target is at same location (including avatars and artifacts).
-        target_pos = _get_card_surface_position(state, target_id)
-        if target_pos != attacker_pos:
-            return ValidationResult.fail("Target not at same location")
+        card_target_ok, target_error, target, target_pos = validate_target(
+            state,
+            player=player,
+            source_id=attacker_id,
+            target=Target(card_id=target_id),
+            spec=TargetSpec(
+                kind=TargetKind.CARD,
+                allow_avatar=True,
+                allowed_card_types=(CardType.MINION, CardType.ARTIFACT, CardType.AVATAR),
+                owner_relation="enemy",
+                require_same_surface_as_source=True,
+            ),
+        )
+        if not card_target_ok:
+            return ValidationResult.fail(target_error or "Invalid attack target")
 
         enemy_guards = _enemy_guard_units_at_position(state, attacker_pos, player)
         if enemy_guards and target_id not in enemy_guards:
@@ -628,15 +619,19 @@ def validate_attack(
             return ValidationResult.fail("Cannot target this unit with this attacker")
     
     elif target_position:
-        # Attacking a site
-        site_square = state.board.get_square(target_position)
-        if not site_square:
-            return ValidationResult.fail("No site at target position")
-        
-        # Check site is enemy
-        if site_square.owner == player:
-            return ValidationResult.fail("Cannot attack your own site")
-        
+        site_target_ok, site_error, _, _ = validate_target(
+            state,
+            player=player,
+            source_id=attacker_id,
+            target=Target(position=target_position),
+            spec=TargetSpec(
+                kind=TargetKind.SITE_POSITION,
+                site_owner_relation="enemy",
+            ),
+        )
+        if not site_target_ok:
+            return ValidationResult.fail(site_error or "Invalid site target")
+
         # Check attacker is at that site
         if target_position != attacker_pos:
             return ValidationResult.fail("Must be at site to attack it")
@@ -741,7 +736,11 @@ def play_site(
 
     # Tap avatar (pg 20)
     avatar = new_state.p1_avatar if player == "p1" else new_state.p2_avatar
-    avatar.card.tapped = True
+    new_state, _ = resolve_effect(
+        new_state,
+        Effect(effect_type=EffectType.TAP_CARD, target_card_id=avatar.card.instance_id),
+        player,
+    )
 
     # Site provides 1 mana immediately when it enters (pg 17)
     current_mana = new_state.get_active_mana()
@@ -778,9 +777,22 @@ def cast_minion(
         current_mana = new_state.get_active_mana()
         new_state.set_active_mana(current_mana - minion_card.cost)
 
-    # Set summoning sickness
-    minion_card.summoning_sick = True
-    minion_card.tapped = False  # Enters untapped (pg 19)
+    new_state.register_card(minion_card)
+    new_state, _ = resolve_effects(
+        new_state,
+        [
+            Effect(
+                effect_type=EffectType.UNTAP_CARD,
+                target_card_id=minion_card.instance_id,
+            ),
+            Effect(
+                effect_type=EffectType.SET_SUMMONING_SICKNESS,
+                target_card_id=minion_card.instance_id,
+                metadata={"value": True},
+            ),
+        ],
+        player,
+    )
 
     # Get target square
     square = new_state.board.get_square(target_position)
@@ -789,9 +801,6 @@ def cast_minion(
     from state_consistency import move_card_from_hand_to_board
     move_card_from_hand_to_board(new_state, minion_card, square.units_on_surface)
 
-    # Register card
-    new_state.register_card(minion_card)
-    
     # Trigger Genesis
     try:
         from triggers import check_and_trigger_genesis
@@ -908,11 +917,18 @@ def validate_cast_artifact(
     if artifact_card.type != CardType.ARTIFACT:
         return ValidationResult.fail("Card is not an artifact")
 
-    square = state.board.get_square(target_position)
-    if square is None:
-        return ValidationResult.fail("No site at target position")
-    if square.owner != player:
-        return ValidationResult.fail("You don't control that site")
+    site_target_ok, site_error, _, _ = validate_target(
+        state,
+        player=player,
+        source_id=None,
+        target=Target(position=target_position),
+        spec=TargetSpec(
+            kind=TargetKind.SITE_POSITION,
+            site_owner_relation="ally",
+        ),
+    )
+    if not site_target_ok:
+        return ValidationResult.fail(site_error or "Invalid artifact placement target")
 
     return ValidationResult.ok()
 
@@ -939,25 +955,39 @@ def cast_artifact(
         current_mana = new_state.get_active_mana()
         new_state.set_active_mana(current_mana - artifact_card.cost)
 
-    square = new_state.board.get_square(target_position)
-
     from state_consistency import remove_card_from_hand
 
     remove_card_from_hand(new_state, artifact_card)
-    artifact_card.bearer_id = None
-    artifact_card.carried_artifact_ids = []
-    artifact_card.tapped = False
-
-    if is_automaton_artifact(artifact_card):
-        artifact_card.summoning_sick = True
-        if artifact_card.instance_id not in square.units_on_surface:
-            square.units_on_surface.append(artifact_card.instance_id)
-    else:
-        artifact_card.summoning_sick = False
-        if artifact_card.instance_id not in square.artifacts_on_surface:
-            square.artifacts_on_surface.append(artifact_card.instance_id)
-
     new_state.register_card(artifact_card)
+    automaton = is_automaton_artifact(artifact_card)
+    new_state, _ = resolve_effects(
+        new_state,
+        [
+            Effect(
+                effect_type=EffectType.RESET_ARTIFACT_STATE,
+                target_card_id=artifact_card.instance_id,
+            ),
+            Effect(
+                effect_type=EffectType.UNTAP_CARD,
+                target_card_id=artifact_card.instance_id,
+            ),
+            Effect(
+                effect_type=EffectType.SET_SUMMONING_SICKNESS,
+                target_card_id=artifact_card.instance_id,
+                metadata={"value": automaton},
+            ),
+            Effect(
+                effect_type=EffectType.MOVE_CARD_LOCATION,
+                target_card_id=artifact_card.instance_id,
+                target_position=target_position,
+                metadata={
+                    "target_region": Region.SURFACE.value,
+                    "use_artifact_surface": not automaton,
+                },
+            ),
+        ],
+        player,
+    )
     return new_state, ValidationResult.ok()
 
 def move_minion(
@@ -978,20 +1008,22 @@ def move_minion(
     # Create new state
     new_state = deepcopy(state)
 
-    # Find current position
-    current_pos = new_state.board.find_minion_position(minion_id)
-    current_square = new_state.board.get_square(current_pos)
-    target_square = new_state.board.get_square(target_position)
-
-    # Remove from current position
-    current_square.units_on_surface.remove(minion_id)
-
-    # Add to target position
-    target_square.units_on_surface.append(minion_id)
-
-    # Tap the minion
-    minion = new_state.get_card(minion_id)
-    minion.tapped = True
+    new_state, _ = resolve_effects(
+        new_state,
+        [
+            Effect(
+                effect_type=EffectType.MOVE_CARD_LOCATION,
+                target_card_id=minion_id,
+                target_position=target_position,
+                metadata={"target_region": Region.SURFACE.value},
+            ),
+            Effect(
+                effect_type=EffectType.TAP_CARD,
+                target_card_id=minion_id,
+            ),
+        ],
+        player,
+    )
     
     # Track that this unit moved this turn (for drop artifact validation)
     new_state.units_that_moved_this_turn.add(minion_id)
@@ -1020,23 +1052,37 @@ def validate_pick_up_artifact(
     if state.phase != Phase.MAIN:
         return ValidationResult.fail("Can only pick up artifacts in main phase")
 
-    unit = state.get_card(unit_id)
-    if unit is None:
-        return ValidationResult.fail("Unit not found")
-    if unit.owner != player:
-        return ValidationResult.fail("Not your unit")
-    if unit.type not in {CardType.MINION, CardType.AVATAR}:
-        return ValidationResult.fail("Only units can pick up artifacts")
+    unit_target_ok, unit_error, unit, _ = validate_target(
+        state,
+        player=player,
+        source_id=None,
+        target=Target(card_id=unit_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allow_avatar=True,
+            allowed_card_types=(CardType.MINION, CardType.AVATAR),
+            owner_relation="ally",
+        ),
+    )
+    if not unit_target_ok or unit is None:
+        return ValidationResult.fail(unit_error or "Unit not found")
     
     # Once per turn validation (pg 25)
     if unit_id in state.units_picked_up_this_turn:
         return ValidationResult.fail("Unit has already picked up an artifact this turn")
 
-    artifact = state.get_card(artifact_id)
-    if artifact is None:
-        return ValidationResult.fail("Artifact not found")
-    if artifact.type != CardType.ARTIFACT:
-        return ValidationResult.fail("Target is not an artifact")
+    artifact_target_ok, artifact_error, artifact, _ = validate_target(
+        state,
+        player=player,
+        source_id=unit_id,
+        target=Target(card_id=artifact_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allowed_card_types=(CardType.ARTIFACT,),
+        ),
+    )
+    if not artifact_target_ok or artifact is None:
+        return ValidationResult.fail(artifact_error or "Artifact not found")
     if is_automaton_artifact(artifact) or is_monument_artifact(artifact):
         return ValidationResult.fail("This artifact type cannot be picked up")
     if artifact.bearer_id is not None:
@@ -1068,19 +1114,16 @@ def pick_up_artifact(
         return state, validation
 
     new_state = deepcopy(state)
-    unit = new_state.get_card(unit_id)
-    artifact = new_state.get_card(artifact_id)
-    artifact_pos = new_state.board.find_artifact_position(artifact_id)
-    square = new_state.board.get_square(artifact_pos)
-
-    if artifact_id in square.artifacts_on_surface:
-        square.artifacts_on_surface.remove(artifact_id)
-    artifact.bearer_id = unit_id
-    if artifact_id not in unit.carried_artifact_ids:
-        unit.carried_artifact_ids.append(artifact_id)
-    
-    # Track that this unit picked up this turn (once per turn rule)
-    new_state.units_picked_up_this_turn.add(unit_id)
+    new_state, _ = resolve_effect(
+        new_state,
+        Effect(
+            effect_type=EffectType.PICK_UP_ARTIFACT,
+            source_card_id=unit_id,
+            target_card_id=artifact_id,
+            metadata={"track_turn": True},
+        ),
+        player,
+    )
 
     return new_state, ValidationResult.ok()
 
@@ -1103,13 +1146,20 @@ def validate_drop_artifact(
     if state.phase != Phase.MAIN:
         return ValidationResult.fail("Can only drop artifacts in main phase")
 
-    unit = state.get_card(unit_id)
-    if unit is None:
-        return ValidationResult.fail("Unit not found")
-    if unit.owner != player:
-        return ValidationResult.fail("Not your unit")
-    if unit.type not in {CardType.MINION, CardType.AVATAR}:
-        return ValidationResult.fail("Only units can drop artifacts")
+    unit_target_ok, unit_error, unit, _ = validate_target(
+        state,
+        player=player,
+        source_id=None,
+        target=Target(card_id=unit_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allow_avatar=True,
+            allowed_card_types=(CardType.MINION, CardType.AVATAR),
+            owner_relation="ally",
+        ),
+    )
+    if not unit_target_ok or unit is None:
+        return ValidationResult.fail(unit_error or "Unit not found")
     
     # Once per turn validation (pg 25)
     if unit_id in state.units_dropped_this_turn:
@@ -1119,11 +1169,18 @@ def validate_drop_artifact(
     if unit_id in state.units_that_moved_this_turn:
         return ValidationResult.fail("Unit has moved this turn and cannot drop artifacts")
 
-    artifact = state.get_card(artifact_id)
-    if artifact is None:
-        return ValidationResult.fail("Artifact not found")
-    if artifact.type != CardType.ARTIFACT:
-        return ValidationResult.fail("Target is not an artifact")
+    artifact_target_ok, artifact_error, artifact, _ = validate_target(
+        state,
+        player=player,
+        source_id=unit_id,
+        target=Target(card_id=artifact_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allowed_card_types=(CardType.ARTIFACT,),
+        ),
+    )
+    if not artifact_target_ok or artifact is None:
+        return ValidationResult.fail(artifact_error or "Artifact not found")
     if is_automaton_artifact(artifact) or is_monument_artifact(artifact):
         return ValidationResult.fail("This artifact type cannot be dropped")
     if artifact.bearer_id != unit_id:
@@ -1154,20 +1211,269 @@ def drop_artifact(
         return state, validation
 
     new_state = deepcopy(state)
-    unit = new_state.get_card(unit_id)
-    artifact = new_state.get_card(artifact_id)
-    unit_pos = _get_unit_position(new_state, unit_id)
-    square = new_state.board.get_square(unit_pos)
-
-    artifact.bearer_id = None
-    unit.carried_artifact_ids = [aid for aid in unit.carried_artifact_ids if aid != artifact_id]
-    if artifact_id not in square.artifacts_on_surface:
-        square.artifacts_on_surface.append(artifact_id)
-    
-    # Track that this unit dropped this turn (once per turn rule)
-    new_state.units_dropped_this_turn.add(unit_id)
+    new_state, _ = resolve_effect(
+        new_state,
+        Effect(
+            effect_type=EffectType.DROP_ARTIFACT,
+            source_card_id=unit_id,
+            target_card_id=artifact_id,
+            metadata={"track_turn": True},
+        ),
+        player,
+    )
 
     return new_state, ValidationResult.ok()
+
+def _consume_attack_action(
+    state: GameState,
+    attacker_id: str,
+    player: str,
+) -> GameState:
+    """
+    Apply standard attack action consumption (tap attacker).
+    """
+    new_state, _ = resolve_effect(
+        state,
+        Effect(effect_type=EffectType.TAP_CARD, target_card_id=attacker_id),
+        player,
+    )
+    return new_state
+
+
+def _register_attacker_has_acted(state: GameState, _attacker_id: str) -> GameState:
+    """
+    Shared hook for per-turn attacker bookkeeping.
+
+    Current engine behavior uses tapped state as the action-consumption marker.
+    """
+    return state
+
+
+def _verify_attack_reactive_windows(
+    state: GameState,
+    attacker_id: str,
+    player: str,
+) -> ValidationResult:
+    """
+    Verify reactive window enumeration can be built for this attack.
+
+    Reactive resolution is selected by orchestration/bot policy.
+    """
+    attacker_pos = _get_card_surface_position(state, attacker_id)
+    if attacker_pos is None:
+        return ValidationResult.fail("Attacker not on board")
+
+    try:
+        from action_enumeration import enumerate_reactive_actions
+    except Exception:
+        return ValidationResult.ok()
+
+    opponent = "p2" if player == "p1" else "p1"
+    context = {"attack_location": Location(attacker_pos, Region.SURFACE)}
+    _ = enumerate_reactive_actions(state, opponent, context=context)
+    return ValidationResult.ok()
+
+
+def _dispatch_attack_storyline_event(
+    state: GameState,
+    *,
+    event_type: StorylineEventType,
+    attacker_id: str,
+    controller: str,
+    effects: list[Effect],
+    target_id: Optional[str] = None,
+    target_position: Optional[Position] = None,
+) -> GameState:
+    event = StorylineEvent(
+        event_type=event_type,
+        source_card_id=attacker_id,
+        controller=controller,
+        effects=effects,
+        metadata={
+            "target_id": target_id,
+            "target_position": target_position,
+        },
+        use_temporary_fallback=False,
+    )
+    event_queue = enqueue_storyline_event(event)
+    new_state, _ = resolve_storyline_events(state, event_queue)
+    return new_state
+
+
+def resolve_attack_unit(
+    state: GameState,
+    attacker_id: str,
+    target_unit_id: str,
+    player: str,
+    ignore_turn_restrictions: bool = False,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Canonical ATTACK_UNIT resolver.
+
+    - validates attack target
+    - verifies reactive window availability
+    - resolves combat/damage via effects
+    - dispatches storyline attack event(s)
+    """
+    validation = validate_attack(
+        state,
+        attacker_id,
+        target_unit_id,
+        None,
+        player,
+        ignore_turn_restrictions=ignore_turn_restrictions,
+    )
+    if not validation:
+        return state, validation
+
+    reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
+    if not reactive_validation.valid:
+        return state, reactive_validation
+
+    defender_is_avatar = target_unit_id in {
+        state.p1_avatar.card.instance_id,
+        state.p2_avatar.card.instance_id,
+    }
+
+    if defender_is_avatar:
+        new_state = deepcopy(state)
+        new_state = _consume_attack_action(new_state, attacker_id, player)
+        new_state = _register_attacker_has_acted(new_state, attacker_id)
+
+        attacker = new_state.get_card(attacker_id)
+        attack_amount = attacker.attack or 0
+        effects: list[Effect] = []
+        if attack_amount > 0:
+            effects.append(
+                Effect(
+                    effect_type=EffectType.DEAL_DAMAGE,
+                    amount=attack_amount,
+                    source_card_id=attacker_id,
+                    target_card_id=target_unit_id,
+                )
+            )
+
+        new_state = _dispatch_attack_storyline_event(
+            new_state,
+            event_type=StorylineEventType.ATTACK_UNIT,
+            attacker_id=attacker_id,
+            controller=player,
+            effects=effects,
+            target_id=target_unit_id,
+        )
+        new_state.check_win_conditions()
+        return new_state, ValidationResult.ok()
+
+    # Normal unit-vs-unit combat path.
+    staged_state = _dispatch_attack_storyline_event(
+        deepcopy(state),
+        event_type=StorylineEventType.ATTACK_UNIT,
+        attacker_id=attacker_id,
+        controller=player,
+        effects=[],
+        target_id=target_unit_id,
+    )
+    try:
+        from combat import execute_attack_with_keywords
+
+        new_state, combat_validation, _ = execute_attack_with_keywords(
+            staged_state,
+            attacker_id,
+            target_unit_id,
+            player,
+            ignore_turn_restrictions=ignore_turn_restrictions,
+        )
+        return new_state, combat_validation
+    except ImportError:
+        # Fallback: deterministic simultaneous combat.
+        new_state = _consume_attack_action(staged_state, attacker_id, player)
+        new_state = _register_attacker_has_acted(new_state, attacker_id)
+
+        attacker = new_state.get_card(attacker_id)
+        defender = new_state.get_card(target_unit_id)
+        if attacker is None or defender is None:
+            return state, ValidationResult.fail("Combatant not found")
+
+        exchange_effects: list[Effect] = []
+        if (attacker.attack or 0) > 0:
+            exchange_effects.append(
+                Effect(
+                    effect_type=EffectType.DEAL_DAMAGE,
+                    amount=attacker.attack,
+                    target_card_id=target_unit_id,
+                    source_card_id=attacker_id,
+                )
+            )
+        if (defender.attack or 0) > 0 and defender.type in {CardType.MINION, CardType.ARTIFACT}:
+            exchange_effects.append(
+                Effect(
+                    effect_type=EffectType.DEAL_DAMAGE,
+                    amount=defender.attack,
+                    target_card_id=attacker_id,
+                    source_card_id=target_unit_id,
+                )
+            )
+        if exchange_effects:
+            new_state, _ = resolve_effects(new_state, exchange_effects, player)
+
+        new_state = check_minion_deaths(new_state)
+        new_state.check_win_conditions()
+        return new_state, ValidationResult.ok()
+
+
+def resolve_attack_site(
+    state: GameState,
+    attacker_id: str,
+    target_site_position: Position,
+    player: str,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Canonical ATTACK_SITE resolver.
+
+    - validates attack target site
+    - verifies reactive window availability
+    - applies life-loss effect to site controller via storyline/effects
+    - never applies damage to the attacker
+    """
+    validation = validate_attack(state, attacker_id, None, target_site_position, player)
+    if not validation:
+        return state, validation
+
+    reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
+    if not reactive_validation.valid:
+        return state, reactive_validation
+
+    new_state = deepcopy(state)
+    new_state = _consume_attack_action(new_state, attacker_id, player)
+    new_state = _register_attacker_has_acted(new_state, attacker_id)
+
+    attacker = new_state.get_card(attacker_id)
+    site_square = new_state.board.get_square(target_site_position)
+    if attacker is None or site_square is None:
+        return state, ValidationResult.fail("Invalid site attack state")
+
+    life_loss_amount = attacker.attack or 0
+    effects: list[Effect] = []
+    if life_loss_amount > 0:
+        effects.append(
+            Effect(
+                effect_type=EffectType.LIFE_LOSS,
+                amount=life_loss_amount,
+                target_player=site_square.owner,
+                source_card_id=attacker_id,
+            )
+        )
+
+    new_state = _dispatch_attack_storyline_event(
+        new_state,
+        event_type=StorylineEventType.ATTACK_SITE,
+        attacker_id=attacker_id,
+        controller=player,
+        effects=effects,
+        target_position=target_site_position,
+    )
+    return new_state, ValidationResult.ok()
+
 
 def attack_unit(
     state: GameState,
@@ -1177,100 +1483,16 @@ def attack_unit(
     ignore_turn_restrictions: bool = False,
 ) -> Tuple[GameState, ValidationResult]:
     """
-    Execute attack on enemy unit or avatar.
-    Both units strike simultaneously (pg 22).
-    
-    Now uses combat.py for proper keyword handling (Strike First, Lethal, etc)
-          and ensures IMMEDIATE death checking after combat.
+    Backward-compatible shim to canonical ATTACK_UNIT resolver.
     """
-    # Special case: Attacking avatar directly
-    defender_is_avatar = False
-    if defender_id == state.p1_avatar.card.instance_id or defender_id == state.p2_avatar.card.instance_id:
-        defender_is_avatar = True
-    
-    if defender_is_avatar:
-        # Validate basic attack
-        validation = validate_attack(
-            state,
-            attacker_id,
-            defender_id,
-            None,
-            player,
-            ignore_turn_restrictions=ignore_turn_restrictions,
-        )
-        if not validation:
-            return state, validation
-        
-        # Create new state
-        from copy import deepcopy
-        new_state = deepcopy(state)
-        
-        # Tap attacker
-        attacker = new_state.get_card(attacker_id)
-        attacker.tapped = True
-        
-        # Avatar takes damage (pg 11, 23)
-        if attacker.attack:
-            target_player = "p1" if defender_id == new_state.p1_avatar.card.instance_id else "p2"
-            new_state = apply_damage_to_avatar(new_state, target_player, attacker.attack)
-        
-        # Check win conditions (might be death blow)
-        new_state.check_win_conditions()
-        
-        return new_state, ValidationResult.ok()
-    
-    # Normal unit vs unit combat - use advanced combat system
-    try:
-        from combat import execute_attack_with_keywords
-        new_state, validation, combat_log = execute_attack_with_keywords(
-            state,
-            attacker_id,
-            defender_id,
-            player,
-            ignore_turn_restrictions=ignore_turn_restrictions,
-        )
-        return new_state, validation
-    except ImportError:
-        # Fallback: Simple combat without keywords
-        # Validate
-        validation = validate_attack(
-            state,
-            attacker_id,
-            defender_id,
-            None,
-            player,
-            ignore_turn_restrictions=ignore_turn_restrictions,
-        )
-        if not validation:
-            return state, validation
+    return resolve_attack_unit(
+        state=state,
+        attacker_id=attacker_id,
+        target_unit_id=defender_id,
+        player=player,
+        ignore_turn_restrictions=ignore_turn_restrictions,
+    )
 
-        # Create new state
-        from copy import deepcopy
-        new_state = deepcopy(state)
-
-        # Tap attacker
-        attacker = new_state.get_card(attacker_id)
-        attacker.tapped = True
-
-        # Get defender
-        defender = new_state.get_card(defender_id)
-        if not defender:
-            return state, ValidationResult.fail("Defender not found")
-
-        # Fight: simultaneous strikes (pg 22)
-        if attacker.attack:
-            defender.damage += attacker.attack
-        
-        if defender.attack and defender.type in {CardType.MINION, CardType.ARTIFACT}:
-            attacker.damage += defender.attack
-
-        # CRITICAL: Check for deaths IMMEDIATELY after combat
-        new_state = check_minion_deaths(new_state)
-        
-        # Check win conditions (might be death blow)
-        new_state.check_win_conditions()
-
-        return new_state, ValidationResult.ok()
 
 def attack_site(
     state: GameState,
@@ -1279,33 +1501,35 @@ def attack_site(
     player: str
 ) -> Tuple[GameState, ValidationResult]:
     """
-    Execute attack on enemy site (pg 23)
-    Attacking site causes life loss to controlling avatar
+    Backward-compatible shim to canonical ATTACK_SITE resolver.
     """
-    # Validate
-    validation = validate_attack(state, attacker_id, None, target_position, player)
-    if not validation:
-        return state, validation
+    return resolve_attack_site(
+        state=state,
+        attacker_id=attacker_id,
+        target_site_position=target_position,
+        player=player,
+    )
 
-    # Create new state
-    new_state = deepcopy(state)
 
-    # Tap attacker
-    attacker = new_state.get_card(attacker_id)
-    attacker.tapped = True
+def attack_avatar(
+    state: GameState,
+    attacker_id: str,
+    avatar_id: str,
+    player: str,
+    ignore_turn_restrictions: bool = False,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Deprecated compatibility shim.
 
-    # Get site
-    site_square = new_state.board.get_square(target_position)
-    site_owner = site_square.owner
-
-    # Avatar loses life equal to attacker's power (pg 23)
-    # Important: This is LIFE LOSS, not damage, so cannot deliver death blow
-    if attacker.attack:
-        new_state = apply_life_loss_to_avatar(new_state, site_owner, attacker.attack)
-
-    # No need to check win conditions - life loss cannot cause death blow
-    
-    return new_state, ValidationResult.ok()
+    Avatar attacks are canonicalized as ATTACK_UNIT targeting the avatar ID.
+    """
+    return resolve_attack_unit(
+        state=state,
+        attacker_id=attacker_id,
+        target_unit_id=avatar_id,
+        player=player,
+        ignore_turn_restrictions=ignore_turn_restrictions,
+    )
 
 
 def use_ranged(
@@ -1338,7 +1562,12 @@ def use_ranged(
     if hit_target_id is None:
         return state, ValidationResult.fail("No unit hit by ranged projectile")
 
-    shooter.tapped = True
+    new_state, _ = resolve_effect(
+        new_state,
+        Effect(effect_type=EffectType.TAP_CARD, target_card_id=shooter_id),
+        player,
+    )
+    shooter = new_state.get_card(shooter_id)
     damage = shooter.attack or 0
     if damage > 0:
         from combat import deal_damage_to_card
@@ -1358,9 +1587,14 @@ def check_minion_deaths(state: GameState) -> GameState:
     """
     Check destructible permanents for death (damage >= defence) and move to graveyard.
     Returns updated state.
+
+    Performance note:
+    - This resolver intentionally mutates the provided state object in-place.
+    - Callers should pass the action-result state they want to continue from.
+    - Avoiding an internal deepcopy prevents very expensive copy cascades during
+      bot simulation and state-based effect resolution.
     """
-    from copy import deepcopy
-    new_state = deepcopy(state)
+    new_state = state
 
     def _is_destroyed(card: Card) -> bool:
         if card.defence is None:
@@ -1416,52 +1650,14 @@ def check_minion_deaths(state: GameState) -> GameState:
             except (ImportError, Exception):
                 pass
 
-        # Drop carried artifacts when a bearing unit dies.
-        death_square = new_state.board.get_square(pos)
-        if death_square is not None and card.carried_artifact_ids:
-            for artifact_id in list(card.carried_artifact_ids):
-                artifact = new_state.get_card(artifact_id)
-                if artifact is None or artifact.type != CardType.ARTIFACT:
-                    continue
-                artifact.bearer_id = None
-                if artifact_id not in death_square.artifacts_on_surface:
-                    death_square.artifacts_on_surface.append(artifact_id)
-            card.carried_artifact_ids = []
-
-        # Remove reverse bearer link if destroyed card is an artifact currently carried.
-        if card.type == CardType.ARTIFACT and card.bearer_id is not None:
-            bearer = new_state.get_card(card.bearer_id)
-            if bearer is not None:
-                bearer.carried_artifact_ids = [
-                    aid for aid in bearer.carried_artifact_ids if aid != card_id
-                ]
-            card.bearer_id = None
-
-        # Remove from all board containers.
-        for check_pos, check_square in new_state.board.squares.items():
-            if check_square is None:
-                continue
-
-            for region_list in [
-                check_square.units_on_surface,
-                check_square.units_underground,
-                check_square.units_underwater,
-            ]:
-                while card_id in region_list:
-                    region_list.remove(card_id)
-
-            while card_id in check_square.artifacts_on_surface:
-                check_square.artifacts_on_surface.remove(card_id)
-
-        # Move to graveyard and ensure card not in hand.
-        if card.owner == "p1":
-            new_state.p1_zones.hand = [c for c in new_state.p1_zones.hand if c.instance_id != card_id]
-            if not any(c.instance_id == card_id for c in new_state.p1_zones.graveyard):
-                new_state.p1_zones.graveyard.append(card)
-        else:
-            new_state.p2_zones.hand = [c for c in new_state.p2_zones.hand if c.instance_id != card_id]
-            if not any(c.instance_id == card_id for c in new_state.p2_zones.graveyard):
-                new_state.p2_zones.graveyard.append(card)
+        new_state, _ = resolve_effect(
+            new_state,
+            Effect(
+                effect_type=EffectType.DESTROY_CARD,
+                target_card_id=card_id,
+            ),
+            card.owner,
+        )
 
     return new_state
 
@@ -1485,11 +1681,19 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
     avatar = new_state.get_active_avatar()
 
     # Step 1: Untap all cards
-    avatar.card.tapped = False
+    new_state, _ = resolve_effect(
+        new_state,
+        Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=avatar.card.instance_id),
+        player,
+    )
     
     # Untap cards in hand
     for card in zones.hand:
-        card.tapped = False
+        new_state, _ = resolve_effect(
+            new_state,
+            Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=card.instance_id),
+            player,
+        )
     
     # Untap minions on board and remove summoning sickness
     for square in new_state.board.squares.values():
@@ -1497,8 +1701,18 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
             for unit_id in square.units_on_surface:
                 unit = new_state.get_card(unit_id)
                 if unit:
-                    unit.tapped = False
-                    unit.summoning_sick = False
+                    new_state, _ = resolve_effects(
+                        new_state,
+                        [
+                            Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=unit_id),
+                            Effect(
+                                effect_type=EffectType.SET_SUMMONING_SICKNESS,
+                                target_card_id=unit_id,
+                                metadata={"value": False},
+                            ),
+                        ],
+                        unit.owner,
+                    )
 
     # Step 2: Calculate mana from sites
     mana = 0
@@ -1513,16 +1727,30 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
     if not (new_state.first_turn_no_draw and player == "p1"):
         if draw_from == "atlas":
             if len(zones.atlas) > 0:
-                card = zones.atlas.pop(0)
-                zones.hand.append(card)
+                new_state, _ = resolve_effect(
+                    new_state,
+                    Effect(
+                        effect_type=EffectType.DRAW_SITE,
+                        count=1,
+                        target_player=player,
+                    ),
+                    player,
+                )
             else:
                 # Empty deck = loss
                 new_state.winner = "p2" if player == "p1" else "p1"
                 new_state.game_over = True
         elif draw_from == "spellbook":
             if len(zones.spellbook) > 0:
-                card = zones.spellbook.pop(0)
-                zones.hand.append(card)
+                new_state, _ = resolve_effect(
+                    new_state,
+                    Effect(
+                        effect_type=EffectType.DRAW_SPELL,
+                        count=1,
+                        target_player=player,
+                    ),
+                    player,
+                )
             else:
                 # Empty deck = loss
                 new_state.winner = "p2" if player == "p1" else "p1"
@@ -1556,7 +1784,15 @@ def end_phase(state: GameState) -> GameState:
             for unit_id in square.units_on_surface:
                 card = new_state.get_card(unit_id)
                 if card and card.type == CardType.MINION:
-                    card.damage = 0
+                    new_state, _ = resolve_effect(
+                        new_state,
+                        Effect(
+                            effect_type=EffectType.SET_CARD_DAMAGE,
+                            target_card_id=unit_id,
+                            amount=0,
+                        ),
+                        card.owner,
+                    )
 
     # Step 3: TODO - End turn effects
 
