@@ -15,8 +15,9 @@ NO ADVANCED HEURISTICS - uses simple evaluation
 from typing import Literal, Tuple, Optional
 
 from models import GameState, Phase
-from action_types import Action
+from action_types import Action, ActionType
 from action_enumeration import enumerate_legal_actions_with_pass
+from execution_mode import ExecutionMode
 from state_evaluation import evaluate_state
 from actions import (
     play_site,
@@ -27,6 +28,8 @@ from actions import (
     use_ranged,
     pick_up_artifact,
     drop_artifact,
+    resolve_attack_unit,
+    resolve_attack_site,
     attack_unit,
     attack_site,
     advance_phase,
@@ -39,12 +42,21 @@ from state_consistency import validate_runtime_invariants
 # ACTION EXECUTION
 # ============================================================================
 
-def execute_action(state: GameState, action: Action) -> Tuple[GameState, ValidationResult]:
+def execute_action(
+    state: GameState,
+    action: Action,
+    mode: ExecutionMode = ExecutionMode.REAL,
+) -> Tuple[GameState, ValidationResult]:
     """
     Execute an action and return the resulting state.
     
     This is a thin wrapper around the existing action functions in actions.py.
     It translates from our Action representation to the engine's function calls.
+
+    Execution mode behavior:
+    - REAL: full gameplay execution path.
+    - SIMULATION: deterministic, finite execution for forward evaluation
+      (no reactive/interactive loop entrypoints).
     
     Args:
         state: Current game state
@@ -55,6 +67,14 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
         - If action is invalid, returns (original_state, failed_validation)
         - If action is valid, returns (new_state, success_validation)
     """
+    if (
+        action.player == state.active_player
+        and action.type not in {ActionType.DEFEND, ActionType.INTERCEPT, ActionType.PASS}
+    ):
+        enumerated_actions = enumerate_legal_actions_with_pass(state, action.player)
+        if action not in enumerated_actions:
+            return state, ValidationResult.fail("Action not present in canonical enumeration")
+
     action_type = action.type.value if hasattr(action.type, "value") else action.type
     source_card = getattr(action, "card", None) or getattr(action, "source_card", None)
     source_id = getattr(action, "minion_id", None) or getattr(action, "source_id", None)
@@ -137,18 +157,18 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
         )
     
     elif action_type in {"attack_unit", "attack_avatar"}:
-        return attack_unit(
+        return resolve_attack_unit(
             state,
             source_id,  # attacker_id
-            target_id,
+            target_id,  # target_unit_id
             action.player
         )
 
     elif action_type == "attack_site":
-        return attack_site(
+        return resolve_attack_site(
             state,
             source_id,  # attacker_id
-            target_position,
+            target_position,  # target_site_position
             action.player
         )
 
@@ -166,6 +186,7 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
             attack_location=target_location,
             player=action.player,
             remove_original_target=remove_original_target,
+            mode=mode,
         )
         return new_state, validation
 
@@ -252,7 +273,11 @@ def choose_action_with_lookahead(
     # Fast path: only one action available
     if len(legal_actions) == 1:
         only_action = legal_actions[0]
-        new_state, validation = execute_action(state, only_action)
+        new_state, validation = execute_action(
+            state,
+            only_action,
+            mode=ExecutionMode.SIMULATION,
+        )
         if validation.valid:
             return only_action, evaluate_state(new_state, player)
         from action_types import make_pass_action
@@ -265,7 +290,11 @@ def choose_action_with_lookahead(
     for action in legal_actions:
         # Simulate the action.
         # execute_action delegates to action functions that already return new state objects.
-        new_state, validation = execute_action(state, action)
+        new_state, validation = execute_action(
+            state,
+            action,
+            mode=ExecutionMode.SIMULATION,
+        )
         
         # Skip invalid actions (shouldn't happen if enumeration is correct)
         if not validation.valid:
@@ -326,7 +355,11 @@ def evaluate_all_actions(
     
     results = []
     for action in legal_actions:
-        new_state, validation = execute_action(state, action)
+        new_state, validation = execute_action(
+            state,
+            action,
+            mode=ExecutionMode.SIMULATION,
+        )
         
         if not validation.valid:
             continue

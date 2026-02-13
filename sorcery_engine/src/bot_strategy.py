@@ -3,14 +3,16 @@ Bot strategy/policy module.
 All decision logic used by game_runner lives here.
 """
 
+from copy import deepcopy
 from typing import List
 
 from action_types import Action, ActionType, make_pass_action
 from abilities import has_defender_or_guard
+from decision_engine import execute_action, resolve_state_based_effects
+from execution_mode import ExecutionMode
 from effect_preview import predict_effects
 from effects import EffectType
-from models import CardType, GameState, Phase
-from setup import get_avatar_starting_position
+from models import Card, CardType, GameState, Phase
 
 
 def _choose_draw_source_action(state: GameState, legal_actions: List[Action]) -> Action:
@@ -49,89 +51,177 @@ def _choose_draw_source_action(state: GameState, legal_actions: List[Action]) ->
     return sorted(legal_actions, key=str)[0]
 
 
+def _opponent_of(player: str) -> str:
+    return "p2" if player == "p1" else "p1"
+
+
+def _resolve_card_by_instance_id(state: GameState, instance_id: str) -> Card | None:
+    card = state.get_card(instance_id)
+    if card is not None:
+        return card
+
+    for zone_cards in (
+        state.p1_zones.hand,
+        state.p1_zones.atlas,
+        state.p1_zones.spellbook,
+        state.p1_zones.graveyard,
+        state.p2_zones.hand,
+        state.p2_zones.atlas,
+        state.p2_zones.spellbook,
+        state.p2_zones.graveyard,
+    ):
+        for zone_card in zone_cards:
+            if zone_card.instance_id == instance_id:
+                return zone_card
+    return None
+
+
+def _remap_action_for_state(action: Action, state: GameState) -> Action:
+    remapped_source_card = None
+    if action.source_card is not None:
+        remapped_source_card = _resolve_card_by_instance_id(state, action.source_card.instance_id)
+
+    return Action(
+        type=action.type,
+        player=action.player,
+        source_id=action.source_id,
+        source_card=remapped_source_card,
+        target_id=action.target_id,
+        target_position=action.target_position,
+        target_location=action.target_location,
+        metadata=dict(action.metadata or {}),
+    )
+
+
+def _count_minions(state: GameState, player: str) -> int:
+    count = 0
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        for unit_id in (
+            square.units_on_surface
+            + square.units_underground
+            + square.units_underwater
+        ):
+            unit = state.get_card(unit_id)
+            if unit is not None and unit.owner == player and unit.type == CardType.MINION:
+                count += 1
+    return count
+
+
+def _is_attacker_alive_on_board(state: GameState, attacker_id: str) -> bool:
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        if attacker_id in square.units_on_surface:
+            return True
+        if attacker_id in square.units_underground:
+            return True
+        if attacker_id in square.units_underwater:
+            return True
+    return False
+
+
+def _attacker_died_in_simulation(state: GameState, new_state: GameState, action: Action) -> bool:
+    attacker_id = action.source_id
+    if attacker_id is None:
+        return False
+
+    attacker_before = state.get_card(attacker_id)
+    if attacker_before is None:
+        return False
+    if attacker_before.type not in {CardType.MINION, CardType.ARTIFACT}:
+        return False
+    if not _is_attacker_alive_on_board(state, attacker_id):
+        return False
+
+    owner_graveyard = new_state.p1_zones.graveyard if attacker_before.owner == "p1" else new_state.p2_zones.graveyard
+    if any(card.instance_id == attacker_id for card in owner_graveyard):
+        return True
+
+    return not _is_attacker_alive_on_board(new_state, attacker_id)
+
+
+def evaluate_action(state: GameState, action: Action) -> float:
+    """
+    Simulate one action on a deep-copied state and score the resulting delta.
+
+    IMPORTANT:
+    - Simulation mode intentionally does not open reactive windows.
+    - This prevents simulation-inside-simulation recursion and keeps bot scoring finite.
+    - Reactive/intercept/defend behavior stays in REAL execution (game_runner).
+    """
+    sim_state = deepcopy(state)
+    sim_action = _remap_action_for_state(action, sim_state)
+
+    new_state, validation = execute_action(
+        sim_state,
+        sim_action,
+        mode=ExecutionMode.SIMULATION,
+    )
+    if not validation.valid:
+        return float("-inf")
+    new_state = resolve_state_based_effects(new_state)
+
+    player = state.active_player
+    opponent = _opponent_of(player)
+    our_avatar_before = state.p1_avatar if player == "p1" else state.p2_avatar
+    our_avatar_after = new_state.p1_avatar if player == "p1" else new_state.p2_avatar
+    opp_avatar_before = state.p1_avatar if opponent == "p1" else state.p2_avatar
+    opp_avatar_after = new_state.p1_avatar if opponent == "p1" else new_state.p2_avatar
+
+    opp_before = opp_avatar_before.life
+    opp_after = opp_avatar_after.life
+    me_before = our_avatar_before.life
+    me_after = our_avatar_after.life
+
+    opp_minions_before = _count_minions(state, opponent)
+    opp_minions_after = _count_minions(new_state, opponent)
+    my_minions_before = _count_minions(state, player)
+    my_minions_after = _count_minions(new_state, player)
+
+    w_life = 10.0
+    w_opp_minion_death = 4.0
+    w_my_minion_death = 8.0
+    w_my_avatar_loss = 12.0
+    bonus_deaths_door = 30.0
+
+    score = 0.0
+    score += w_life * (opp_before - opp_after)
+    score += w_opp_minion_death * (opp_minions_before - opp_minions_after)
+    score -= w_my_minion_death * (my_minions_before - my_minions_after)
+    score -= w_my_avatar_loss * (me_before - me_after)
+
+    if opp_avatar_after.at_deaths_door and not opp_avatar_before.at_deaths_door:
+        score += bonus_deaths_door
+
+    if action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE}:
+        if _attacker_died_in_simulation(state, new_state, action):
+            score -= 6.0
+
+    if new_state.is_game_over():
+        if new_state.winner == player:
+            score += 10000.0
+        elif new_state.winner == opponent:
+            score -= 10000.0
+
+    if action.type == ActionType.PASS:
+        score -= 0.25
+
+    return score
+
+
 def _choose_main_action(state: GameState, legal_actions: List[Action], player: str) -> Action:
     if not legal_actions:
         return make_pass_action(player)
 
-    priorities = {
-        ActionType.ATTACK_UNIT: 70,
-        ActionType.USE_RANGED: 68,
-        ActionType.ATTACK_SITE: 65,
-        ActionType.CAST_MAGIC: 60,
-        ActionType.CAST_MINION: 50,
-        ActionType.PLAY_SITE: 45,
-        ActionType.MOVE: 40,
-        ActionType.DEFEND: 35,
-        ActionType.PASS: 0,
-    }
+    evaluated = [(action, evaluate_action(state, action)) for action in legal_actions]
+    valid = [entry for entry in evaluated if entry[1] != float("-inf")]
+    if not valid:
+        return make_pass_action(player)
 
-    opponent = "p2" if player == "p1" else "p1"
-    opponent_avatar_id = (
-        state.p2_avatar.card.instance_id if player == "p1" else state.p1_avatar.card.instance_id
-    )
-    opponent_avatar_pos = get_avatar_starting_position(opponent)
-
-    def _is_direct_avatar_attack(action: Action) -> bool:
-        if action.type == ActionType.USE_RANGED:
-            return action.metadata.get("hit_target_id") == opponent_avatar_id
-        if action.target_id != opponent_avatar_id:
-            return False
-        return action.type == ActionType.ATTACK_UNIT
-
-    def _move_closer_delta(action: Action) -> int:
-        if action.type != ActionType.MOVE or not action.source_id:
-            return 0
-        if action.target_location is None:
-            return 0
-
-        current_pos = state.board.find_minion_position(action.source_id)
-        if current_pos is None:
-            return 0
-
-        new_pos = action.target_location.position
-        before = current_pos.manhattan_distance(opponent_avatar_pos)
-        after = new_pos.manhattan_distance(opponent_avatar_pos)
-        return before - after
-
-    def _score(action: Action) -> int:
-        score = priorities.get(action.type, 10)
-
-        # Minimal explicit policy:
-        # if opponent is at Death's Door, prioritize direct avatar attacks.
-        if player == "p1":
-            opponent_at_deaths_door = bool(state.p2_avatar.at_deaths_door)
-        else:
-            opponent_at_deaths_door = bool(state.p1_avatar.at_deaths_door)
-
-        if opponent_at_deaths_door:
-            if _is_direct_avatar_attack(action):
-                score += 1000
-            elif action.type == ActionType.ATTACK_SITE:
-                score -= 100
-            elif action.type == ActionType.ATTACK_UNIT:
-                score -= 20
-            elif action.type == ActionType.USE_RANGED:
-                if _is_direct_avatar_attack(action):
-                    score += 900
-                else:
-                    score -= 10
-            elif action.type == ActionType.MOVE:
-                closer_delta = _move_closer_delta(action)
-                if closer_delta > 0:
-                    score += 120 + (closer_delta * 10)
-                elif closer_delta == 0:
-                    score -= 10
-                else:
-                    score -= 40
-
-        return score
-
-    ranked = sorted(
-        legal_actions,
-        key=lambda action: (_score(action), str(action)),
-        reverse=True,
-    )
-    return ranked[0]
+    best_action, _ = max(valid, key=lambda entry: (entry[1], str(entry[0])))
+    return best_action
 
 
 def choose_action(state: GameState, legal_actions: List[Action]) -> Action:
@@ -195,7 +285,7 @@ def choose_reactive_action(
             else:
                 lethal_to_unit = lethal_to_unit or (target.damage + amount >= target.defence)
 
-        if effect.effect_type == EffectType.LOSE_LIFE:
+        if effect.effect_type in {EffectType.LOSE_LIFE, EffectType.LIFE_LOSS}:
             amount = effect.amount or 0
             target_player = effect.target_player
             if target_player == player:

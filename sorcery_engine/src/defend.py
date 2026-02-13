@@ -20,6 +20,8 @@ from copy import deepcopy
 
 from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
+from effects import Effect, EffectType, resolve_effect
+from execution_mode import ExecutionMode
 import movement
 from abilities import get_card_keywords, has_defender_or_guard
 
@@ -126,7 +128,8 @@ def execute_defend(
     defender_id: str,
     attack_location: Location,
     player: str,
-    remove_original_target: bool = False
+    remove_original_target: bool = False,
+    mode: ExecutionMode = ExecutionMode.REAL,
 ) -> Tuple[GameState, ValidationResult, List[str]]:
     """
     Execute a defend action.
@@ -148,6 +151,11 @@ def execute_defend(
     Returns:
         (new_state, validation_result, log_messages)
     """
+    # Simulation mode must stay finite and avoid opening any reactive decision flow.
+    # Defensive actions are treated as a no-op in simulation-only execution.
+    if mode == ExecutionMode.SIMULATION:
+        return state, ValidationResult.ok(), ["SIMULATION: defend skipped (no-op)."]
+
     # Validate
     validation = can_defend(state, defender_id, attack_location, player)
     if not validation.valid:
@@ -172,8 +180,12 @@ def execute_defend(
     )
     
     # Tap defender
+    new_state, _ = resolve_effect(
+        new_state,
+        Effect(effect_type=EffectType.TAP_CARD, target_card_id=defender_id),
+        player,
+    )
     defender = new_state.get_card(defender_id)  # Get updated reference
-    defender.tapped = True
     log.append(f"{defender.name} taps to defend")
     
     # Original target removal handled by combat system

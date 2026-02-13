@@ -28,7 +28,7 @@ def test_execute_bot_action_uses_pipeline_order(monkeypatch, game_state_main):
         assert legal_actions == [action]
         return action
 
-    def fake_execute(s, chosen_action):
+    def fake_execute(s, chosen_action, mode=None):
         calls.append("execute")
         assert s is state
         assert chosen_action == action
@@ -64,7 +64,7 @@ def test_execute_bot_action_pass_ends_main_phase(monkeypatch, game_state_main):
     monkeypatch.setattr("game_runner.choose_bot_action", lambda s, legal_actions: action)
     monkeypatch.setattr(
         "game_runner.execute_action",
-        lambda s, chosen_action: (s, ValidationResult.ok()),
+        lambda s, chosen_action, mode=None: (s, ValidationResult.ok()),
     )
     monkeypatch.setattr("game_runner.resolve_state_based_effects", lambda s: s)
     monkeypatch.setattr("game_runner.validate_state_debug", lambda s: (True, []))
@@ -82,7 +82,7 @@ def test_execute_bot_action_raises_on_debug_invariant_failure(monkeypatch, game_
     monkeypatch.setattr("game_runner.choose_bot_action", lambda s, legal_actions: action)
     monkeypatch.setattr(
         "game_runner.execute_action",
-        lambda s, chosen_action: (s, ValidationResult.ok()),
+        lambda s, chosen_action, mode=None: (s, ValidationResult.ok()),
     )
     monkeypatch.setattr("game_runner.resolve_state_based_effects", lambda s: s)
     monkeypatch.setattr("game_runner.validate_state_debug", lambda s: (False, ["broken state"]))
@@ -112,7 +112,7 @@ def test_attack_logs_include_minion_names(monkeypatch, game_state_main):
     monkeypatch.setattr("game_runner.choose_bot_action", lambda s, legal_actions: action)
     monkeypatch.setattr(
         "game_runner.execute_action",
-        lambda s, chosen_action: (s, ValidationResult.ok()),
+        lambda s, chosen_action, mode=None: (s, ValidationResult.ok()),
     )
     monkeypatch.setattr("game_runner.resolve_state_based_effects", lambda s: s)
     monkeypatch.setattr("game_runner.validate_state_debug", lambda s: (True, []))

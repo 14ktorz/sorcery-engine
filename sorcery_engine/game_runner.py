@@ -22,6 +22,7 @@ from decision_engine import (
     resolve_state_based_effects,
     validate_state_debug,
 )
+from execution_mode import ExecutionMode
 from models import GameState, Location, Phase, Position, Region
 from setup import create_initial_game_state, get_avatar_starting_position
 
@@ -172,10 +173,17 @@ def _resolve_reactive_window(
         return state, incoming_action
 
     reactive_choice = choose_reactive_action(state, opponent, reactive_actions, context=context)
+    if reactive_choice.type != ActionType.PASS and reactive_choice not in reactive_actions:
+        logger.log(state, "ERROR", "Reactive choice was not enumerated", False)
+        return state, incoming_action
     if reactive_choice.type == ActionType.PASS:
         return state, incoming_action
 
-    new_state, reactive_validation = execute_action(state, reactive_choice)
+    new_state, reactive_validation = execute_action(
+        state,
+        reactive_choice,
+        mode=ExecutionMode.REAL,
+    )
     logger.log(
         state,
         f"reactive_{reactive_choice.type.value}",
@@ -225,6 +233,9 @@ def execute_bot_action(
     player = state.active_player
     legal_actions = enumerate_legal_actions_with_pass(state, player)
     action = choose_bot_action(state, legal_actions)
+    if action not in legal_actions:
+        logger.log(state, "ERROR", "Bot selected a non-enumerated action", False)
+        return state, True
 
     state_for_action = state
     action_to_execute = action
@@ -233,7 +244,11 @@ def execute_bot_action(
             state_for_action, action_to_execute, logger, debug_validate
         )
 
-    new_state, validation = execute_action(state_for_action, action_to_execute)
+    new_state, validation = execute_action(
+        state_for_action,
+        action_to_execute,
+        mode=ExecutionMode.REAL,
+    )
     logger.log(
         state_for_action,
         action_to_execute.type.value,
