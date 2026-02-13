@@ -124,6 +124,15 @@ def _format_action_details(state: GameState, action: Action) -> str:
             return f"{action.source_card.name} -> {target}"
         return f"{action.source_card.name}"
 
+    if action_type == "use_ranged":
+        shooter = _resolve_card_name(state, action.source_id)
+        direction = action.metadata.get("direction")
+        hit_target_id = action.metadata.get("hit_target_id")
+        if hit_target_id:
+            target = _resolve_card_name(state, hit_target_id)
+            return f"{shooter} shoots {direction} -> {target}"
+        return f"{shooter} shoots {direction}"
+
     return str(action)
 
 

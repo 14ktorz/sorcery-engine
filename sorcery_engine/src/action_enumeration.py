@@ -45,12 +45,15 @@ from actions import (
     validate_cast_artifact,
     validate_attack,
     validate_move,
+    validate_use_ranged,
     validate_pick_up_artifact,
     validate_drop_artifact,
     find_closest_void_to_avatar,
+    get_ranged_hit_target_id,
     is_automaton_artifact,
     is_monument_artifact,
 )
+from abilities import get_card_keywords
 
 # Import magic spell helpers
 from magic_spells import (
@@ -340,7 +343,10 @@ def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
                 continue
             
             # Skip if can't move
-            if unit.tapped or unit.summoning_sick:
+            keywords = get_card_keywords(unit)
+            if unit.tapped:
+                continue
+            if unit.summoning_sick and not keywords.charge:
                 continue
             
             current_pos = square.position
@@ -399,7 +405,8 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
             return
         
         # Check summoning sickness for minions
-        if attacker.type == CardType.MINION and attacker.summoning_sick:
+        attacker_keywords = get_card_keywords(attacker)
+        if attacker.type == CardType.MINION and attacker.summoning_sick and not attacker_keywords.charge:
             return
         
         # Get square
@@ -436,9 +443,10 @@ def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]
         
         if enemy_avatar_pos == attacker_pos:
             # Avatar at same position - can attack
-            actions.append(make_attack_unit_action(
-                player, attacker_id, enemy_avatar.card.instance_id
-            ))
+            if validate_attack(state, attacker_id, enemy_avatar.card.instance_id, None, player).valid:
+                actions.append(make_attack_unit_action(
+                    player, attacker_id, enemy_avatar.card.instance_id
+                ))
     
     # Enumerate from all our minions
     for square in state.board.squares.values():
@@ -488,7 +496,8 @@ def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]
         if attacker.tapped:
             return
         
-        if attacker.type == CardType.MINION and attacker.summoning_sick:
+        attacker_keywords = get_card_keywords(attacker)
+        if attacker.type == CardType.MINION and attacker.summoning_sick and not attacker_keywords.charge:
             return
         
         # Get square
@@ -523,6 +532,64 @@ def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]
     if avatar_pos:
         enumerate_site_attacks_from(avatar.card.instance_id, avatar_pos)
     
+    return actions
+
+
+def _enumerate_use_ranged_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
+    """
+    Enumerate all legal use_ranged actions.
+    """
+    actions: List[Action] = []
+    directions = ("up", "down", "left", "right")
+
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        for unit_id in square.units_on_surface:
+            unit = state.get_card(unit_id)
+            if unit is None or unit.owner != player:
+                continue
+            if unit.type == CardType.ARTIFACT and not is_automaton_artifact(unit):
+                continue
+
+            keywords = get_card_keywords(unit)
+            if keywords.ranged <= 0:
+                continue
+
+            for direction in directions:
+                if validate_use_ranged(state, unit_id, direction, player).valid:
+                    hit_target_id = get_ranged_hit_target_id(
+                        state, unit_id, direction, keywords.ranged
+                    )
+                    actions.append(
+                        make_use_ranged_action(
+                            player,
+                            unit_id,
+                            direction,
+                            hit_target_id=hit_target_id,
+                        )
+                    )
+
+    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+    avatar_keywords = get_card_keywords(avatar.card)
+    if avatar_keywords.ranged > 0:
+        for direction in directions:
+            if validate_use_ranged(state, avatar.card.instance_id, direction, player).valid:
+                hit_target_id = get_ranged_hit_target_id(
+                    state,
+                    avatar.card.instance_id,
+                    direction,
+                    avatar_keywords.ranged,
+                )
+                actions.append(
+                    make_use_ranged_action(
+                        player,
+                        avatar.card.instance_id,
+                        direction,
+                        hit_target_id=hit_target_id,
+                    )
+                )
+
     return actions
 
 
@@ -660,6 +727,7 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     all_actions.extend(_enumerate_cast_magic_actions(state, player))     # NEW
     all_actions.extend(_enumerate_cast_artifact_actions(state, player))
     all_actions.extend(_enumerate_move_actions(state, player))
+    all_actions.extend(_enumerate_use_ranged_actions(state, player))
     all_actions.extend(_enumerate_attack_unit_actions(state, player))
     all_actions.extend(_enumerate_attack_site_actions(state, player))
     all_actions.extend(_enumerate_pick_up_artifact_actions(state, player))
@@ -668,7 +736,6 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     # TODO: Add when implemented:
     # - _enumerate_defend_actions (reactive - needs trigger)
     # - _enumerate_intercept_actions (reactive)
-    # - _enumerate_use_ranged_actions (activated ability)
     
     return all_actions
 
@@ -697,7 +764,15 @@ def enumerate_reactive_actions(
         from defend import enumerate_defend_actions
         from action_types import make_defend_action
 
-        defend_tuples = enumerate_defend_actions(state, attack_location, player)
+        incoming_action = context.get("incoming_action")
+        attacker_id = incoming_action.source_id if incoming_action is not None else None
+
+        defend_tuples = enumerate_defend_actions(
+            state,
+            attack_location,
+            player,
+            attacker_id=attacker_id,
+        )
         for defender_id, location, remove_original in defend_tuples:
             reactive_actions.append(
                 make_defend_action(

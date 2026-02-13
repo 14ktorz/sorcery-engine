@@ -349,7 +349,8 @@ def make_intercept_action(
 def make_use_ranged_action(
     player: Literal["p1", "p2"],
     shooter_id: str,
-    direction: Literal["up", "down", "left", "right"]
+    direction: Literal["up", "down", "left", "right"],
+    hit_target_id: Optional[str] = None,
 ) -> Action:
     """
     Create a use_ranged action (Ranged X keyword).
@@ -362,11 +363,15 @@ def make_use_ranged_action(
     Returns:
         Action representing shooting projectile
     """
+    metadata = {'direction': direction}
+    if hit_target_id is not None:
+        metadata['hit_target_id'] = hit_target_id
+
     return Action(
         type=ActionType.USE_RANGED,
         player=player,
         source_id=shooter_id,
-        metadata={'direction': direction}
+        metadata=metadata
     )
 
 

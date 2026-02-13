@@ -6,6 +6,7 @@ All decision logic used by game_runner lives here.
 from typing import List
 
 from action_types import Action, ActionType, make_pass_action
+from abilities import has_defender_or_guard
 from effect_preview import predict_effects
 from effects import EffectType
 from models import CardType, GameState, Phase
@@ -54,6 +55,7 @@ def _choose_main_action(state: GameState, legal_actions: List[Action], player: s
 
     priorities = {
         ActionType.ATTACK_UNIT: 70,
+        ActionType.USE_RANGED: 68,
         ActionType.ATTACK_SITE: 65,
         ActionType.CAST_MAGIC: 60,
         ActionType.CAST_MINION: 50,
@@ -70,6 +72,8 @@ def _choose_main_action(state: GameState, legal_actions: List[Action], player: s
     opponent_avatar_pos = get_avatar_starting_position(opponent)
 
     def _is_direct_avatar_attack(action: Action) -> bool:
+        if action.type == ActionType.USE_RANGED:
+            return action.metadata.get("hit_target_id") == opponent_avatar_id
         if action.target_id != opponent_avatar_id:
             return False
         return action.type == ActionType.ATTACK_UNIT
@@ -106,6 +110,11 @@ def _choose_main_action(state: GameState, legal_actions: List[Action], player: s
                 score -= 100
             elif action.type == ActionType.ATTACK_UNIT:
                 score -= 20
+            elif action.type == ActionType.USE_RANGED:
+                if _is_direct_avatar_attack(action):
+                    score += 900
+                else:
+                    score -= 10
             elif action.type == ActionType.MOVE:
                 closer_delta = _move_closer_delta(action)
                 if closer_delta > 0:
@@ -214,6 +223,11 @@ def choose_reactive_action(
             )
         ):
             score += 10
+
+        if action.type in {ActionType.DEFEND, ActionType.INTERCEPT} and action.source_id:
+            source_card = state.get_card(action.source_id)
+            if source_card is not None and has_defender_or_guard(source_card):
+                score += 15
 
         return score
 

@@ -24,6 +24,7 @@ from actions import (
     cast_magic,
     cast_artifact,
     move_minion,
+    use_ranged,
     pick_up_artifact,
     drop_artifact,
     attack_unit,
@@ -108,6 +109,15 @@ def execute_action(state: GameState, action: Action) -> Tuple[GameState, Validat
             source_id,
             move_target_position,
             action.player
+        )
+
+    elif action_type == "use_ranged":
+        direction = action.metadata.get("direction")
+        return use_ranged(
+            state,
+            source_id,
+            direction,
+            action.player,
         )
 
     elif action_type == "pick_up_artifact":

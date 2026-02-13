@@ -89,7 +89,7 @@ def validate_attack_with_keywords(
             defender_keywords = get_card_keywords(defender)
             if defender_keywords.airborne:
                 return ValidationResult.fail(
-                    "Cannot attack Airborne unit (need Airborne)"
+                    "Cannot attack Airborne unit (need Airborne or Ranged)"
                 )
             if defender_keywords.stealth:
                 return ValidationResult.fail(
@@ -507,7 +507,8 @@ def create_defend_window(
             state,
             attack_location,
             target_id,
-            defending_player
+            defending_player,
+            attacker_id=attacker_id,
         )
         
         return {

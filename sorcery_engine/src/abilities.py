@@ -10,6 +10,7 @@ This module provides:
 
 """
 
+import re
 from typing import Set, Optional, Literal
 from dataclasses import dataclass
 from models import Card, CardType, Region, Position, Location
@@ -38,6 +39,7 @@ class Keywords:
     
     # Status Keywords
     charge: bool = False             # Can tap on turn summoned (ignores summoning sickness)
+    defender: bool = False           # Defensive posture / guard behavior
     stealth: bool = False            # Can't be targeted by opponent
     immobile: bool = False           # Can't take steps
     
@@ -119,7 +121,7 @@ def parse_keywords_from_text(card_text: Optional[str]) -> Keywords:
     text_lower = card_text.lower()
     
     # Movement keywords
-    if 'airborne' in text_lower:
+    if 'airborne' in text_lower or re.search(r'\bflying\b', text_lower):
         keywords.airborne = True
     
     if 'burrowing' in text_lower:
@@ -132,7 +134,6 @@ def parse_keywords_from_text(card_text: Optional[str]) -> Keywords:
         keywords.voidwalk = True
     
     # Movement +X (look for "Movement +1", "Movement +2", etc.)
-    import re
     movement_match = re.search(r'movement \+(\d+)', text_lower)
     if movement_match:
         keywords.movement_plus = int(movement_match.group(1))
@@ -154,6 +155,9 @@ def parse_keywords_from_text(card_text: Optional[str]) -> Keywords:
     # Status keywords
     if 'charge' in text_lower:
         keywords.charge = True
+
+    if re.search(r'\b(defender|guard)\b', text_lower):
+        keywords.defender = True
     
     if 'stealth' in text_lower:
         keywords.stealth = True
@@ -369,8 +373,12 @@ def can_be_targeted_by_attack(
     # if target_keywords.stealth:
     #     return False
     
-    # Airborne units can only be targeted by airborne attackers
-    if target_keywords.airborne and not attacker_keywords.airborne:
+    # Airborne units can only be targeted by Airborne or Ranged attackers.
+    if (
+        target_keywords.airborne
+        and not attacker_keywords.airborne
+        and attacker_keywords.ranged <= 0
+    ):
         return False
     
     return True
@@ -396,6 +404,14 @@ def can_intercept(interceptor: Card, moving_unit: Card) -> bool:
         return interceptor_keywords.airborne or interceptor_keywords.ranged > 0
     
     return True
+
+
+def has_defender_or_guard(card: Card) -> bool:
+    """
+    Check if card has Defender/Guard keyword text.
+    """
+    keywords = get_card_keywords(card)
+    return keywords.defender
 
 # ============================================================================
 # SUMMONING SICKNESS OVERRIDE

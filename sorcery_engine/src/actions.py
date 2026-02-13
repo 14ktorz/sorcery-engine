@@ -11,7 +11,7 @@ from models import (
     GameState, Card, CardType, Phase, Position, SiteSquare,
     Region, Avatar, Thresholds
 )
-from abilities import can_be_targeted_by_attack
+from abilities import can_be_targeted_by_attack, get_card_keywords, has_defender_or_guard
 
 # ============================================================================
 # VALIDATION RESULT
@@ -188,6 +188,90 @@ def _get_card_surface_position(state: GameState, card_id: str) -> Optional[Posit
     if pos is not None:
         return pos
     return state.board.find_artifact_position(card_id)
+
+
+def _can_act_while_summoning_sick(card: Card) -> bool:
+    """
+    Charge allows paying tap-cost abilities on summon turn.
+    """
+    return get_card_keywords(card).charge
+
+
+def _unit_can_initiate_attack(card: Card) -> bool:
+    """
+    Defender/Guard units are dedicated to defense.
+    """
+    return not has_defender_or_guard(card)
+
+
+def _enemy_guard_units_at_position(
+    state: GameState,
+    position: Position,
+    attacking_player: str,
+) -> list[str]:
+    """
+    Return enemy Defender/Guard units currently at this surface position.
+    """
+    square = state.board.get_square(position)
+    if square is None:
+        return []
+
+    guards: list[str] = []
+    for unit_id in square.units_on_surface:
+        unit = state.get_card(unit_id)
+        if unit is None or unit.owner == attacking_player:
+            continue
+        if has_defender_or_guard(unit):
+            guards.append(unit_id)
+    return guards
+
+
+_DIRECTION_DELTAS = {
+    "up": (0, -1),
+    "down": (0, 1),
+    "left": (-1, 0),
+    "right": (1, 0),
+}
+
+
+def get_ranged_hit_target_id(
+    state: GameState,
+    shooter_id: str,
+    direction: str,
+    max_steps: int,
+) -> Optional[str]:
+    """
+    Resolve the first unit hit by a ranged projectile.
+    """
+    shooter_pos = _get_unit_position(state, shooter_id)
+    if shooter_pos is None:
+        return None
+
+    delta = _DIRECTION_DELTAS.get(direction)
+    if delta is None:
+        return None
+    dx, dy = delta
+
+    for step in range(1, max_steps + 1):
+        try:
+            pos = Position(shooter_pos.x + (dx * step), shooter_pos.y + (dy * step))
+        except ValueError:
+            break
+
+        square = state.board.get_square(pos)
+        if square is not None:
+            for unit_id in square.units_on_surface:
+                if unit_id != shooter_id:
+                    return unit_id
+
+        if pos == _get_unit_position(state, state.p1_avatar.card.instance_id):
+            if shooter_id != state.p1_avatar.card.instance_id:
+                return state.p1_avatar.card.instance_id
+        if pos == _get_unit_position(state, state.p2_avatar.card.instance_id):
+            if shooter_id != state.p2_avatar.card.instance_id:
+                return state.p2_avatar.card.instance_id
+
+    return None
 
 # ============================================================================
 # HELPER: CLOSEST POSITIONS
@@ -435,7 +519,7 @@ def validate_move(
     if minion.tapped:
         return ValidationResult.fail("Minion is tapped")
     
-    if minion.summoning_sick:
+    if minion.summoning_sick and not _can_act_while_summoning_sick(minion):
         return ValidationResult.fail("Minion has summoning sickness")
     
     # Find current position
@@ -503,8 +587,11 @@ def validate_attack(
     if attacker.tapped:
         return ValidationResult.fail("Attacker is tapped")
     
-    if attacker.summoning_sick:
+    if attacker.summoning_sick and not _can_act_while_summoning_sick(attacker):
         return ValidationResult.fail("Attacker has summoning sickness")
+
+    if not _unit_can_initiate_attack(attacker):
+        return ValidationResult.fail("Defender/Guard units cannot initiate attacks")
     
     # Find attacker position
     attacker_pos = _get_card_surface_position(state, attacker_id)
@@ -533,6 +620,10 @@ def validate_attack(
         if target_pos != attacker_pos:
             return ValidationResult.fail("Target not at same location")
 
+        enemy_guards = _enemy_guard_units_at_position(state, attacker_pos, player)
+        if enemy_guards and target_id not in enemy_guards:
+            return ValidationResult.fail("Must target an enemy Defender/Guard unit first")
+
         if not can_be_targeted_by_attack(target, attacker):
             return ValidationResult.fail("Cannot target this unit with this attacker")
     
@@ -549,10 +640,66 @@ def validate_attack(
         # Check attacker is at that site
         if target_position != attacker_pos:
             return ValidationResult.fail("Must be at site to attack it")
+
+        enemy_guards = _enemy_guard_units_at_position(state, attacker_pos, player)
+        if enemy_guards:
+            return ValidationResult.fail("Cannot attack site while enemy Defender/Guard is present")
     
     else:
         return ValidationResult.fail("Must specify target")
     
+    return ValidationResult.ok()
+
+
+def validate_use_ranged(
+    state: GameState,
+    shooter_id: str,
+    direction: Literal["up", "down", "left", "right"],
+    player: str,
+    ignore_turn_restrictions: bool = False,
+) -> ValidationResult:
+    """
+    Validate Ranged keyword activated ability.
+    Tap -> shoot a projectile up to ranged distance; first hit unit is struck.
+    """
+    if not ignore_turn_restrictions:
+        if state.active_player != player:
+            return ValidationResult.fail("Not your turn")
+        if state.phase != Phase.MAIN:
+            return ValidationResult.fail("Can only use ranged in main phase")
+
+    shooter = state.get_card(shooter_id)
+    if shooter is None:
+        return ValidationResult.fail("Shooter not found")
+    if shooter.owner != player:
+        return ValidationResult.fail("Not your unit")
+
+    if shooter.type not in {CardType.MINION, CardType.AVATAR, CardType.ARTIFACT}:
+        return ValidationResult.fail("Only units can use ranged")
+    if shooter.type == CardType.ARTIFACT and not is_automaton_artifact(shooter):
+        return ValidationResult.fail("Only Automaton artifacts can use ranged")
+    if is_monument_artifact(shooter):
+        return ValidationResult.fail("Monument cannot use ranged")
+
+    if shooter.tapped:
+        return ValidationResult.fail("Shooter is tapped")
+    if shooter.summoning_sick and not _can_act_while_summoning_sick(shooter):
+        return ValidationResult.fail("Shooter has summoning sickness")
+
+    keywords = get_card_keywords(shooter)
+    if keywords.ranged <= 0:
+        return ValidationResult.fail("Unit does not have Ranged")
+
+    if direction not in _DIRECTION_DELTAS:
+        return ValidationResult.fail("Invalid direction")
+
+    if _get_unit_position(state, shooter_id) is None:
+        return ValidationResult.fail("Shooter not on board")
+
+    hit_target_id = get_ranged_hit_target_id(state, shooter_id, direction, keywords.ranged)
+    if hit_target_id is None:
+        return ValidationResult.fail("No unit hit by ranged projectile")
+
     return ValidationResult.ok()
 
 # ============================================================================
@@ -1026,7 +1173,8 @@ def attack_unit(
     state: GameState,
     attacker_id: str,
     defender_id: str,
-    player: str
+    player: str,
+    ignore_turn_restrictions: bool = False,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute attack on enemy unit or avatar.
@@ -1042,7 +1190,14 @@ def attack_unit(
     
     if defender_is_avatar:
         # Validate basic attack
-        validation = validate_attack(state, attacker_id, defender_id, None, player)
+        validation = validate_attack(
+            state,
+            attacker_id,
+            defender_id,
+            None,
+            player,
+            ignore_turn_restrictions=ignore_turn_restrictions,
+        )
         if not validation:
             return state, validation
         
@@ -1068,13 +1223,24 @@ def attack_unit(
     try:
         from combat import execute_attack_with_keywords
         new_state, validation, combat_log = execute_attack_with_keywords(
-            state, attacker_id, defender_id, player
+            state,
+            attacker_id,
+            defender_id,
+            player,
+            ignore_turn_restrictions=ignore_turn_restrictions,
         )
         return new_state, validation
     except ImportError:
         # Fallback: Simple combat without keywords
         # Validate
-        validation = validate_attack(state, attacker_id, defender_id, None, player)
+        validation = validate_attack(
+            state,
+            attacker_id,
+            defender_id,
+            None,
+            player,
+            ignore_turn_restrictions=ignore_turn_restrictions,
+        )
         if not validation:
             return state, validation
 
@@ -1139,6 +1305,53 @@ def attack_site(
 
     # No need to check win conditions - life loss cannot cause death blow
     
+    return new_state, ValidationResult.ok()
+
+
+def use_ranged(
+    state: GameState,
+    shooter_id: str,
+    direction: Literal["up", "down", "left", "right"],
+    player: str,
+    ignore_turn_restrictions: bool = False,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Execute the Ranged keyword activated ability.
+    """
+    validation = validate_use_ranged(
+        state=state,
+        shooter_id=shooter_id,
+        direction=direction,
+        player=player,
+        ignore_turn_restrictions=ignore_turn_restrictions,
+    )
+    if not validation.valid:
+        return state, validation
+
+    new_state = deepcopy(state)
+    shooter = new_state.get_card(shooter_id)
+    shooter_keywords = get_card_keywords(shooter)
+
+    hit_target_id = get_ranged_hit_target_id(
+        new_state, shooter_id, direction, shooter_keywords.ranged
+    )
+    if hit_target_id is None:
+        return state, ValidationResult.fail("No unit hit by ranged projectile")
+
+    shooter.tapped = True
+    damage = shooter.attack or 0
+    if damage > 0:
+        from combat import deal_damage_to_card
+
+        new_state = deal_damage_to_card(
+            new_state,
+            hit_target_id,
+            damage,
+            source_card_id=shooter_id,
+        )
+    else:
+        new_state.check_win_conditions()
+
     return new_state, ValidationResult.ok()
 
 def check_minion_deaths(state: GameState) -> GameState:

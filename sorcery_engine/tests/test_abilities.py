@@ -23,6 +23,12 @@ def test_parse_airborne():
     assert keywords.airborne is True
     assert keywords.burrowing is False
 
+def test_parse_flying_alias():
+    """Test parsing Flying as Airborne alias"""
+    text = "Flying"
+    keywords = parse_keywords_from_text(text)
+    assert keywords.airborne is True
+
 def test_parse_burrowing():
     """Test parsing Burrowing keyword"""
     text = "Burrowing - This unit can move underground."
@@ -72,6 +78,11 @@ def test_parse_charge():
     """Test parsing Charge"""
     keywords = parse_keywords_from_text("Charge - Can tap when summoned")
     assert keywords.charge is True
+
+def test_parse_defender_guard():
+    """Test parsing Defender / Guard keyword aliases"""
+    assert parse_keywords_from_text("Defender").defender is True
+    assert parse_keywords_from_text("Guard").defender is True
 
 def test_parse_stealth():
     """Test parsing Stealth"""
@@ -247,6 +258,24 @@ def test_airborne_targeting():
     
     # Airborne can target ground
     assert can_be_targeted_by_attack(ground, airborne) is True
+
+def test_ranged_can_target_airborne():
+    """Ranged units can target Airborne units."""
+    airborne = Card(
+        instance_id='test1', card_id=1, name='Flyer',
+        type=CardType.MINION, owner='p1', rarity=Rarity.ORDINARY,
+        slug='flyer', variant_id=1,
+        text='Airborne'
+    )
+
+    ranged = Card(
+        instance_id='test2', card_id=2, name='Archer',
+        type=CardType.MINION, owner='p2', rarity=Rarity.ORDINARY,
+        slug='archer', variant_id=1,
+        text='Ranged'
+    )
+
+    assert can_be_targeted_by_attack(airborne, ranged) is True
 
 def test_charge_summoning_sickness():
     """Test Charge keyword bypasses summoning sickness"""

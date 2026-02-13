@@ -21,7 +21,7 @@ from copy import deepcopy
 from models import GameState, Position, Location, Region, CardType
 from actions import ValidationResult
 import movement
-from abilities import get_card_keywords
+from abilities import get_card_keywords, has_defender_or_guard
 
 # ============================================================================
 # DEFEND VALIDATION
@@ -31,7 +31,8 @@ def can_defend(
     state: GameState,
     defender_id: str,
     attack_location: Location,
-    player: str
+    player: str,
+    attacker_id: Optional[str] = None,
 ) -> ValidationResult:
     """
     Check if a unit can defend against an attack.
@@ -48,6 +49,7 @@ def can_defend(
         defender_id: Unit attempting to defend
         attack_location: Location of the attack
         player: Player controlling defender
+        attacker_id: Optional attacker for context-sensitive checks
     
     Returns:
         ValidationResult
@@ -187,7 +189,8 @@ def execute_defend(
 def enumerate_defend_actions(
     state: GameState,
     attack_location: Location,
-    defending_player: str
+    defending_player: str,
+    attacker_id: Optional[str] = None,
 ) -> List[Tuple[str, Location, bool]]:
     """
     Enumerate all possible defend actions for a given attack.
@@ -226,13 +229,21 @@ def enumerate_defend_actions(
             
             # Check if can defend
             validation = can_defend(
-                state, unit_id, attack_location, defending_player
+                state, unit_id, attack_location, defending_player, attacker_id=attacker_id
             )
             if validation.valid:
                 # Add both options: with and without removing target
                 actions.append((unit_id, attack_location, False))
                 actions.append((unit_id, attack_location, True))
-    
+
+    guard_ids = {
+        defender_id
+        for defender_id, _, _ in actions
+        if (state.get_card(defender_id) is not None and has_defender_or_guard(state.get_card(defender_id)))
+    }
+    if guard_ids:
+        actions = [action for action in actions if action[0] in guard_ids]
+
     return actions
 
 # ============================================================================
@@ -242,7 +253,8 @@ def enumerate_defend_actions(
 def get_defenders_in_range(
     state: GameState,
     attack_location: Location,
-    defending_player: str
+    defending_player: str,
+    attacker_id: Optional[str] = None,
 ) -> List[str]:
     """
     Get all units that could defend at an attack location.
@@ -273,18 +285,27 @@ def get_defenders_in_range(
                 continue
             
             validation = can_defend(
-                state, unit_id, attack_location, defending_player
+                state, unit_id, attack_location, defending_player, attacker_id=attacker_id
             )
             if validation.valid:
                 defenders.append(unit_id)
-    
+
+    guard_defenders = [
+        defender_id
+        for defender_id in defenders
+        if (state.get_card(defender_id) is not None and has_defender_or_guard(state.get_card(defender_id)))
+    ]
+    if guard_defenders:
+        return guard_defenders
+
     return defenders
 
 def create_defend_opportunity(
     state: GameState,
     attack_location: Location,
     original_target_id: Optional[str],
-    defending_player: str
+    defending_player: str,
+    attacker_id: Optional[str] = None,
 ) -> dict:
     """
     Create a defend opportunity data structure.
@@ -301,7 +322,12 @@ def create_defend_opportunity(
     Returns:
         Dict with defend opportunity data
     """
-    defenders = get_defenders_in_range(state, attack_location, defending_player)
+    defenders = get_defenders_in_range(
+        state,
+        attack_location,
+        defending_player,
+        attacker_id=attacker_id,
+    )
     
     return {
         "attack_location": attack_location,

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from abilities import can_intercept, get_card_keywords
+from abilities import can_intercept, get_card_keywords, has_defender_or_guard
 from actions import ValidationResult
 from combat import execute_attack_with_keywords
 from models import CardType, GameState
@@ -90,6 +90,17 @@ def enumerate_intercept_actions(
             continue
         if validate_intercept(state, interceptor_id, moving_unit_id, intercepting_player).valid:
             actions.append((interceptor_id, moving_unit_id))
+
+    guard_actions = [
+        action
+        for action in actions
+        if (
+            state.get_card(action[0]) is not None
+            and has_defender_or_guard(state.get_card(action[0]))
+        )
+    ]
+    if guard_actions:
+        return guard_actions
     return actions
 
 
