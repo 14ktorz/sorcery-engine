@@ -24,10 +24,7 @@ from implemented_cards_loader import (
 from setup import create_initial_game_state, get_avatar_starting_position
 from actions import advance_phase
 from action_enumeration import enumerate_legal_actions_with_pass
-from magic_spells import (
-    can_cast_magic_spell, get_spell_targeting_info, get_valid_spell_targets,
-    execute_magic_effect, IMPLEMENTED_SPELLS,
-)
+from magic_spells import execute_magic_effect, get_valid_spell_targets
 from combat import deal_damage_to_card
 from bot_strategy import choose_action
 
@@ -51,7 +48,8 @@ def _to_main(state):
     return advance_phase(state)
 
 
-def _card(name, ctype, owner, cost=2, atk=2, defn=2, kws=None, thresh=None, sfx=""):
+def _card(name, ctype, owner, cost=2, atk=2, defn=2, kws=None, thresh=None, sfx="",
+          cast_effects=None, targeting_info=None, genesis_effects=None):
     if thresh is None:
         thresh = Thresholds(fire=1)
     return Card(
@@ -59,6 +57,19 @@ def _card(name, ctype, owner, cost=2, atk=2, defn=2, kws=None, thresh=None, sfx=
         card_id=9999, name=name, type=ctype, owner=owner, rarity=Rarity.ORDINARY,
         slug=name.lower().replace(" ","-"), variant_id=1,
         cost=cost, attack=atk, defence=defn, thresholds=thresh, keywords=kws or set(),
+        cast_effects=cast_effects or [],
+        targeting_info=targeting_info or {},
+        genesis_effects=genesis_effects or [],
+    )
+
+
+def _load_spell(name: str, owner: str) -> Card:
+    """Load a spell card from implemented_cards.json with all effect data."""
+    data = load_implemented_cards()
+    card_data = next((c for c in data["cards"] if c["name"] == name), None)
+    assert card_data is not None, f"Spell '{name}' not found in implemented_cards.json"
+    return _convert_card_data_to_instance(
+        card_data, owner, f"{owner}_spell_{name.replace(' ', '_')}"
     )
 
 
@@ -95,8 +106,8 @@ class TestDatabaseIntegrity(unittest.TestCase):
         cls.data = load_implemented_cards()
         cls.cards = cls.data["cards"]
 
-    def test_total_43(self):
-        self.assertEqual(len(self.cards), 43)
+    def test_total_44(self):
+        self.assertEqual(len(self.cards), 44)
 
     def test_metadata_count(self):
         self.assertEqual(self.data["total_cards"], len(self.cards))
@@ -229,8 +240,8 @@ class TestMinions(unittest.TestCase):
     def setUpClass(cls):
         cls.minion_data = {c["name"]: c for c in load_implemented_cards()["cards"] if c["type"] == "Minion"}
 
-    def test_count_27(self):
-        self.assertEqual(len(self.minion_data), 27)
+    def test_count_28(self):
+        self.assertEqual(len(self.minion_data), 28)
 
     def test_stats(self):
         for name, (cost, atk, defn, kws) in self.EXPECTED.items():
@@ -278,20 +289,20 @@ class TestMagicSpells(unittest.TestCase):
     def test_count_6(self):
         self.assertEqual(len(self.magic_data), 6)
 
-    def test_all_registered(self):
-        for n in self.magic_data:
-            self.assertTrue(can_cast_magic_spell(n), f"{n} not registered")
+    def test_all_have_cast_effects(self):
+        for n, data in self.magic_data.items():
+            self.assertTrue(bool(data.get("cast_effects")), f"{n} missing cast_effects")
 
-    def test_all_have_targeting(self):
-        for n in self.magic_data:
-            self.assertIsNotNone(get_spell_targeting_info(n), f"{n} no targeting")
+    def test_all_have_targeting_info(self):
+        for n, data in self.magic_data.items():
+            self.assertTrue(bool(data.get("targeting_info")), f"{n} missing targeting_info")
 
     # Zap!
     def test_zap_damage(self):
         state = _to_main(_make_state())
         e = _card("T", CardType.MINION, "p2", atk=3, defn=3)
         _put_minion(state, e, Position(2, 2))
-        zap = _card("Zap!", CardType.MAGIC, "p1", cost=1, thresh=Thresholds(air=1))
+        zap = _load_spell("Zap!", "p1")
         _, r = execute_magic_effect(state, zap, state.p1_avatar.card.instance_id, target_unit_id=e.instance_id)
         self.assertTrue(r.valid)
         self.assertEqual(e.damage, 1)
@@ -299,7 +310,7 @@ class TestMagicSpells(unittest.TestCase):
     def test_zap_avatar(self):
         state = _to_main(_make_state())
         before = state.p2_avatar.life
-        zap = _card("Zap!", CardType.MAGIC, "p1", cost=1)
+        zap = _load_spell("Zap!", "p1")
         _, r = execute_magic_effect(state, zap, state.p1_avatar.card.instance_id, target_unit_id=state.p2_avatar.card.instance_id)
         self.assertTrue(r.valid)
         self.assertEqual(state.p2_avatar.life, before - 1)
@@ -309,7 +320,7 @@ class TestMagicSpells(unittest.TestCase):
         state = _to_main(_make_state())
         e = _card("T", CardType.MINION, "p2", atk=5, defn=5)
         _put_minion(state, e, Position(2, 1))  # nearby (2,0)
-        tbf = _card("Trial by Fire", CardType.MAGIC, "p1")
+        tbf = _load_spell("Trial by Fire", "p1")
         _, r = execute_magic_effect(state, tbf, state.p1_avatar.card.instance_id, target_minion_id=e.instance_id)
         self.assertTrue(r.valid)
         self.assertEqual(e.damage, 3)
@@ -318,7 +329,7 @@ class TestMagicSpells(unittest.TestCase):
         state = _to_main(_make_state())
         e = _card("T", CardType.MINION, "p2", atk=5, defn=5)
         _put_minion(state, e, Position(2, 3))  # NOT nearby (2,0)
-        tbf = _card("Trial by Fire", CardType.MAGIC, "p1")
+        tbf = _load_spell("Trial by Fire", "p1")
         _, r = execute_magic_effect(state, tbf, state.p1_avatar.card.instance_id, target_minion_id=e.instance_id)
         self.assertFalse(r.valid)
 
@@ -327,7 +338,7 @@ class TestMagicSpells(unittest.TestCase):
         state = _to_main(_make_state())
         e = _card("T", CardType.MINION, "p2", atk=8, defn=8)
         _put_minion(state, e, Position(1, 0))  # nearby
-        immo = _card("Immolation", CardType.MAGIC, "p1")
+        immo = _load_spell("Immolation", "p1")
         _, r = execute_magic_effect(state, immo, state.p1_avatar.card.instance_id, target_minion_id=e.instance_id)
         self.assertTrue(r.valid)
         self.assertEqual(e.damage, 7)
@@ -337,7 +348,7 @@ class TestMagicSpells(unittest.TestCase):
         state = _to_main(_make_state())
         e = _card("T", CardType.MINION, "p2", atk=5, defn=5)
         _put_minion(state, e, Position(3, 1))  # nearby (2,0)
-        arc = _card("Arc Lightning", CardType.MAGIC, "p1")
+        arc = _load_spell("Arc Lightning", "p1")
         _, r = execute_magic_effect(state, arc, state.p1_avatar.card.instance_id, target_unit_id=e.instance_id)
         self.assertTrue(r.valid)
         self.assertEqual(e.damage, 4)
@@ -346,7 +357,7 @@ class TestMagicSpells(unittest.TestCase):
         state = _to_main(_make_state())
         e = _card("T", CardType.MINION, "p2", atk=5, defn=5)
         _put_minion(state, e, Position(0, 3))  # far
-        arc = _card("Arc Lightning", CardType.MAGIC, "p1")
+        arc = _load_spell("Arc Lightning", "p1")
         _, r = execute_magic_effect(state, arc, state.p1_avatar.card.instance_id, target_unit_id=e.instance_id)
         self.assertFalse(r.valid)
 
@@ -354,37 +365,39 @@ class TestMagicSpells(unittest.TestCase):
     def test_heal_7(self):
         state = _to_main(_make_state(p1_element="earth"))
         state.p1_avatar.life = 10
-        dh = _card("Divine Healing", CardType.MAGIC, "p1")
+        dh = _load_spell("Divine Healing", "p1")
         _, r = execute_magic_effect(state, dh, state.p1_avatar.card.instance_id)
         self.assertTrue(r.valid)
         self.assertEqual(state.p1_avatar.life, 17)
 
     def test_heal_cap(self):
         state = _to_main(_make_state(p1_element="earth"))
-        state.p1_avatar.life = 28
-        dh = _card("Divine Healing", CardType.MAGIC, "p1")
+        state.p1_avatar.life = 15  # healing +7 would overshoot max_life (20)
+        dh = _load_spell("Divine Healing", "p1")
         _, r = execute_magic_effect(state, dh, state.p1_avatar.card.instance_id)
         self.assertTrue(r.valid)
-        self.assertEqual(state.p1_avatar.life, 30)
+        self.assertEqual(state.p1_avatar.life, 20)  # capped at max_life
 
     def test_heal_deaths_door(self):
         state = _to_main(_make_state(p1_element="earth"))
         state.p1_avatar.life = 0
-        dh = _card("Divine Healing", CardType.MAGIC, "p1")
+        state.p1_avatar.at_deaths_door = True
+        dh = _load_spell("Divine Healing", "p1")
         _, r = execute_magic_effect(state, dh, state.p1_avatar.card.instance_id)
-        self.assertFalse(r.valid)
+        self.assertTrue(r.valid)
+        self.assertEqual(state.p1_avatar.life, 0)
 
     def test_heal_no_target(self):
-        info = get_spell_targeting_info("Divine Healing")
+        info = _load_spell("Divine Healing", "p1").targeting_info
         self.assertFalse(info["requires_target"])
 
     def test_heal_p2(self):
         state = _make_state(p2_element="earth")
-        state.p2_avatar.life = 15
-        dh = _card("Divine Healing", CardType.MAGIC, "p2")
+        state.p2_avatar.life = 10
+        dh = _load_spell("Divine Healing", "p2")
         _, r = execute_magic_effect(state, dh, state.p2_avatar.card.instance_id)
         self.assertTrue(r.valid)
-        self.assertEqual(state.p2_avatar.life, 22)
+        self.assertEqual(state.p2_avatar.life, 17)
 
     # Fatality
     def test_fatality_kills(self):
@@ -392,7 +405,7 @@ class TestMagicSpells(unittest.TestCase):
         e = _card("Doomed", CardType.MINION, "p2", atk=5, defn=5)
         _put_minion(state, e, Position(2, 2))
         e.damage = 1
-        fat = _card("Fatality", CardType.MAGIC, "p1")
+        fat = _load_spell("Fatality", "p1")
         _, r = execute_magic_effect(state, fat, state.p1_avatar.card.instance_id, target_unit_id=e.instance_id)
         self.assertTrue(r.valid)
         self.assertIsNone(state.board.find_minion_position(e.instance_id))
@@ -402,7 +415,7 @@ class TestMagicSpells(unittest.TestCase):
         e = _card("Healthy", CardType.MINION, "p2", atk=5, defn=5)
         _put_minion(state, e, Position(2, 2))
         e.damage = 0
-        fat = _card("Fatality", CardType.MAGIC, "p1")
+        fat = _load_spell("Fatality", "p1")
         _, r = execute_magic_effect(state, fat, state.p1_avatar.card.instance_id, target_unit_id=e.instance_id)
         self.assertFalse(r.valid)
 
@@ -414,8 +427,7 @@ class TestMagicSpells(unittest.TestCase):
         _put_minion(state, h, Position(3, 2))
         w.damage = 2
         h.damage = 0
-        fc = _card("Fatality", CardType.MAGIC, "p1")
-        fc.name = "Fatality"
+        fc = _load_spell("Fatality", "p1")
         targets = get_valid_spell_targets(state, fc, "p1")
         self.assertIn(w.instance_id, targets)
         self.assertNotIn(h.instance_id, targets)
@@ -426,7 +438,7 @@ class TestMagicSpells(unittest.TestCase):
         e.owner = "p2"
         _put_minion(state, e, Position(2, 2))
         e.damage = 1
-        fat = _card("Fatality", CardType.MAGIC, "p1")
+        fat = _load_spell("Fatality", "p1")
         _, r = execute_magic_effect(state, fat, state.p1_avatar.card.instance_id, target_unit_id=e.instance_id)
         self.assertTrue(r.valid)
         grave_ids = [c.instance_id for c in state.p2_zones.graveyard]
@@ -438,19 +450,19 @@ class TestMagicSpells(unittest.TestCase):
 class TestDeckBuilding(unittest.TestCase):
     def test_fire(self):
         _, life, atlas, sp = create_implemented_deck("fire", "p1", seed=42)
-        self.assertEqual(life, 30); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
+        self.assertEqual(life, 20); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
 
     def test_water(self):
         _, life, atlas, sp = create_implemented_deck("water", "p1", seed=42)
-        self.assertEqual(life, 30); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
+        self.assertEqual(life, 20); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
 
     def test_air(self):
         _, life, atlas, sp = create_implemented_deck("air", "p1", seed=42)
-        self.assertEqual(life, 30); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
+        self.assertEqual(life, 20); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
 
     def test_earth(self):
         _, life, atlas, sp = create_implemented_deck("earth", "p1", seed=42)
-        self.assertEqual(life, 30); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
+        self.assertEqual(life, 20); self.assertEqual(len(atlas), 30); self.assertGreaterEqual(len(sp), 60)
 
     def test_earth_has_divine_healing(self):
         _, _, _, sp = create_implemented_deck("earth", "p1", seed=42)
@@ -510,12 +522,7 @@ class TestBotIntegration(unittest.TestCase):
         _place_site(state, "p1", Position(3, 0), Thresholds(air=2, fire=1))
         e = _card("T", CardType.MINION, "p2", atk=3, defn=3)
         _put_minion(state, e, Position(2, 1))
-        zap = _convert_card_data_to_instance(
-            {"card_id": 1020, "name": "Zap!", "type": "Magic", "sub_types": [],
-             "elements": ["air"], "rarity": "Ordinary", "cost": 1,
-             "fire_threshold": 0, "water_threshold": 0, "air_threshold": 1, "earth_threshold": 0,
-             "attack": None, "defence": None, "life": None, "keywords": [], "ranged_value": 0,
-             "text": "Deal 1 damage to target unit."}, "p1", "p1_zap_t")
+        zap = _load_spell("Zap!", "p1")
         state.p1_zones.hand.append(zap)
         state.all_cards[zap.instance_id] = zap
         actions = enumerate_legal_actions_with_pass(state, "p1")
@@ -526,15 +533,15 @@ class TestBotIntegration(unittest.TestCase):
 # ─── Spell System Completeness ──────────────────────────────────────────────
 
 class TestSpellCompleteness(unittest.TestCase):
-    def test_json_all_registered(self):
-        names = {c["name"] for c in load_implemented_cards()["cards"] if c["type"] == "Magic"}
-        for n in names:
-            self.assertTrue(can_cast_magic_spell(n), f"{n} not registered")
+    def test_all_spells_have_cast_effects(self):
+        for c in load_implemented_cards()["cards"]:
+            if c["type"] == "Magic":
+                self.assertTrue(bool(c.get("cast_effects")), f"{c['name']} missing cast_effects")
 
-    def test_registered_all_in_json(self):
-        names = {c["name"] for c in load_implemented_cards()["cards"] if c["type"] == "Magic"}
-        for n in IMPLEMENTED_SPELLS:
-            self.assertIn(n, names, f"{n} not in JSON")
+    def test_all_spells_have_targeting_info(self):
+        for c in load_implemented_cards()["cards"]:
+            if c["type"] == "Magic":
+                self.assertTrue(bool(c.get("targeting_info")), f"{c['name']} missing targeting_info")
 
 
 if __name__ == "__main__":

@@ -467,3 +467,60 @@ def resolve_effects(
         current_state, effect_logs = effect.apply(current_state, controller)
         logs.extend(effect_logs)
     return current_state, logs
+
+
+_SPEC_TYPE_MAP: dict[str, EffectType] = {
+    "deal_damage": EffectType.DEAL_DAMAGE,
+    "destroy_card": EffectType.DESTROY_CARD,
+    "draw_spell":   EffectType.DRAW_SPELL,
+    "draw_site":    EffectType.DRAW_SITE,
+    "gain_life":    EffectType.GAIN_LIFE,
+    "lose_life":    EffectType.LOSE_LIFE,
+}
+
+
+def execute_effect_specs(
+    state: GameState,
+    specs: list[dict],
+    controller: Literal["p1", "p2"],
+    target_card_id: Optional[str] = None,
+    source_card_id: Optional[str] = None,
+) -> tuple[GameState, list[str]]:
+    """
+    Execute a list of effect spec dicts from card data.
+
+    Each spec is a plain dict with at minimum a "type" key.  The "target"
+    key resolves to either a card id ("chosen_unit") or a player
+    ("controller" / "opponent").  Unknown types are logged as TODOs.
+    """
+    logs: list[str] = []
+    for spec in specs:
+        effect_type = _SPEC_TYPE_MAP.get(spec.get("type", ""))
+        if effect_type is None:
+            logs.append(f"  TODO: unknown effect type '{spec.get('type')}'")
+            continue
+
+        target = spec.get("target", "controller")
+        resolved_target_card_id: Optional[str] = (
+            target_card_id if target == "chosen_unit" else None
+        )
+        resolved_target_player: Optional[str] = (
+            target if target in {"controller", "opponent"} else None
+        )
+
+        meta: dict = {}
+        if effect_type == EffectType.DEAL_DAMAGE:
+            meta["check_destruction"] = True
+
+        effect = Effect(
+            effect_type=effect_type,
+            amount=spec.get("amount"),
+            count=spec.get("count", 1),
+            target_card_id=resolved_target_card_id,
+            target_player=resolved_target_player,  # type: ignore[arg-type]
+            source_card_id=source_card_id,
+            metadata=meta,
+        )
+        state, effect_logs = resolve_effect(state, effect, controller)
+        logs.extend(effect_logs)
+    return state, logs

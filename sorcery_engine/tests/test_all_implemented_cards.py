@@ -27,14 +27,10 @@ from models import (
     Keyword, GameState,
 )
 from setup import create_initial_game_state, get_avatar_starting_position
-from implemented_cards_loader import create_implemented_deck
+from implemented_cards_loader import create_implemented_deck, _convert_card_data_to_instance
 from actions import validate_spell_cast, validate_minion_summon
 from action_enumeration import enumerate_legal_actions
-from magic_spells import (
-    IMPLEMENTED_SPELLS, can_cast_magic_spell,
-    get_spell_targeting_info, get_valid_spell_targets,
-    execute_magic_effect,
-)
+from magic_spells import get_valid_spell_targets, execute_magic_effect
 from combat import deal_damage_to_card, resolve_combat
 from decision_engine import execute_action
 from execution_mode import ExecutionMode
@@ -55,6 +51,12 @@ def load_canonical_db():
 def load_implemented_cards():
     with open(DATA_DIR / "implemented_cards.json") as f:
         return json.load(f)
+
+
+def _load_impl_spell(name: str, owner: str, idx: int = 0) -> Card:
+    """Load a spell card from implemented_cards.json with all effect data."""
+    cd = next(c for c in load_implemented_cards()["cards"] if c["name"] == name)
+    return _convert_card_data_to_instance(cd, owner, f"{owner}_spell_{idx}_{name.replace(' ', '_')}")
 
 
 def _create_test_avatar(owner, name="Test Avatar"):
@@ -272,12 +274,12 @@ class TestDatabaseIntegrity(unittest.TestCase):
                              f"{card['name']} cost mismatch")
 
     def test_all_magic_spells_have_effects(self):
-        """Every magic spell in impl must have a registered effect."""
+        """Every magic spell in impl must have cast_effects declared."""
         for card in self.impl["cards"]:
             if card["type"] != "Magic":
                 continue
-            self.assertTrue(can_cast_magic_spell(card["name"]),
-                            f"{card['name']} has no registered spell effect")
+            self.assertTrue(bool(card.get("cast_effects")),
+                            f"{card['name']} has no cast_effects declared")
 
 
 # ============================================================================
@@ -527,7 +529,8 @@ class TestMagicSpells(unittest.TestCase):
     def test_all_spells_registered(self):
         expected = {"Zap!", "Trial by Fire", "Immolation",
                     "Arc Lightning", "Divine Healing", "Fatality"}
-        registered = set(IMPLEMENTED_SPELLS.keys())
+        registered = {c["name"] for c in load_implemented_cards()["cards"]
+                      if c["type"] == "Magic" and c.get("cast_effects")}
         self.assertEqual(registered, expected)
 
     def test_zap_deals_1_damage_to_unit(self):
@@ -541,8 +544,7 @@ class TestMagicSpells(unittest.TestCase):
                                      thresholds=Thresholds(air=1), idx=90)
         _place_minion_on_board(state, enemy, Position(2, 1))
 
-        zap_card = _create_test_magic("p1", "Zap!", cost=1,
-                                       thresholds=Thresholds(air=1), idx=10)
+        zap_card = _load_impl_spell("Zap!", "p1", 10)
         state.p1_zones.hand.append(zap_card)
         state.all_cards[zap_card.instance_id] = zap_card
 
@@ -567,8 +569,7 @@ class TestMagicSpells(unittest.TestCase):
                                      thresholds=Thresholds(fire=1), idx=91)
         _place_minion_on_board(state, enemy, Position(avatar_pos.x, avatar_pos.y + 1))
 
-        spell = _create_test_magic("p1", "Trial by Fire", cost=3,
-                                    thresholds=Thresholds(fire=1), idx=11)
+        spell = _load_impl_spell("Trial by Fire", "p1", 11)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
@@ -592,8 +593,7 @@ class TestMagicSpells(unittest.TestCase):
                                      thresholds=Thresholds(fire=1), idx=92)
         _place_minion_on_board(state, enemy, Position(avatar_pos.x, avatar_pos.y + 1))
 
-        spell = _create_test_magic("p1", "Immolation", cost=1,
-                                    thresholds=Thresholds(fire=3), idx=12)
+        spell = _load_impl_spell("Immolation", "p1", 12)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
@@ -617,8 +617,7 @@ class TestMagicSpells(unittest.TestCase):
                                      thresholds=Thresholds(air=1), idx=93)
         _place_minion_on_board(state, enemy, Position(avatar_pos.x, avatar_pos.y + 1))
 
-        spell = _create_test_magic("p1", "Arc Lightning", cost=4,
-                                    thresholds=Thresholds(air=2), idx=13)
+        spell = _load_impl_spell("Arc Lightning", "p1", 13)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
@@ -636,13 +635,12 @@ class TestMagicSpells(unittest.TestCase):
         _set_p1_thresholds(state, earth=5)
         state.p1_avatar.life = 10  # Reduced from max
 
-        spell = _create_test_magic("p1", "Divine Healing", cost=1,
-                                    thresholds=Thresholds(earth=3), idx=14)
+        spell = _load_impl_spell("Divine Healing", "p1", 14)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
         new_state, result = execute_magic_effect(
-            state, spell, state.p1_avatar.card.instance_id, 
+            state, spell, state.p1_avatar.card.instance_id,
         )
         self.assertTrue(result.valid, f"Divine Healing should work: {result.error}")
         self.assertEqual(new_state.p1_avatar.life, 17)
@@ -659,8 +657,7 @@ class TestMagicSpells(unittest.TestCase):
         _place_minion_on_board(state, enemy, Position(2, 1))
         enemy.damage = 1  # Wounded = has damage
 
-        spell = _create_test_magic("p1", "Fatality", cost=3,
-                                    thresholds=Thresholds(fire=1, air=1), idx=15)
+        spell = _load_impl_spell("Fatality", "p1", 15)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
@@ -683,8 +680,7 @@ class TestMagicSpells(unittest.TestCase):
         _place_minion_on_board(state, enemy, Position(2, 1))
         # damage = 0 -> NOT wounded
 
-        spell = _create_test_magic("p1", "Fatality", cost=3,
-                                    thresholds=Thresholds(fire=1, air=1), idx=16)
+        spell = _load_impl_spell("Fatality", "p1", 16)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
@@ -788,8 +784,7 @@ class TestGameSimulation(unittest.TestCase):
                                      thresholds=Thresholds(air=1), idx=96)
         _place_minion_on_board(state, enemy, Position(avatar_pos.x, avatar_pos.y + 1))
 
-        zap = _create_test_magic("p1", "Zap!", cost=1,
-                                  thresholds=Thresholds(air=1), idx=19)
+        zap = _load_impl_spell("Zap!", "p1", 19)
         state.p1_zones.hand.append(zap)
         state.all_cards[zap.instance_id] = zap
 
@@ -824,8 +819,7 @@ class TestSpecificCards(unittest.TestCase):
                                      thresholds=Thresholds(fire=1), idx=97)
         _place_minion_on_board(state, enemy, Position(avatar_pos.x, avatar_pos.y + 1))
 
-        spell = _create_test_magic("p1", "Immolation", cost=1,
-                                    thresholds=Thresholds(fire=3), idx=20)
+        spell = _load_impl_spell("Immolation", "p1", 20)
         state.p1_zones.hand.append(spell)
         state.all_cards[spell.instance_id] = spell
 
@@ -839,23 +833,23 @@ class TestSpecificCards(unittest.TestCase):
 
     def test_zap_can_target_avatar(self):
         """Zap! targets 'unit' which includes avatars."""
-        tinfo = get_spell_targeting_info("Zap!")
+        tinfo = _load_impl_spell("Zap!", "p1").targeting_info
         self.assertEqual(tinfo["target_type"], "unit")
         self.assertEqual(tinfo["range"], "any")
 
     def test_trial_by_fire_only_targets_minions(self):
         """Trial by Fire targets 'minion' not 'unit' - can't hit avatars."""
-        tinfo = get_spell_targeting_info("Trial by Fire")
+        tinfo = _load_impl_spell("Trial by Fire", "p1").targeting_info
         self.assertEqual(tinfo["target_type"], "minion")
 
     def test_divine_healing_no_target_required(self):
         """Divine Healing doesn't require a target."""
-        tinfo = get_spell_targeting_info("Divine Healing")
+        tinfo = _load_impl_spell("Divine Healing", "p1").targeting_info
         self.assertFalse(tinfo["requires_target"])
 
     def test_fatality_only_targets_wounded(self):
         """Fatality targeting info should specify wounded_minion."""
-        tinfo = get_spell_targeting_info("Fatality")
+        tinfo = _load_impl_spell("Fatality", "p1").targeting_info
         self.assertEqual(tinfo["target_type"], "wounded_minion")
 
     def test_charge_keyword_on_correct_cards(self):

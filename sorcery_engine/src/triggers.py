@@ -1,44 +1,29 @@
 """
 Trigger entrypoints for Genesis and Deathrite.
 
-This module keeps the existing trigger API used by the engine, while delegating
-Genesis execution to the storyline system.
+Keywords are checked via the structured set[Keyword] on each Card —
+no text parsing, no cross-referencing the canonical database.
 """
 
 from __future__ import annotations
 
-from typing import Optional
-
-from models import Card, GameState
+from models import Card, GameState, Keyword
 from storyline import (
     StorylineEvent,
     StorylineEventType,
     enqueue_storyline_event,
     resolve_storyline_events,
 )
-from storyline_keywords import card_has_canonical_keyword
 
 
 def has_genesis(card: Card) -> bool:
-    """Check Genesis keyword using canonical card database entries."""
-    return card_has_canonical_keyword(card, "Genesis")
+    """Check Genesis keyword via structured card data."""
+    return Keyword.GENESIS in card.keywords
 
 
 def has_deathrite(card: Card) -> bool:
-    """Check Deathrite keyword using canonical card database entries."""
-    return card_has_canonical_keyword(card, "Deathrite")
-
-
-def get_genesis_text(card: Card) -> Optional[str]:
-    if not has_genesis(card):
-        return None
-    return card.text
-
-
-def get_deathrite_text(card: Card) -> Optional[str]:
-    if not has_deathrite(card):
-        return None
-    return card.text
+    """Check Deathrite keyword via structured card data."""
+    return Keyword.DEATHRITE in card.keywords
 
 
 def trigger_genesis(

@@ -839,35 +839,16 @@ def cast_magic(
         return state, ValidationResult.fail("Card is not a magic")
 
     try:
-        from magic_spells import (
-            can_cast_magic_spell,
-            execute_magic_effect,
-            get_spell_targeting_info,
-        )
+        from magic_spells import execute_magic_effect
     except ImportError as exc:
         return state, ValidationResult.fail(f"Magic system unavailable: {exc}")
 
-    if not can_cast_magic_spell(magic_card.name):
+    if not magic_card.cast_effects:
         return state, ValidationResult.fail(
             f"Magic spell '{magic_card.name}' not implemented yet (cast disabled)"
         )
 
     normalized_targets = dict(targets)
-    targeting_info = get_spell_targeting_info(magic_card.name)
-    if targeting_info and targeting_info.get("requires_target"):
-        target_type = targeting_info.get("target_type")
-        if (
-            target_type == "minion"
-            and "target_minion_id" not in normalized_targets
-            and "target_unit_id" in normalized_targets
-        ):
-            normalized_targets["target_minion_id"] = normalized_targets.pop("target_unit_id")
-        elif (
-            target_type == "unit"
-            and "target_unit_id" not in normalized_targets
-            and "target_minion_id" in normalized_targets
-        ):
-            normalized_targets["target_unit_id"] = normalized_targets.pop("target_minion_id")
 
     # Pay mana cost.
     if magic_card.cost is not None:
@@ -1280,7 +1261,6 @@ def _dispatch_attack_storyline_event(
             "target_id": target_id,
             "target_position": target_position,
         },
-        use_temporary_fallback=False,
     )
     event_queue = enqueue_storyline_event(event)
     state, _ = resolve_storyline_events(state, event_queue)

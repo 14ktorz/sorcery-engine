@@ -117,10 +117,11 @@
       "attack": 1,
       "defence": 1,
       "life": null,
-      "keywords": [],
+      "keywords": ["spellcaster", "genesis"],
       "ranged_value": 0,
       "text": "Spellcaster\n\nGenesis \u2192 Draw a spell.",
-      "_implementation_notes": "Genesis: Draw a spell (resolved by generic text parser)"
+      "genesis_effects": [{"type": "draw_spell", "count": 1, "target": "controller"}],
+      "_implementation_notes": "Genesis: Draw a spell (data-driven via genesis_effects)"
     },
     {
       "card_id": 1004,
@@ -361,7 +362,9 @@
       "keywords": [],
       "ranged_value": 0,
       "text": "May be cast by any ally.\n\nDeal 3 damage to target minion nearby.",
-      "_implementation_notes": "Simple implemented effects"
+      "targeting_info": {"requires_target": true, "target_type": "minion", "range": "nearby", "ally_cast": true},
+      "cast_effects": [{"type": "deal_damage", "amount": 3, "target": "chosen_unit"}],
+      "_implementation_notes": "Deal 3 damage to target nearby minion; may be cast by any ally"
     },
     {
       "card_id": 1019,
@@ -409,7 +412,9 @@
       "keywords": [],
       "ranged_value": 0,
       "text": "Deal 1 damage to target unit.",
-      "_implementation_notes": "Simple implemented effects"
+      "targeting_info": {"requires_target": true, "target_type": "unit", "range": "any"},
+      "cast_effects": [{"type": "deal_damage", "amount": 1, "target": "chosen_unit"}],
+      "_implementation_notes": "Deal 1 damage to any target unit (any range)"
     },
     {
       "card_id": 1023,
@@ -995,7 +1000,9 @@
       "keywords": [],
       "ranged_value": 0,
       "text": "Deal 7 damage to target minion nearby.",
-      "_implementation_notes": "Simple implemented effects"
+      "targeting_info": {"requires_target": true, "target_type": "minion", "range": "nearby"},
+      "cast_effects": [{"type": "deal_damage", "amount": 7, "target": "chosen_unit"}],
+      "_implementation_notes": "Deal 7 damage to target nearby minion"
     },
     {
       "card_id": 1061,
@@ -1017,6 +1024,8 @@
       "keywords": [],
       "ranged_value": 0,
       "text": "Deal 4 damage to target nearby unit.",
+      "targeting_info": {"requires_target": true, "target_type": "unit", "range": "nearby"},
+      "cast_effects": [{"type": "deal_damage", "amount": 4, "target": "chosen_unit"}],
       "_implementation_notes": "Deal 4 damage to target nearby unit (minions + avatars)"
     },
     {
@@ -1039,7 +1048,9 @@
       "keywords": [],
       "ranged_value": 0,
       "text": "You gain 7 life.",
-      "_implementation_notes": "Simple heal spell, no target needed"
+      "targeting_info": {"requires_target": false},
+      "cast_effects": [{"type": "gain_life", "amount": 7, "target": "controller"}],
+      "_implementation_notes": "Caster gains 7 life (Death's Door check handled by GAIN_LIFE effect)"
     },
     {
       "card_id": 1063,
@@ -1062,6 +1073,8 @@
       "keywords": [],
       "ranged_value": 0,
       "text": "Kill target wounded minion.",
+      "targeting_info": {"requires_target": true, "target_type": "wounded_minion", "range": "any"},
+      "cast_effects": [{"type": "destroy_card", "target": "chosen_unit"}],
       "_implementation_notes": "Kill (=destroy) target wounded minion. Codex: wounded = has damage this turn."
     }
   ]

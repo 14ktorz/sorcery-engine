@@ -70,6 +70,10 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
                 'strike_first': Keyword.STRIKE_FIRST,
                 'immobile': Keyword.IMMOBILE,
                 'stealth': Keyword.STEALTH,
+                'spellcaster': Keyword.SPELLCASTER,
+                'genesis': Keyword.GENESIS,
+                'deathrite': Keyword.DEATHRITE,
+                'ward': Keyword.WARD,
             }
             if kw_str in kw_map:
                 keywords.add(kw_map[kw_str])
@@ -77,7 +81,7 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
                 print(f"Warning: Unknown keyword '{kw_str}' in {card_data['name']}")
         except Exception as e:
             print(f"Error parsing keyword '{kw_str}': {e}")
-    
+
     # Create Card instance
     card = Card(
         instance_id=instance_id,
@@ -96,9 +100,12 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         keywords=keywords,
         ranged_value=card_data.get('ranged_value', 0),
         movement_plus_value=0,
-        text=card_data.get('text', '')
+        text=card_data.get('text', ''),
+        cast_effects=card_data.get('cast_effects', []),
+        genesis_effects=card_data.get('genesis_effects', []),
+        targeting_info=card_data.get('targeting_info', {}),
     )
-    
+
     return card
 
 def create_implemented_deck(

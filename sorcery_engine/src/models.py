@@ -133,6 +133,11 @@ class Card:
     ranged_value: int = 0  # 0 means no ranged, 1+ is ranged distance
     movement_plus_value: int = 0  # 0 means no movement bonus
 
+    # DATA-DRIVEN EFFECTS - Populated from implemented_cards.json, never parsed from text
+    cast_effects: List[dict] = field(default_factory=list)     # effect specs for magic spells
+    genesis_effects: List[dict] = field(default_factory=list)  # effect specs for Genesis keyword
+    targeting_info: dict = field(default_factory=dict)         # spell targeting metadata
+
     # State fields (not in card definition, but tracked during game)
     damage: int = 0  # For minions
     tapped: bool = False

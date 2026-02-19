@@ -1,5 +1,5 @@
 """
-Tests for canonical magic registry and trigger integration.
+Tests for canonical magic registry, spell data, and trigger integration.
 """
 
 from __future__ import annotations
@@ -10,18 +10,19 @@ from pathlib import Path
 import pytest
 
 from actions import cast_minion
-from magic_spells import IMPLEMENTED_SPELLS, can_cast_magic, get_implemented_spells
 from models import (
     Avatar,
     Board,
     Card,
     CardType,
     GameState,
+    Keyword,
     Phase,
     PlayerZones,
     Position,
     Rarity,
     SiteSquare,
+    Thresholds,
 )
 from triggers import check_and_trigger_genesis, has_deathrite, has_genesis
 
@@ -35,6 +36,19 @@ def _load_card_database() -> list[dict]:
         Path("../../cards_database.json"),
     ]
 
+    for path in possible_paths:
+        if path.exists():
+            with path.open("r", encoding="utf-8") as handle:
+                return json.load(handle)["cards"]
+    return []
+
+
+def _load_implemented_cards() -> list[dict]:
+    possible_paths = [
+        Path("data/implemented_cards.json"),
+        Path("../data/implemented_cards.json"),
+        Path("implemented_cards.json"),
+    ]
     for path in possible_paths:
         if path.exists():
             with path.open("r", encoding="utf-8") as handle:
@@ -76,86 +90,123 @@ def _make_basic_state() -> GameState:
 
 
 def test_no_invented_spells():
-    cards = _load_card_database()
-    if not cards:
-        pytest.skip("cards_database.json not found")
+    canonical = _load_card_database()
+    implemented = _load_implemented_cards()
+    if not canonical or not implemented:
+        pytest.skip("cards_database.json or implemented_cards.json not found")
 
-    magic_names = {c["name"] for c in cards if c.get("type") == "Magic"}
-    implemented = get_implemented_spells()
-
-    for spell_name in implemented.keys():
-        assert spell_name in magic_names, f"Implemented spell not in canonical DB: {spell_name}"
-
-
-def test_spell_registry_structure():
-    spells = get_implemented_spells()
-    assert len(spells) > 0
-    for name, text in spells.items():
-        assert isinstance(name, str) and name
-        assert isinstance(text, str) and text
+    canonical_magic_names = {c["name"] for c in canonical if c.get("type") == "Magic"}
+    for card in implemented:
+        if card.get("type") == "Magic":
+            assert card["name"] in canonical_magic_names, (
+                f"Implemented spell not in canonical DB: {card['name']}"
+            )
 
 
-def test_can_cast_magic():
-    if "Zap!" in IMPLEMENTED_SPELLS:
-        assert can_cast_magic("Zap!")
-    assert not can_cast_magic("NonexistentSpell")
-    assert not can_cast_magic("")
+def test_all_spells_have_cast_effects():
+    implemented = _load_implemented_cards()
+    if not implemented:
+        pytest.skip("implemented_cards.json not found")
+
+    for card in implemented:
+        if card.get("type") == "Magic":
+            assert card.get("cast_effects"), (
+                f"Magic card '{card['name']}' has no cast_effects"
+            )
 
 
-def test_genesis_detection_uses_canonical_cards():
-    land_surveyor = Card(
-        instance_id="ls1",
+def test_all_spells_have_targeting_info():
+    implemented = _load_implemented_cards()
+    if not implemented:
+        pytest.skip("implemented_cards.json not found")
+
+    for card in implemented:
+        if card.get("type") == "Magic":
+            assert card.get("targeting_info"), (
+                f"Magic card '{card['name']}' has no targeting_info"
+            )
+
+
+def test_cast_effects_schema():
+    """Each cast_effect must have a 'type' key with a known value."""
+    known_types = {"deal_damage", "destroy_card", "draw_spell", "draw_site",
+                   "gain_life", "lose_life"}
+    implemented = _load_implemented_cards()
+    if not implemented:
+        pytest.skip("implemented_cards.json not found")
+
+    for card in implemented:
+        for spec in card.get("cast_effects", []):
+            assert spec.get("type") in known_types, (
+                f"Unknown effect type '{spec.get('type')}' in '{card['name']}'"
+            )
+
+
+def test_zap_is_castable():
+    implemented = _load_implemented_cards()
+    if not implemented:
+        pytest.skip("implemented_cards.json not found")
+    zap = next((c for c in implemented if c["name"] == "Zap!"), None)
+    assert zap is not None
+    assert bool(zap.get("cast_effects")), "Zap! has no cast_effects"
+
+
+def test_genesis_detection_uses_keywords():
+    """has_genesis() reads from card.keywords — not card.text."""
+    with_genesis = Card(
+        instance_id="wg1",
         card_id=1,
-        name="Land Surveyor",
+        name="Test Minion",
         type=CardType.MINION,
         owner="p1",
         rarity=Rarity.ORDINARY,
-        slug="land-surveyor",
+        slug="test-minion",
         variant_id=1,
-        text="Genesis \u2192 Draw a site.",
+        keywords={Keyword.GENESIS},
     )
-    assert has_genesis(land_surveyor) is True
+    assert has_genesis(with_genesis) is True
 
-    fake_card = Card(
-        instance_id="fake1",
+    without_genesis = Card(
+        instance_id="wog1",
         card_id=2,
-        name="Fake Genesis Unit",
+        name="Plain Minion",
         type=CardType.MINION,
         owner="p1",
         rarity=Rarity.ORDINARY,
-        slug="fake",
+        slug="plain-minion",
         variant_id=1,
-        text="Genesis - totally custom text",
+        keywords=set(),
     )
-    assert has_genesis(fake_card) is False
+    assert has_genesis(without_genesis) is False
 
 
-def test_deathrite_detection_uses_canonical_cards():
-    mordred = Card(
-        instance_id="mordred1",
+def test_deathrite_detection_uses_keywords():
+    """has_deathrite() reads from card.keywords — not card.text."""
+    with_dr = Card(
+        instance_id="dr1",
         card_id=3,
-        name="Sir Mordred",
+        name="Test Deathrite",
         type=CardType.MINION,
         owner="p1",
         rarity=Rarity.UNIQUE,
-        slug="sir-mordred",
+        slug="test-deathrite",
         variant_id=1,
-        text="Genesis & Deathrite \u2192 Kill target adjacent enemy minion.",
+        keywords={Keyword.DEATHRITE},
     )
-    assert has_deathrite(mordred) is True
+    assert has_deathrite(with_dr) is True
 
-    no_deathrite = Card(
-        instance_id="ls2",
+    without_dr = Card(
+        instance_id="nodr1",
         card_id=4,
-        name="Land Surveyor",
+        name="No Deathrite",
         type=CardType.MINION,
         owner="p1",
         rarity=Rarity.ORDINARY,
-        slug="land-surveyor",
+        slug="no-deathrite",
         variant_id=2,
-        text="Genesis \u2192 Draw a site.",
+        keywords={Keyword.GENESIS},
     )
-    assert has_deathrite(no_deathrite) is False
+    assert has_deathrite(without_dr) is False
 
 
 def test_trigger_integration_supported_genesis_draws_site():
@@ -170,9 +221,10 @@ def test_trigger_integration_supported_genesis_draws_site():
         rarity=Rarity.ORDINARY,
         slug="land-surveyor",
         variant_id=3,
-        text="Genesis \u2192 Draw a site.",
         attack=1,
         defence=1,
+        keywords={Keyword.GENESIS},
+        genesis_effects=[{"type": "draw_site", "count": 1, "target": "controller"}],
     )
     state.register_card(land_surveyor)
 
@@ -230,7 +282,8 @@ def test_cast_minion_triggers_supported_genesis():
         cost=2,
         attack=1,
         defence=1,
-        text="Genesis \u2192 Draw a site.",
+        keywords={Keyword.GENESIS},
+        genesis_effects=[{"type": "draw_site", "count": 1, "target": "controller"}],
     )
     state.p1_zones.hand.append(minion)
     state.register_card(minion)
@@ -253,4 +306,3 @@ def test_cast_minion_triggers_supported_genesis():
     assert minion.instance_id in new_state.board.get_square(target_position).units_on_surface
     assert all(card.instance_id != minion.instance_id for card in new_state.p1_zones.hand)
     assert any(card.instance_id == "atlas_site_1" for card in new_state.p1_zones.hand)
-

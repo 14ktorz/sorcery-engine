@@ -5,7 +5,6 @@ This module is intentionally minimal:
 - event modeling
 - event queue processing
 - effect resolution dispatch
-- temporary fallback dispatch
 """
 
 from __future__ import annotations
@@ -15,9 +14,8 @@ from enum import Enum
 from typing import Any
 
 from effects import Effect, resolve_effects
-from models import GameState
+from models import GameState, Keyword
 from storyline_genesis_effects import get_genesis_effects_for_card
-from storyline_keywords import card_has_canonical_keyword, resolve_genesis_temporary
 
 
 class StorylineEventType(Enum):
@@ -33,7 +31,6 @@ class StorylineEvent:
     controller: str
     effects: list[Effect] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
-    use_temporary_fallback: bool = True
 
 
 def _attach_effects_to_event(state: GameState, event: StorylineEvent) -> StorylineEvent:
@@ -42,7 +39,7 @@ def _attach_effects_to_event(state: GameState, event: StorylineEvent) -> Storyli
         return event
 
     if event.event_type == StorylineEventType.GENESIS_ON_ENTER:
-        if not card_has_canonical_keyword(source_card, "Genesis"):
+        if Keyword.GENESIS not in source_card.keywords:
             return event
         effects = get_genesis_effects_for_card(source_card)
         if effects:
@@ -52,7 +49,6 @@ def _attach_effects_to_event(state: GameState, event: StorylineEvent) -> Storyli
                 controller=event.controller,
                 effects=effects,
                 metadata=event.metadata,
-                use_temporary_fallback=False,
             )
     return event
 
@@ -99,13 +95,10 @@ def resolve_storyline_events(
             logs.extend(effect_logs)
             continue
 
-        if event.use_temporary_fallback and event.event_type == StorylineEventType.GENESIS_ON_ENTER:
-            current_state, fallback_logs = resolve_genesis_temporary(
-                current_state,
-                source_card,
-                event.controller,
-            )
-            logs.extend(fallback_logs)
+        if event.event_type == StorylineEventType.GENESIS_ON_ENTER:
+            if Keyword.GENESIS in source_card.keywords and not source_card.genesis_effects:
+                logs.append(f"{source_card.name} Genesis trigger")
+                logs.append("  TODO: genesis_effects not declared for this card.")
             continue
 
         if event.event_type in {StorylineEventType.ATTACK_UNIT, StorylineEventType.ATTACK_SITE}:

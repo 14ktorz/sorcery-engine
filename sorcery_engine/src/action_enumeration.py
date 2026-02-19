@@ -57,11 +57,7 @@ from actions import (
 from abilities import has_charge, has_immobile, get_movement_plus, get_ranged_value
 
 # Import magic spell helpers
-from magic_spells import (
-    can_cast_magic_spell,
-    get_valid_spell_targets,
-    get_spell_targeting_info
-)
+from magic_spells import get_valid_spell_targets
 
 # ============================================================================
 # HELPERS: AFFORDABILITY & CASTING
@@ -244,12 +240,12 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
     for magic_card in magics_in_hand:
         if not validate_spell_cast(state, magic_card, player).valid:
             continue
-        if not can_cast_magic_spell(magic_card.name):
+        if not magic_card.cast_effects:
             continue
-        targeting_info = get_spell_targeting_info(magic_card.name)
+        targeting_info = magic_card.targeting_info
         if not targeting_info:
             continue
-        if targeting_info["requires_target"]:
+        if targeting_info.get("requires_target"):
             valid_targets = get_valid_spell_targets(state, magic_card, player)
             for target_id in valid_targets:
                 actions.append(make_cast_magic_action(
