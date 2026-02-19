@@ -1,43 +1,24 @@
 """
-Structured Genesis effects registry (partial migration).
+Genesis effects resolved via the generic text parser.
 
-Only a small subset is migrated on purpose.
+get_genesis_effects_for_card() is the single entry point used by the
+storyline dispatcher.  It delegates entirely to genesis_effect_parser so that
+no card-name-specific logic lives here.
 """
 
 from __future__ import annotations
 
-from effects import Effect, EffectType
+from effects import Effect
+from genesis_effect_parser import parse_genesis_effects
 from models import Card
-
-
-# Cards migrated from temporary text-based Genesis resolution to structured effects.
-MIGRATED_GENESIS_CARDS: set[str] = {
-    "Land Surveyor",
-    "Grain Sparrow",
-}
-
-
-_GENESIS_EFFECTS_BY_CARD_NAME: dict[str, list[Effect]] = {
-    "Land Surveyor": [
-        Effect(
-            effect_type=EffectType.DRAW_SITE,
-            count=1,
-            target_player="controller",
-        )
-    ],
-    "Grain Sparrow": [
-        Effect(
-            effect_type=EffectType.GAIN_LIFE,
-            amount=2,
-            target_player="controller",
-        )
-    ],
-}
 
 
 def get_genesis_effects_for_card(card: Card) -> list[Effect]:
     """
-    Return structured Genesis effects for migrated cards only.
-    """
-    return list(_GENESIS_EFFECTS_BY_CARD_NAME.get(card.name, []))
+    Return structured Genesis effects by parsing the card's rules text.
 
+    Returns an empty list when the effect text is not yet supported by the
+    parser (the caller will fall back to resolve_genesis_temporary).
+    """
+    effects = parse_genesis_effects(card)
+    return effects if effects is not None else []

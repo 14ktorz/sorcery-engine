@@ -46,34 +46,46 @@ class Phase(Enum):
 
 class Keyword(Enum):
     """
-    Structured keyword abilities.
+    Structured keyword abilities from the official Sorcery rulebook glossary.
     
     CRITICAL: Keywords are DATA, not inferred from text at runtime.
     They are populated once during card loading, never parsed dynamically.
+    
+    RULEBOOK SOURCE: All keywords listed here are from the official rulebook
+    glossary (pages 32-36). NO keywords are invented or assumed.
     """
-    # Movement Keywords
+    # Movement Keywords (Rulebook pg 32-34)
     AIRBORNE = "airborne"
-    FLYING = "flying"  # Alias for AIRBORNE
     BURROWING = "burrowing"
     SUBMERGE = "submerge"
     VOIDWALK = "voidwalk"
+    MOVEMENT_PLUS = "movement_plus"  # "Movement +X" - has numeric value
+    MOVES_FREELY = "moves_freely"
     
-    # Combat Keywords
+    # Combat Keywords (Rulebook pg 32-35)
     STRIKE_FIRST = "strike_first"
     LETHAL = "lethal"
     CHARGE = "charge"
+    RANGED = "ranged"  # "Ranged X" - has numeric value
+    LANCE = "lance"
     
-    # Defensive Keywords
-    DEFENDER = "defender"
-    GUARD = "guard"  # Some cards use "Guard" instead of "Defender"
+    # Ability Keywords (Rulebook pg 32-36)
+    DEATHRITE = "deathrite"
+    GENESIS = "genesis"
+    SPELLCASTER = "spellcaster"
+    WARD = "ward"
     
-    # Status Keywords
+    # Status Keywords (Rulebook pg 33-35)
     STEALTH = "stealth"
     IMMOBILE = "immobile"
     
-    # Special Keywords (with values handled separately)
-    RANGED = "ranged"  # Has numeric value
-    MOVEMENT_PLUS = "movement_plus"  # Has numeric value
+    # DEPRECATED - Not in rulebook glossary
+    # These are kept for backward compatibility with existing card data
+    # but should be migrated to correct keywords
+    DEFENDER = "defender"  # NOT in rulebook - likely meant to be handled differently
+    FLYING = "flying"  # NOT in rulebook - use AIRBORNE instead
+    GUARD = "guard"  # NOT in rulebook - use DEFENDER or remove
+
 
 # ============================================================================
 # CORE CARD STRUCTURES

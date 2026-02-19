@@ -191,16 +191,16 @@ def create_initial_game_state(
 
     # Create avatars
     # TODO: Get starting life from avatar card
-    # For now, using placeholder value of 30
+    # For now, using placeholder value of 20
     p1_avatar = Avatar(
         card=p1_avatar_card,
-        life=30,
-        max_life=30
+        life=20,
+        max_life=20
     )
     p2_avatar = Avatar(
         card=p2_avatar_card,
-        life=30,
-        max_life=30
+        life=20,
+        max_life=20
     )
 
     # Create empty board

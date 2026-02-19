@@ -46,6 +46,7 @@ def execute_action(
     state: GameState,
     action: Action,
     mode: ExecutionMode = ExecutionMode.REAL,
+    canonical_actions: Optional[list] = None,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute an action and return the resulting state.
@@ -57,10 +58,18 @@ def execute_action(
     - REAL: full gameplay execution path.
     - SIMULATION: deterministic, finite execution for forward evaluation
       (no reactive/interactive loop entrypoints).
+
+    GUARANTEE: When canonical_actions is provided, the executor NEVER re-enumerates.
+    Validation is only against that list (object identity). The runner must pass
+    the same list used to choose the action. Any action not in that list raises
+    a clear failure.
     
     Args:
         state: Current game state
         action: Action to execute
+        canonical_actions: Optional list from enumerate_legal_actions_with_pass
+            that was used to choose this action; when set, membership is checked
+            against this list instead of re-enumerating.
     
     Returns:
         (new_state, validation_result)
@@ -71,9 +80,13 @@ def execute_action(
         action.player == state.active_player
         and action.type not in {ActionType.DEFEND, ActionType.INTERCEPT, ActionType.PASS}
     ):
-        enumerated_actions = enumerate_legal_actions_with_pass(state, action.player)
-        if action not in enumerated_actions:
-            return state, ValidationResult.fail("Action not present in canonical enumeration")
+        if canonical_actions is not None:
+            if action not in canonical_actions:
+                return state, ValidationResult.fail("Action not present in canonical enumeration")
+        else:
+            enumerated_actions = enumerate_legal_actions_with_pass(state, action.player)
+            if action not in enumerated_actions:
+                return state, ValidationResult.fail("Action not present in canonical enumeration")
 
     action_type = action.type.value if hasattr(action.type, "value") else action.type
     source_card = getattr(action, "card", None) or getattr(action, "source_card", None)

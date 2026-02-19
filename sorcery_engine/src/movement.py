@@ -16,9 +16,11 @@ from models import GameState, Position, Region, Location, SiteSquare, Card, Card
 from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 from abilities import (
+    can_exist_in_region,
     can_take_diagonal_step,
     get_available_regions_for_step,
-    get_max_steps
+    get_max_steps,
+    has_voidwalk,
 )
 
 # ============================================================================
@@ -207,7 +209,7 @@ def validate_horizontal_step(
         return ValidationResult.fail("Cannot move diagonally (need Airborne)")
     
     # Check if can exist in target region
-    if not keywords.can_exist_in_region(to_location.region):
+    if not can_exist_in_region(card, to_location.region):
         return ValidationResult.fail(
             f"Cannot exist in {to_location.region.value}"
         )
@@ -216,7 +218,7 @@ def validate_horizontal_step(
     if to_location.region != Region.VOID:
         square = state.board.get_square(to_location.position)
         if square is None:
-            if not keywords.voidwalk:
+            if not has_voidwalk(card):
                 return ValidationResult.fail("No site at target position")
     
     # If moving to subsurface, verify site type

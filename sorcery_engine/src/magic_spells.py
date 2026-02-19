@@ -157,6 +157,124 @@ def spell_immolation(
     """Immolation: Deal 7 damage to target nearby minion."""
     return _spell_nearby_minion_damage(state, caster_id, target_minion_id, 7)
 
+def _spell_nearby_unit_damage(
+    state: GameState,
+    caster_id: str,
+    target_unit_id: str,
+    damage: int,
+) -> Tuple[GameState, ValidationResult]:
+    """Shared validator/executor for nearby unit damage spells (targets minions AND avatars)."""
+    # Validate target is a unit (minion or avatar) on the surface
+    target_ok, target_error, _, _ = validate_target(
+        state,
+        player="p1",
+        source_id=None,
+        target=Target(card_id=target_unit_id),
+        spec=TargetSpec(
+            kind=TargetKind.CARD,
+            allow_avatar=True,
+            allowed_card_types=(CardType.MINION, CardType.AVATAR),
+        ),
+    )
+    if not target_ok:
+        return state, ValidationResult.fail(target_error or "Target unit not found")
+
+    caster_pos = _get_caster_surface_position(state, caster_id)
+    if caster_pos is None:
+        return state, ValidationResult.fail("Caster position not found")
+
+    target_pos = _get_target_surface_position(state, target_unit_id)
+    if target_pos is None:
+        return state, ValidationResult.fail("Target unit is not in the realm")
+
+    if not caster_pos.is_nearby(target_pos):
+        return state, ValidationResult.fail("Target unit must be nearby caster")
+
+    new_state = deal_damage_to_card(state, target_unit_id, damage, caster_id)
+    return new_state, ValidationResult.ok()
+
+
+@register_spell(
+    "Arc Lightning",
+    "Deal 4 damage to target nearby unit.",
+    {"requires_target": True, "target_type": "unit", "range": "nearby"},
+)
+def spell_arc_lightning(
+    state: GameState,
+    caster_id: str,
+    target_unit_id: str,
+) -> Tuple[GameState, ValidationResult]:
+    """Arc Lightning: Deal 4 damage to target nearby unit."""
+    return _spell_nearby_unit_damage(state, caster_id, target_unit_id, 4)
+
+
+@register_spell(
+    "Divine Healing",
+    "You gain 7 life.",
+    {"requires_target": False, "target_type": None, "range": None},
+)
+def spell_divine_healing(
+    state: GameState,
+    caster_id: str,
+) -> Tuple[GameState, ValidationResult]:
+    """Divine Healing: You gain 7 life."""
+    # Determine caster's owner
+    if caster_id == state.p1_avatar.card.instance_id:
+        avatar = state.p1_avatar
+    elif caster_id == state.p2_avatar.card.instance_id:
+        avatar = state.p2_avatar
+    else:
+        return state, ValidationResult.fail("Caster not recognized")
+
+    # Codex: "You heal" and "Gain life" are synonymous.
+    # Death's Door: cannot gain life (pg 14).
+    if avatar.life <= 0:
+        return state, ValidationResult.fail("Cannot gain life at Death's Door")
+
+    before = avatar.life
+    avatar.life = min(avatar.max_life, avatar.life + 7)
+    gained = avatar.life - before
+    return state, ValidationResult.ok()
+
+
+@register_spell(
+    "Fatality",
+    "Kill target wounded minion.",
+    {"requires_target": True, "target_type": "wounded_minion", "range": "any"},
+)
+def spell_fatality(
+    state: GameState,
+    caster_id: str,
+    target_unit_id: str,
+) -> Tuple[GameState, ValidationResult]:
+    """Fatality: Kill target wounded minion. Codex: Kill = Destroy."""
+    # Validate target is a minion on the surface
+    _, error = _validate_target_minion_on_surface(state, target_unit_id)
+    if error is not None:
+        return state, ValidationResult.fail(error)
+
+    target = state.get_card(target_unit_id)
+    if target is None:
+        return state, ValidationResult.fail("Target minion not found")
+
+    # Codex: "A wounded minion is one that has damage (from this turn)."
+    if target.damage <= 0:
+        return state, ValidationResult.fail("Target minion is not wounded")
+
+    # Codex: "Kill simply means destroy; they are synonyms."
+    # Use the DESTROY_CARD effect to handle full lifecycle (artifacts, graveyard, etc.)
+    from effects import Effect, EffectType, resolve_effect
+    state, _ = resolve_effect(
+        state,
+        Effect(
+            effect_type=EffectType.DESTROY_CARD,
+            target_card_id=target_unit_id,
+        ),
+        target.owner,
+    )
+    return state, ValidationResult.ok()
+
+
 def can_cast_magic(magic_name: str) -> bool:
     """Backward-compatible availability check."""
     return magic_name in IMPLEMENTED_SPELLS
@@ -215,13 +333,16 @@ def get_valid_spell_targets(
     target_type = info["target_type"]
     targets: list[str] = []
 
-    if target_type in {"unit", "minion"}:
+    if target_type in {"unit", "minion", "wounded_minion"}:
         for square in state.board.squares.values():
             if square is None:
                 continue
             for unit_id in square.units_on_surface:
                 unit = state.get_card(unit_id)
                 if unit is None or unit.type != CardType.MINION:
+                    continue
+                # Fatality: only wounded minions (damage > 0)
+                if target_type == "wounded_minion" and unit.damage <= 0:
                     continue
                 targets.append(unit_id)
 

@@ -42,6 +42,7 @@ from action_types import (
 from actions import (
     validate_avatar_play_site,
     validate_minion_summon,
+    validate_spell_cast,
     validate_cast_artifact,
     validate_attack,
     validate_move,
@@ -53,7 +54,7 @@ from actions import (
     is_automaton_artifact,
     is_monument_artifact,
 )
-from abilities import has_immobile, get_movement_plus, get_ranged_value
+from abilities import has_charge, has_immobile, get_movement_plus, get_ranged_value
 
 # Import magic spell helpers
 from magic_spells import (
@@ -239,38 +240,25 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
     if not magics_in_hand:
         return actions
     
-    # Enumerate each magic spell
+    # Enumerate each magic spell (must mirror validate_spell_cast: phase, turn, hand, mana, threshold)
     for magic_card in magics_in_hand:
-        # Check if implemented
+        if not validate_spell_cast(state, magic_card, player).valid:
+            continue
         if not can_cast_magic_spell(magic_card.name):
-            # Spell not implemented - skip
-            # (Could log this as TODO)
             continue
-        
-        # Check affordability
-        if not can_afford_spell(state, magic_card, player):
-            continue
-        
-        # Get targeting info
         targeting_info = get_spell_targeting_info(magic_card.name)
         if not targeting_info:
             continue
-        
         if targeting_info["requires_target"]:
-            # Enumerate ALL valid targets
             valid_targets = get_valid_spell_targets(state, magic_card, player)
-            
             for target_id in valid_targets:
-                # Each target = distinct Action
                 actions.append(make_cast_magic_action(
                     player, magic_card, target_id
                 ))
         else:
-            # No target required
             actions.append(make_cast_magic_action(
                 player, magic_card, None
             ))
-    
     return actions
 
 def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
@@ -325,26 +313,31 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
 def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
     Enumerate all legal move actions.
-    
-    Enumerate only moves that pass engine validation.
-    Each legal destination = distinct Action.
+    Mirrors validate_move: tapped, summoning_sick, phase, owner, adjacency, target.
     """
     actions = []
-    
-    # Find all our units on board
+    if state.phase != Phase.MAIN or state.active_player != player:
+        return actions
     for square in state.board.squares.values():
         if square is None:
             continue
-        
-        # Check surface units
         for unit_id in square.units_on_surface:
             unit = state.get_card(unit_id)
             if not unit or unit.owner != player:
                 continue
-            
+            if unit.tapped:
+                continue
+            if unit.summoning_sick and not has_charge(unit):
+                continue
+            if has_immobile(unit):
+                continue
+            if is_monument_artifact(unit):
+                continue
+            if unit.type == CardType.ARTIFACT and not is_automaton_artifact(unit):
+                continue
+            if unit.type not in {CardType.MINION, CardType.ARTIFACT}:
+                continue
             current_pos = square.position
-            
-            # Try neighboring squares and delegate legality to validate_move().
             for dx in [-1, 0, 1]:
                 for dy in [-1, 0, 1]:
                     if dx == 0 and dy == 0:

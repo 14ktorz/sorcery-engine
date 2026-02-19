@@ -13,7 +13,6 @@ CRITICAL ARCHITECTURE:
 - card.text is for human reference only, never accessed by engine
 """
 
-import re
 from typing import Set, Optional, Literal
 from dataclasses import dataclass
 from models import Card, CardType, Region, Position, Location, Keyword
@@ -328,15 +327,6 @@ def can_intercept(interceptor: Card, moving_unit: Card) -> bool:
     
     return True
 
-
-def has_defender_or_guard(card: Card) -> bool:
-    """
-    Check if card has Defender or Guard keyword.
-    
-    CRITICAL: Uses structured data only. NO text parsing.
-    This function is called during action enumeration - must be O(1).
-    """
-    return Keyword.DEFENDER in card.keywords
 
 # ============================================================================
 # SUMMONING SICKNESS OVERRIDE

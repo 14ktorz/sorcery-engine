@@ -1,0 +1,1068 @@
+{
+  "version": "1.1",
+  "description": "Implemented cards for Sorcery engine - audited and verified",
+  "total_cards": 44,
+  "cards_by_type": {
+    "Site": 10,
+    "Minion": 28,
+    "Magic": 6
+  },
+  "cards": [
+    {
+      "card_id": 1000,
+      "name": "Active Volcano",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1001,
+      "name": "Deep Sea",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1002,
+      "name": "Eltham Townsfolk",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1003,
+      "name": "Fertile Earth",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1064,
+      "name": "Apprentice Wizard",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "Spellcaster\n\nGenesis \u2192 Draw a spell.",
+      "_implementation_notes": "Genesis: Draw a spell (resolved by generic text parser)"
+    },
+    {
+      "card_id": 1004,
+      "name": "Ghoul",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1006,
+      "name": "Hellhounds",
+      "type": "Minion",
+      "sub_types": [
+        "Demon"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1007,
+      "name": "Horrible Hybrids",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1009,
+      "name": "Mountain Peaks",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1011,
+      "name": "Noxious Corpse",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [
+        "lethal"
+      ],
+      "ranged_value": 0,
+      "text": "Lethal",
+      "_implementation_notes": "Keywords only: lethal"
+    },
+    {
+      "card_id": 1012,
+      "name": "Penitent Knight",
+      "type": "Minion",
+      "sub_types": [
+        "Knight",
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1013,
+      "name": "Plague Rat",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "keywords": [
+        "lethal"
+      ],
+      "ranged_value": 0,
+      "text": "Lethal",
+      "_implementation_notes": "Keywords only: lethal"
+    },
+    {
+      "card_id": 1015,
+      "name": "Serava Townsfolk",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1016,
+      "name": "Ten-tonne Slug",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 7,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 7,
+      "defence": 7,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1017,
+      "name": "Trial by Fire",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "May be cast by any ally.\n\nDeal 3 damage to target minion nearby.",
+      "_implementation_notes": "Simple implemented effects"
+    },
+    {
+      "card_id": 1019,
+      "name": "Wild Fanatic",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [
+        "charge"
+      ],
+      "ranged_value": 0,
+      "text": "Charge",
+      "_implementation_notes": "Keywords only: charge"
+    },
+    {
+      "card_id": 1020,
+      "name": "Zap!",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "Deal 1 damage to target unit.",
+      "_implementation_notes": "Simple implemented effects"
+    },
+    {
+      "card_id": 1023,
+      "name": "Wyvern",
+      "type": "Minion",
+      "sub_types": [
+        "Beast",
+        "Dragon"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": 6,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 5,
+      "defence": 5,
+      "life": null,
+      "keywords": [
+        "airborne"
+      ],
+      "ranged_value": 0,
+      "text": "Airborne",
+      "_implementation_notes": "Keywords only: airborne"
+    },
+    {
+      "card_id": 1024,
+      "name": "Sherwood Huntress",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [
+        "ranged"
+      ],
+      "ranged_value": 1,
+      "text": "Ranged",
+      "_implementation_notes": "Keywords only: ranged"
+    },
+    {
+      "card_id": 1026,
+      "name": "Brown Bears",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1028,
+      "name": "Plumed Pegasus",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [
+        "airborne"
+      ],
+      "ranged_value": 0,
+      "text": "Airborne",
+      "_implementation_notes": "Keywords only: airborne"
+    },
+    {
+      "card_id": 1029,
+      "name": "Snow Leopard",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1040,
+      "name": "Amazon Warriors",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 5,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 5,
+      "defence": 5,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1041,
+      "name": "Autumn Unicorn",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1042,
+      "name": "Belmotte Longbowmen",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [
+        "ranged"
+      ],
+      "ranged_value": 1,
+      "text": "Ranged",
+      "_implementation_notes": "Keywords only: ranged"
+    },
+    {
+      "card_id": 1043,
+      "name": "Bosk Troll",
+      "type": "Minion",
+      "sub_types": [
+        "Troll"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1044,
+      "name": "Gyre Hippogriffs",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Exceptional",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [
+        "airborne",
+        "charge"
+      ],
+      "ranged_value": 0,
+      "text": "Airborne, Charge",
+      "_implementation_notes": "Keywords only: charge, airborne"
+    },
+    {
+      "card_id": 1045,
+      "name": "Swamp Buffalo",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1046,
+      "name": "Wild Boars",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1047,
+      "name": "Aqueduct",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "earth",
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1048,
+      "name": "Lighthouse",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "air",
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1049,
+      "name": "Oasis",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "fire",
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1051,
+      "name": "Ruins",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "air",
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1052,
+      "name": "Steppe",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "earth",
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1053,
+      "name": "Windmill",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "air",
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla site (no abilities)"
+    },
+    {
+      "card_id": 1054,
+      "name": "Highland Clansmen",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 7,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 5,
+      "defence": 5,
+      "life": null,
+      "keywords": [
+        "charge"
+      ],
+      "ranged_value": 0,
+      "text": "Charge",
+      "_implementation_notes": "Keywords only: charge"
+    },
+    {
+      "card_id": 1055,
+      "name": "Ogre Goons",
+      "type": "Minion",
+      "sub_types": [
+        "Ogre"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1056,
+      "name": "Petrosian Cavalry",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "keywords": [
+        "charge"
+      ],
+      "ranged_value": 0,
+      "text": "Charge",
+      "_implementation_notes": "Keywords only: charge"
+    },
+    {
+      "card_id": 1057,
+      "name": "Raal Dromedary",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1058,
+      "name": "Sirocco Scorpions",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "keywords": [
+        "lethal"
+      ],
+      "ranged_value": 0,
+      "text": "Lethal",
+      "_implementation_notes": "Keywords only: lethal"
+    },
+    {
+      "card_id": 1060,
+      "name": "Immolation",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Unique",
+      "cost": 1,
+      "fire_threshold": 3,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "Deal 7 damage to target minion nearby.",
+      "_implementation_notes": "Simple implemented effects"
+    },
+    {
+      "card_id": 1061,
+      "name": "Arc Lightning",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "Deal 4 damage to target nearby unit.",
+      "_implementation_notes": "Deal 4 damage to target nearby unit (minions + avatars)"
+    },
+    {
+      "card_id": 1062,
+      "name": "Divine Healing",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 3,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "You gain 7 life.",
+      "_implementation_notes": "Simple heal spell, no target needed"
+    },
+    {
+      "card_id": 1063,
+      "name": "Fatality",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "air",
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "keywords": [],
+      "ranged_value": 0,
+      "text": "Kill target wounded minion.",
+      "_implementation_notes": "Kill (=destroy) target wounded minion. Codex: wounded = has damage this turn."
+    }
+  ]
+}

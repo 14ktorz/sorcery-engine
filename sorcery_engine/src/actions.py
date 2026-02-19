@@ -690,7 +690,7 @@ def validate_use_ranged(
     if _get_unit_position(state, shooter_id) is None:
         return ValidationResult.fail("Shooter not on board")
 
-    hit_target_id = get_ranged_hit_target_id(state, shooter_id, direction, keywords.ranged)
+    hit_target_id = get_ranged_hit_target_id(state, shooter_id, direction, get_ranged_value(shooter))
     if hit_target_id is None:
         return ValidationResult.fail("No unit hit by ranged projectile")
 
@@ -801,7 +801,8 @@ def cast_minion(
         state, genesis_log = check_and_trigger_genesis(
             state, minion_card.instance_id, player
         )
-        # TODO: Return genesis_log for game runner to display
+        for line in genesis_log:
+            print(f"[Genesis] {line}")
     except ImportError:
         pass  # Triggers not available
 

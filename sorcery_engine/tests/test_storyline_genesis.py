@@ -119,6 +119,52 @@ def test_unimplemented_canonical_genesis_returns_todo_log():
     assert any("TODO: Genesis effect not implemented" in entry for entry in logs)
 
 
+def test_apprentice_wizard_genesis_draws_spell():
+    state = _make_state()
+
+    # Seed the spellbook so there is a card to draw.
+    spell_card = Card(
+        instance_id="spell_1",
+        card_id=300,
+        name="Test Spell",
+        type=CardType.MAGIC,
+        owner="p1",
+        rarity=Rarity.ORDINARY,
+        slug="test-spell",
+        variant_id=1,
+    )
+    state.p1_zones.spellbook.append(spell_card)
+
+    wizard = Card(
+        instance_id="apprentice_wizard_1",
+        card_id=1064,
+        name="Apprentice Wizard",
+        type=CardType.MINION,
+        owner="p1",
+        rarity=Rarity.ORDINARY,
+        slug="apprentice-wizard",
+        variant_id=1,
+        text="Spellcaster\n\nGenesis \u2192 Draw a spell.",
+    )
+    state.register_card(wizard)
+
+    hand_before = len(state.p1_zones.hand)
+
+    event = StorylineEvent(
+        event_type=StorylineEventType.GENESIS_ON_ENTER,
+        source_card_id=wizard.instance_id,
+        controller="p1",
+    )
+    new_state, logs = resolve_storyline_event(state, event)
+
+    # Genesis trigger log present
+    assert any("Genesis trigger" in entry for entry in logs)
+    # Spell was drawn into hand
+    assert len(new_state.p1_zones.hand) == hand_before + 1
+    # Spellbook is now empty
+    assert len(new_state.p1_zones.spellbook) == 0
+
+
 def test_genesis_text_mismatch_is_marked_temporary():
     state = _make_state()
     mismatched = Card(

@@ -16,7 +16,7 @@ from action_enumeration import enumerate_legal_actions_with_pass, enumerate_reac
 from action_types import Action, ActionType
 from actions import advance_phase
 from bot_strategy import choose_action as choose_bot_action, choose_reactive_action
-from card_loader import create_deck_for_element
+from implemented_cards_loader import create_implemented_deck
 from decision_engine import (
     execute_action,
     resolve_state_based_effects,
@@ -26,6 +26,22 @@ from execution_mode import ExecutionMode
 from models import GameState, Location, Phase, Position, Region
 from setup import create_initial_game_state, get_avatar_starting_position
 
+# Map action type to enumerator name (for ENUMERATOR BUG debug logs)
+ACTION_TYPE_TO_ENUMERATOR = {
+    "play_site": "_enumerate_play_site_actions",
+    "move": "_enumerate_move_actions",
+    "attack_unit": "_enumerate_attack_unit_actions",
+    "attack_site": "_enumerate_attack_site_actions",
+    "cast_minion": "_enumerate_cast_minion_actions",
+    "cast_magic": "_enumerate_cast_magic_actions",
+    "cast_artifact": "_enumerate_cast_artifact_actions",
+    "use_ranged": "_enumerate_use_ranged_actions",
+    "defend": "enumerate_defend_actions",
+    "intercept": "enumerate_intercept_actions",
+    "choose_draw_source": "_enumerate_choose_draw_source_actions",
+    "pass": "enumerate_legal_actions_with_pass (pass)",
+}
+
 
 @dataclass
 class GameLog:
@@ -34,6 +50,8 @@ class GameLog:
     phase: str
     action: str
     details: str
+    p1_life: int
+    p2_life: int
     success: bool
 
 
@@ -51,6 +69,8 @@ class GameLogger:
                 phase=state.phase.value,
                 action=action,
                 details=details,
+                p1_life=state.p1_avatar.life,
+                p2_life=state.p2_avatar.life,
                 success=success,
             )
         )
@@ -61,6 +81,7 @@ class GameLogger:
             print(
                 f"[T{log.turn:2d} {log.player} {log.phase:5s}] "
                 f"{status:3s} {log.action:15s} - {log.details}"
+                f" (P1 Life: {log.p1_life}, P2 Life: {log.p2_life})"
             )
 
     def print_summary(self):
@@ -183,6 +204,7 @@ def _resolve_reactive_window(
         state,
         reactive_choice,
         mode=ExecutionMode.REAL,
+        canonical_actions=reactive_actions,
     )
     logger.log(
         state,
@@ -244,10 +266,12 @@ def execute_bot_action(
             state_for_action, action_to_execute, logger, debug_validate
         )
 
+    canonical = legal_actions if action_to_execute is action else None
     new_state, validation = execute_action(
         state_for_action,
         action_to_execute,
         mode=ExecutionMode.REAL,
+        canonical_actions=canonical,
     )
     logger.log(
         state_for_action,
@@ -255,18 +279,25 @@ def execute_bot_action(
         _format_action_details(state_for_action, action_to_execute),
         validation.valid,
     )
-
     if not validation.valid:
+        atype = getattr(action_to_execute.type, "value", str(action_to_execute.type))
+        enum_name = ACTION_TYPE_TO_ENUMERATOR.get(atype, "unknown")
         logger.log(
             state_for_action,
             "ERROR",
             f"{action_to_execute.type.value} failed: {validation.error}",
             False,
         )
+        logger.log(
+            state_for_action,
+            "ENUMERATOR_BUG",
+            f"Action enumerated but failed validation | Reason: {validation.error} | "
+            f"Source: validate_* (actions.py) | Enumerator: {enum_name}",
+            False,
+        )
         return state_for_action, True
 
     new_state = resolve_state_based_effects(new_state)
-
     if debug_validate:
         _validate_state_or_raise(new_state, logger)
 
@@ -290,10 +321,10 @@ def run_match(
     """
     Run a complete match between two bots using real cards.
     """
-    p1_avatar_card, p1_life, p1_atlas, p1_spellbook = create_deck_for_element(
+    p1_avatar_card, p1_life, p1_atlas, p1_spellbook = create_implemented_deck(
         p1_element, "p1", seed=seed
     )
-    p2_avatar_card, p2_life, p2_atlas, p2_spellbook = create_deck_for_element(
+    p2_avatar_card, p2_life, p2_atlas, p2_spellbook = create_implemented_deck(
         p2_element, "p2", seed=seed + 1
     )
 
@@ -376,7 +407,14 @@ def main():
     print("=" * 80)
     print()
 
-    final_state, logger = run_match(max_turns=50, seed=42, verbose=True, debug_validate=True)
+    # Air vs Air with seed=2: both decks include Apprentice Wizard (Genesis:
+    # Draw a spell) and this seed causes multiple Genesis triggers in the first
+    # few turns, demonstrating the generic trigger system in action.
+    final_state, logger = run_match(
+        max_turns=50, seed=2, verbose=True,
+        p1_element="air", p2_element="air",
+        debug_validate=True,
+    )
 
     print("\n" + "=" * 80)
     print("GAME LOG")

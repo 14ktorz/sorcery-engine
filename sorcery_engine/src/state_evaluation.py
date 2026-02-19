@@ -45,6 +45,8 @@ def evaluate_state(state: GameState, perspective: Literal["p1", "p2"]) -> float:
     - No ability evaluation
     - No positional awareness beyond "do I control this site"
     
+    CRITICAL: Death Blow opportunities are valued extremely high.
+    
     Args:
         state: Game state to evaluate
         perspective: Which player's perspective to evaluate from
@@ -59,9 +61,32 @@ def evaluate_state(state: GameState, perspective: Literal["p1", "p2"]) -> float:
         else:
             return -10000.0  # We lost - very low score
     
+    # Check for Death's Door situations
+    our_avatar = state.p1_avatar if perspective == "p1" else state.p2_avatar
+    opponent = "p2" if perspective == "p1" else "p1"
+    enemy_avatar = state.p2_avatar if perspective == "p1" else state.p1_avatar
+    
+    # CRITICAL: If enemy is at Death's Door and vulnerable (not immune this turn),
+    # delivering a death blow is the highest priority
+    if enemy_avatar.at_deaths_door:
+        if enemy_avatar.deaths_door_immunity_turn != state.turn:
+            # Enemy can be killed by any damage - extremely valuable position
+            return 9000.0
+        else:
+            # Enemy is at Death's Door but still immune this turn - very strong position
+            return 5000.0
+    
+    # If we're at Death's Door, this is very bad
+    if our_avatar.at_deaths_door:
+        if our_avatar.deaths_door_immunity_turn != state.turn:
+            # We can be killed by any damage - extremely dangerous
+            return -9000.0
+        else:
+            # We're at Death's Door but still immune - still very bad
+            return -5000.0
+    
     # Calculate scores for both players
     our_score = _evaluate_player(state, perspective)
-    opponent = "p2" if perspective == "p1" else "p1"
     opponent_score = _evaluate_player(state, opponent)
     
     # Return difference (our advantage)

@@ -1,8 +1,11 @@
 """
 Canonical keyword-gated storyline helpers.
 
-This module keeps the existing text-gated Genesis behavior intact while living
-under a stable, non-variant module name.
+card_has_canonical_keyword — validates that a card's rules text matches the
+canonical database before any keyword-triggered effect fires.
+
+resolve_genesis_temporary — fallback called only when the generic parser in
+genesis_effect_parser.py does not recognise the Genesis clause.
 """
 
 from __future__ import annotations
@@ -11,9 +14,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from effects import Effect, EffectType, resolve_effect
 from models import Card, GameState
-from storyline_genesis_effects import MIGRATED_GENESIS_CARDS
 
 
 _DEFAULT_DB_PATH = Path(__file__).parent.parent / "data" / "cards_database.json"
@@ -59,136 +60,31 @@ def _matches_canonical_text(card: Card) -> bool:
     return card_text in canonical_texts
 
 
-def _draw_from_deck(
-    state: GameState,
-    player: str,
-    deck_type: str,
-    count: int,
-) -> tuple[GameState, int]:
-    before_hand = len(state.p1_zones.hand if player == "p1" else state.p2_zones.hand)
-    effect_type = EffectType.DRAW_SITE if deck_type == "atlas" else EffectType.DRAW_SPELL
-    state, _ = resolve_effect(
-        state,
-        Effect(
-            effect_type=effect_type,
-            count=count,
-            target_player=player,
-        ),
-        player,
-    )
-    after_hand = len(state.p1_zones.hand if player == "p1" else state.p2_zones.hand)
-    return state, max(0, after_hand - before_hand)
-
-
-def _genesis_land_surveyor(
-    state: GameState,
-    _card: Card,
-    controller: str,
-) -> tuple[GameState, list[str]]:
-    state, drawn = _draw_from_deck(state, controller, "atlas", 1)
-    if drawn > 0:
-        return state, [f"  Drew {drawn} site card."]
-    return state, ["  TODO: Atlas is empty while resolving Genesis draw-site effect."]
-
-
-def _genesis_apprentice_wizard(
-    state: GameState,
-    _card: Card,
-    controller: str,
-) -> tuple[GameState, list[str]]:
-    state, drawn = _draw_from_deck(state, controller, "spellbook", 1)
-    if drawn > 0:
-        return state, [f"  Drew {drawn} spell card."]
-    return state, ["  TODO: Spellbook is empty while resolving Genesis draw-spell effect."]
-
-
-def _genesis_grandmaster_wizard(
-    state: GameState,
-    _card: Card,
-    controller: str,
-) -> tuple[GameState, list[str]]:
-    state, drawn = _draw_from_deck(state, controller, "spellbook", 3)
-    if drawn == 3:
-        return state, [f"  Drew {drawn} spell cards."]
-    return state, [
-        f"  TODO: Spellbook had only {drawn} card(s) for Genesis draw-three effect."
-    ]
-
-
-def _genesis_grain_sparrow(
-    state: GameState,
-    _card: Card,
-    controller: str,
-) -> tuple[GameState, list[str]]:
-    before = (state.p1_avatar if controller == "p1" else state.p2_avatar).life
-    state, _ = resolve_effect(
-        state,
-        Effect(
-            effect_type=EffectType.GAIN_LIFE,
-            amount=2,
-            target_player=controller,
-        ),
-        controller,
-    )
-    after = (state.p1_avatar if controller == "p1" else state.p2_avatar).life
-    gained = max(0, after - before)
-    if gained == 0:
-        return state, ["  No life gained (avatar is at Death's Door)."]
-    return state, [f"  Gained {gained} life."]
-
-
-def _genesis_lesser_blood_demon(
-    state: GameState,
-    _card: Card,
-    controller: str,
-) -> tuple[GameState, list[str]]:
-    state, _ = resolve_effect(
-        state,
-        Effect(
-            effect_type=EffectType.LIFE_LOSS,
-            amount=2,
-            target_player=controller,
-        ),
-        controller,
-    )
-    return state, ["  Lost 2 life."]
-
-
-# Name-based implementation mapping kept for current behavior compatibility.
-_IMPLEMENTED_GENESIS_HANDLERS = {
-    "Land Surveyor": _genesis_land_surveyor,
-    "Apprentice Wizard": _genesis_apprentice_wizard,
-    "Grandmaster Wizard": _genesis_grandmaster_wizard,
-    "Grain Sparrow": _genesis_grain_sparrow,
-    "Lesser Blood Demon": _genesis_lesser_blood_demon,
-}
-
-
 def resolve_genesis_temporary(
     state: GameState,
     card: Card,
     controller: str,
 ) -> tuple[GameState, list[str]]:
-    """Genesis resolver with current text-gated fallback behavior."""
+    """
+    Fallback Genesis resolver.
+
+    Reached only when the generic parser in genesis_effect_parser.py could not
+    recognise the effect clause.  Two sub-cases:
+
+    1. Card text does not match the canonical database → text mismatch warning.
+    2. Card text is canonical but the clause pattern is unsupported → TODO log.
+    """
     if not _card_name_has_keyword(card.name, "Genesis"):
         return state, []
 
     logs = [f"{card.name} Genesis trigger"]
 
-    if card.name in MIGRATED_GENESIS_CARDS:
-        logs.append("  TEMPORARY: migrated Genesis card should resolve via structured effects.")
-        return state, logs
-
-    # Safety check: relies on rules text parity with DB.
-    if not card_has_canonical_keyword(card, "Genesis") or not _matches_canonical_text(card):
+    if not _matches_canonical_text(card):
         logs.append("  TEMPORARY: card text mismatch vs canonical database; Genesis not resolved.")
         return state, logs
 
-    handler = _IMPLEMENTED_GENESIS_HANDLERS.get(card.name)
-    if handler is None:
-        logs.append("  TODO: Genesis effect not implemented for this canonical card yet.")
-        return state, logs
-
-    new_state, effect_logs = handler(state, card, controller)
-    logs.extend(effect_logs)
-    return new_state, logs
+    logs.append(
+        "  TODO: Genesis effect not implemented - "
+        "add the clause pattern to genesis_effect_parser.py."
+    )
+    return state, logs
