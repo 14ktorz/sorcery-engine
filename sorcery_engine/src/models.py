@@ -47,12 +47,22 @@ class Phase(Enum):
 class Keyword(Enum):
     """
     Structured keyword abilities from the official Sorcery rulebook glossary.
-    
+
     CRITICAL: Keywords are DATA, not inferred from text at runtime.
-    They are populated once during card loading, never parsed dynamically.
-    
+    They are populated once during card loading from the card's static_effects list,
+    never parsed dynamically.
+
     RULEBOOK SOURCE: All keywords listed here are from the official rulebook
     glossary (pages 32-36). NO keywords are invented or assumed.
+
+    NOTE: Triggered keywords (Genesis, Charge, Deathrite) are intentionally NOT
+    represented here — they are expressed as triggered_effects entries on the Card
+    with triggers "on_enter" / "on_destroy". Checking for them is done via
+    card.has_trigger() / card.effects_for_trigger(), not via keyword membership.
+
+    TODO: Unify this Keyword enum with the static_effects string system from card JSON
+          so that has_airborne(card) == card.has_static_effect("airborne") without the
+          intermediate enum conversion step in implemented_cards_loader.py.
     """
     # Movement Keywords (Rulebook pg 32-34)
     AIRBORNE = "airborne"
@@ -61,30 +71,28 @@ class Keyword(Enum):
     VOIDWALK = "voidwalk"
     MOVEMENT_PLUS = "movement_plus"  # "Movement +X" - has numeric value
     MOVES_FREELY = "moves_freely"
-    
+
     # Combat Keywords (Rulebook pg 32-35)
     STRIKE_FIRST = "strike_first"
     LETHAL = "lethal"
-    CHARGE = "charge"
     RANGED = "ranged"  # "Ranged X" - has numeric value
     LANCE = "lance"
-    
+
     # Ability Keywords (Rulebook pg 32-36)
-    DEATHRITE = "deathrite"
-    GENESIS = "genesis"
-    SPELLCASTER = "spellcaster"
+    SPELLCASTER = "spellcaster"          # Generic: can cast spells of any element
+    AIR_SPELLCASTER = "air_spellcaster"
+    EARTH_SPELLCASTER = "earth_spellcaster"
+    FIRE_SPELLCASTER = "fire_spellcaster"
+    WATER_SPELLCASTER = "water_spellcaster"
     WARD = "ward"
-    
+
+    # Terrain Keywords (Rulebook pg 32-34)
+    LANDBOUND = "landbound"   # Can only occupy land (non-water) sites
+    WATERBOUND = "waterbound" # Can only occupy water sites
+
     # Status Keywords (Rulebook pg 33-35)
     STEALTH = "stealth"
     IMMOBILE = "immobile"
-    
-    # DEPRECATED - Not in rulebook glossary
-    # These are kept for backward compatibility with existing card data
-    # but should be migrated to correct keywords
-    DEFENDER = "defender"  # NOT in rulebook - likely meant to be handled differently
-    FLYING = "flying"  # NOT in rulebook - use AIRBORNE instead
-    GUARD = "guard"  # NOT in rulebook - use DEFENDER or remove
 
 
 # ============================================================================
@@ -107,6 +115,28 @@ class Thresholds:
             self.fire <= other.fire and
             self.water <= other.water
         )
+
+@dataclass
+class ActiveEffect:
+    """A persistent stat modifier applied to a card or player at runtime.
+
+    Created by the effects engine (e.g. PICK_UP_ARTIFACT → bearer_effects,
+    GAIN_THRESHOLD → provides_threshold on a site).
+    Removed explicitly (e.g. DROP_ARTIFACT) or skipped when expires_turn < state.turn.
+
+    effect_type values:
+      "power_bonus"        — adds `amount` to effective_attack()
+      "keyword_grant"      — grants `keyword` to the unit (keyword added to card.keywords on apply)
+      "provides_threshold" — threshold provided by this card while the effect is active;
+                             amounts stored in `metadata` as {air, earth, fire, water}
+    """
+    effect_type: str          # "power_bonus", "keyword_grant", "provides_threshold", …
+    amount: int = 0
+    source_id: str = ""       # instance_id of source card (artifact, spell, …)
+    expires_turn: int | None = None  # None = permanent until removed
+    keyword: Optional['Keyword'] = None  # For keyword_grant effects
+    metadata: dict = field(default_factory=dict)  # For provides_threshold: {air, earth, fire, water}
+
 
 @dataclass
 class Card:
@@ -134,17 +164,43 @@ class Card:
     movement_plus_value: int = 0  # 0 means no movement bonus
 
     # DATA-DRIVEN EFFECTS - Populated from implemented_cards.json, never parsed from text
-    cast_effects: List[dict] = field(default_factory=list)     # effect specs for magic spells
-    genesis_effects: List[dict] = field(default_factory=list)  # effect specs for Genesis keyword
+    # triggered_effects: list of {trigger, effects} dicts.  trigger values:
+    #   "on_cast"    — fires when a Magic card is cast
+    #   "on_enter"   — fires when a Minion enters the board (Genesis / Charge)
+    #   "on_destroy" — fires when a card is destroyed (Deathrite)
+    triggered_effects: List[dict] = field(default_factory=list)
     targeting_info: dict = field(default_factory=dict)         # spell targeting metadata
+    # activated_abilities: list of {id, cost, effects} dicts.
+    #   cost: {tap: bool, mana: int, once_per_turn: bool}
+    #   effects: list of effect spec dicts (same format as triggered_effects effects)
+    activated_abilities: List[dict] = field(default_factory=list)
+
+    # Runtime tracking for once_per_turn ability costs (cleared at start of owner's turn)
+    abilities_used_this_turn: set = field(default_factory=set)
 
     # State fields (not in card definition, but tracked during game)
     damage: int = 0  # For minions
     tapped: bool = False
-    summoning_sick: bool = False  # NEW: Can't tap until next turn (pg 19)
-    # Artifact carrying relationship (minimum viable system).
+    summoning_sick: bool = False  # Can't tap until next turn (pg 19)
+    # Artifact carrying relationship.
     bearer_id: Optional[str] = None  # For artifacts: which unit bears this artifact.
     carried_artifact_ids: List[str] = field(default_factory=list)  # For units: carried artifacts.
+    # Bearer abilities declared by the artifact (data; loaded from implemented_cards.json).
+    bearer_effects: List[dict] = field(default_factory=list)
+    # Persistent stat modifiers applied to this unit at runtime by the effects engine.
+    active_effects: List['ActiveEffect'] = field(default_factory=list)
+
+    def effects_for_trigger(self, trigger: str) -> List[dict]:
+        """Collect all effect specs for the given trigger across triggered_effects entries."""
+        result: List[dict] = []
+        for entry in self.triggered_effects:
+            if entry.get("trigger") == trigger:
+                result.extend(entry.get("effects", []))
+        return result
+
+    def has_trigger(self, trigger: str) -> bool:
+        """Return True if this card has any triggered_effects for the given trigger."""
+        return any(entry.get("trigger") == trigger for entry in self.triggered_effects)
 
 @dataclass
 class Avatar:
@@ -162,6 +218,7 @@ class Avatar:
     max_life: int  # Starting life (also max)
     at_deaths_door: bool = False  # Entered death's door (life = 0)
     deaths_door_immunity_turn: Optional[int] = None  # Turn when entered death's door (immune that turn)
+    position: Optional['Position'] = None  # Current board position (set on game start, updated on move)
 
 # ============================================================================
 # BOARD & POSITION
@@ -368,7 +425,7 @@ class GameState:
     # Mana pool (refreshed each turn, pg 17)
     p1_mana: int = 0
     p2_mana: int = 0
-    
+
     # First turn flag (first player doesn't draw on turn 1, pg 16)
     first_turn_no_draw: bool = True
     
@@ -378,6 +435,10 @@ class GameState:
     
     # Card lookup by instance_id
     all_cards: Dict[str, Card] = field(default_factory=dict)
+
+    # Units in the void region, keyed by board position.
+    # Only cards that can exist as units are tracked here (minions/automatons/etc.).
+    void_units: Dict[Position, List[str]] = field(default_factory=dict)
 
     # Per-turn interaction tracking for artifact and movement rules.
     units_picked_up_this_turn: set[str] = field(default_factory=set)
@@ -411,19 +472,36 @@ class GameState:
         else:
             self.p2_mana = mana
 
-    def get_elemental_affinity(self, player: Literal["p1", "p2"]) -> Thresholds:
+    def compute_threshold(self, player: Literal["p1", "p2"]) -> Thresholds:
         """
-        Calculate elemental affinity from controlled sites (pg 18)
-        Each site provides threshold symbols
+        Compute elemental threshold available to player (pg 18).
+
+        Threshold is NEVER stored directly on cards and is NEVER spent.
+        It is derived exclusively from ACTIVE EFFECTS:
+
+        - Sites create a permanent PROVIDE_THRESHOLD ActiveEffect when placed
+          (expires_turn=None) via play_site() → the effect engine.
+        - Temporary bonuses (e.g. Algae Bloom Genesis) create a GAIN_THRESHOLD
+          ActiveEffect with expires_turn set to the current turn.
+
+        Both are expressed as ActiveEffect(effect_type="provides_threshold")
+        on the site card.  Expired effects (expires_turn < state.turn) are
+        skipped automatically.
         """
-        affinity = Thresholds()
+        result = Thresholds()
         for square in self.board.squares.values():
-            if square is not None and square.owner == player:
-                affinity.air += square.site.thresholds.air
-                affinity.earth += square.site.thresholds.earth
-                affinity.fire += square.site.thresholds.fire
-                affinity.water += square.site.thresholds.water
-        return affinity
+            if square is None or square.owner != player:
+                continue
+            for eff in square.site.active_effects:
+                if eff.effect_type != "provides_threshold":
+                    continue
+                if eff.expires_turn is not None and self.turn > eff.expires_turn:
+                    continue
+                result.air += eff.metadata.get("air", 0)
+                result.earth += eff.metadata.get("earth", 0)
+                result.fire += eff.metadata.get("fire", 0)
+                result.water += eff.metadata.get("water", 0)
+        return result
 
     def get_card(self, instance_id: str) -> Optional[Card]:
         """Get a card by instance ID"""
@@ -459,3 +537,20 @@ class GameState:
         
         # Check empty decks (attempting to draw from empty deck = loss)
         # This is checked during draw phase, not here
+
+
+def effective_attack(card: Card, state: 'GameState') -> int:
+    """
+    Return the card's effective attack value including all active power bonuses.
+
+    Bonuses are stored in card.active_effects (applied by the effects engine,
+    e.g. via PICK_UP_ARTIFACT).  The base card.attack is never mutated.
+    Expired effects (expires_turn < state.turn) are skipped.
+    """
+    base = card.attack or 0
+    for effect in card.active_effects:
+        if effect.expires_turn is not None and state.turn > effect.expires_turn:
+            continue
+        if effect.effect_type == "power_bonus":
+            base += effect.amount
+    return base

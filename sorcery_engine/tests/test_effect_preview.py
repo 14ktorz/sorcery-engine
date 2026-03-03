@@ -2,7 +2,7 @@
 Tests for deterministic action -> effect preview.
 """
 
-from action_types import make_attack_unit_action, make_cast_minion_action
+from action_types import make_move_and_attack_action
 from effect_preview import predict_effects
 from effects import EffectType
 from models import Avatar, Board, Card, CardType, GameState, PlayerZones, Position, Rarity, SiteSquare
@@ -89,7 +89,7 @@ def test_predict_effects_attack_unit_damage_preview():
     state.register_card(defender)
     state.board.squares[pos].units_on_surface.extend([attacker.instance_id, defender.instance_id])
 
-    action = make_attack_unit_action("p1", attacker.instance_id, defender.instance_id)
+    action = make_move_and_attack_action("p1", attacker.instance_id, attack_type="unit", attack_target_id=defender.instance_id)
     effects = predict_effects(action, state)
 
     assert len(effects) == 2
@@ -117,7 +117,7 @@ def test_predict_effects_attack_avatar_damage_preview():
     )
     state.register_card(attacker)
 
-    action = make_attack_unit_action("p1", attacker.instance_id, state.p2_avatar.card.instance_id)
+    action = make_move_and_attack_action("p1", attacker.instance_id, attack_type="unit", attack_target_id=state.p2_avatar.card.instance_id)
     effects = predict_effects(action, state)
 
     assert len(effects) == 1
@@ -126,23 +126,4 @@ def test_predict_effects_attack_avatar_damage_preview():
     assert effects[0].amount == 4
 
 
-def test_predict_effects_cast_minion_includes_migrated_genesis_effects():
-    state = _make_state()
-    surveyor = Card(
-        instance_id="surveyor_1",
-        card_id=14,
-        name="Land Surveyor",
-        type=CardType.MINION,
-        owner="p1",
-        rarity=Rarity.ORDINARY,
-        slug="land-surveyor",
-        variant_id=1,
-        text="Genesis -> Draw a site.",
-    )
-
-    action = make_cast_minion_action("p1", surveyor, Position(2, 1))
-    effects = predict_effects(action, state)
-
-    assert len(effects) == 1
-    assert effects[0].effect_type == EffectType.DRAW_SITE
 

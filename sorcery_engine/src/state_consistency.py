@@ -25,6 +25,7 @@ This module provides:
 
 from typing import List, Set, Tuple, Optional
 from models import GameState, Card, CardType
+from abilities import has_voidwalk
 
 # ============================================================================
 # VALIDATION
@@ -95,6 +96,10 @@ def validate_state_consistency(state: GameState) -> Tuple[bool, List[str]]:
 
         for artifact_id in square.artifacts_on_surface:
             track_card(artifact_id, f"board_{pos}_artifact_surface")
+
+    for pos, unit_ids in state.void_units.items():
+        for unit_id in unit_ids:
+            track_card(unit_id, f"board_{pos}_void")
 
     # Check carried artifacts
     for card in state.all_cards.values():
@@ -184,6 +189,25 @@ def validate_runtime_invariants(state: GameState) -> Tuple[bool, List[str]]:
                     errors.append(f"Destroyed artifact still on board ({pos}): {artifact_id}")
             if artifact.bearer_id is not None:
                 errors.append(f"Artifact {artifact_id} on board and carried by {artifact.bearer_id}")
+
+    for pos, unit_ids in state.void_units.items():
+        for unit_id in unit_ids:
+            card = state.get_card(unit_id)
+            if card is None:
+                errors.append(f"Unknown instance_id on board (void {pos}): {unit_id}")
+                continue
+            if card.type not in {CardType.MINION, CardType.ARTIFACT, CardType.AVATAR}:
+                errors.append(f"Non-unit in void ({pos}): {unit_id}")
+                continue
+            if card.type in {CardType.MINION, CardType.ARTIFACT} and not has_voidwalk(card):
+                errors.append(f"Non-voidwalk card in void ({pos}): {unit_id}")
+            if card.defence is not None:
+                is_dead = (
+                    (card.defence == 0 and card.damage > 0)
+                    or (card.defence > 0 and card.damage >= card.defence)
+                )
+                if is_dead:
+                    errors.append(f"Destroyed unit still in void ({pos}): {unit_id}")
 
     # Validate zone references against all_cards.
     for zone_name, zone_cards in [
@@ -285,6 +309,10 @@ def find_card_location(state: GameState, instance_id: str) -> Optional[str]:
 
         if instance_id in square.artifacts_on_surface:
             return f"board_{pos}_artifact_surface"
+
+    for pos, unit_ids in state.void_units.items():
+        if instance_id in unit_ids:
+            return f"board_{pos}_void"
 
     for card in state.all_cards.values():
         if instance_id in card.carried_artifact_ids:
@@ -428,6 +456,10 @@ def remove_card_from_all_locations(state: GameState, card_id: str):
         if card_id in square.artifacts_on_surface:
             square.artifacts_on_surface.remove(card_id)
 
+    for unit_ids in state.void_units.values():
+        if card_id in unit_ids:
+            unit_ids.remove(card_id)
+
 # ============================================================================
 # DEBUGGING
 # ============================================================================
@@ -473,7 +505,12 @@ def print_card_location_report(state: GameState):
         if total > 0:
             print(f"  {pos}: {total} units (S:{surface_count} U:{underground_count} W:{underwater_count})")
             total_units += total
-    
+
+    void_units = sum(len(ids) for ids in state.void_units.values())
+    if void_units > 0:
+        print(f"  Void region: {void_units} units")
+        total_units += void_units
+
     print(f"\nTotal units on board: {total_units}")
     print("=" * 60)
 

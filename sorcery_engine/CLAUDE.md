@@ -45,7 +45,31 @@ tests/             pytest test suite
 ```
 python game_runner.py
 ```
-Default: Fire vs Air, seed=1 (demonstrates magic spell usage).
+Current demo: Fire vs Earth with batch-2 cards (Ignited, Flaming Skull, Infernal Legion, Kettletop Leprechaun).
+
+## Card analysis cache (`docs/card_analysis_cache.json`)
+
+When new effects/triggers are added, run this workflow to find which previously-unimplemented cards can now be implemented:
+
+### How to use the cache
+1. **Read the cache first**: `docs/card_analysis_cache.json` has every unimplemented card pre-analyzed with:
+   - `can_implement`: `true` if all abilities match currently supported effects/keywords
+   - `unsupported_features`: list of blockers (e.g. `"tap"`, `"banish"`, `"ward"`)
+   - `notes`: human-readable reason when `can_implement` is false
+2. **Filter for ready cards**: look for entries where `can_implement: true` and verify their `text` against the rulebook before adding them.
+3. **Regenerate after new features**: whenever a new effect type or keyword is added to the engine, regenerate the cache with:
+   ```
+   python docs/regenerate_card_cache.py
+   ```
+   (or re-run the inline script from memory—the logic lives in that file).
+
+### Cache contents
+- `summary.can_implement_now`: number of cards ready to add right now
+- `summary.blockers`: ranked list of features blocking the most cards
+- Per-card: `supported_keywords`, `supported_triggers`, `supported_effects`, `unsupported_features`
+
+### Important: cache is a heuristic, not a guarantee
+The cache uses regex pattern matching. Always cross-check candidate cards against the actual card text in `cards_database.json` and the rulebook before implementing. Cards flagged `can_implement: true` may still have subtle interactions not caught by pattern matching.
 
 ## Currently implemented magic spells
 | Spell | Element | Effect |

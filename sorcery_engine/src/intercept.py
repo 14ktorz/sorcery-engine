@@ -11,19 +11,11 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from abilities import can_intercept, has_defender_or_guard, get_ranged_value
+from abilities import can_intercept, has_charge
 from actions import ValidationResult
 from combat import execute_attack_with_keywords
-from models import CardType, GameState
-from setup import get_avatar_starting_position
-
-
-def _get_surface_position(state: GameState, unit_id: str):
-    if unit_id == state.p1_avatar.card.instance_id:
-        return get_avatar_starting_position("p1")
-    if unit_id == state.p2_avatar.card.instance_id:
-        return get_avatar_starting_position("p2")
-    return state.board.find_minion_position(unit_id)
+from location_helpers import get_avatar_location, get_card_location, get_region_unit_container
+from models import CardType, GameState, Region
 
 
 def validate_intercept(
@@ -42,8 +34,7 @@ def validate_intercept(
     if interceptor.tapped:
         return ValidationResult.fail("Interceptor is tapped")
 
-    interceptor_keywords =(interceptor)
-    if interceptor.summoning_sick and not interceptor_keywords.charge:
+    if interceptor.summoning_sick and not has_charge(interceptor):
         return ValidationResult.fail("Interceptor has summoning sickness")
 
     moving_unit = state.get_card(moving_unit_id)
@@ -54,11 +45,11 @@ def validate_intercept(
     if moving_unit.type not in {CardType.MINION, CardType.AVATAR, CardType.ARTIFACT}:
         return ValidationResult.fail("Moving card is not a unit")
 
-    interceptor_pos = _get_surface_position(state, interceptor_id)
-    moving_pos = _get_surface_position(state, moving_unit_id)
-    if interceptor_pos is None or moving_pos is None:
+    interceptor_location = get_card_location(state, interceptor_id)
+    moving_location = get_card_location(state, moving_unit_id)
+    if interceptor_location is None or moving_location is None:
         return ValidationResult.fail("Both units must be on board")
-    if interceptor_pos != moving_pos:
+    if interceptor_location != moving_location:
         return ValidationResult.fail("Interceptor must share location with moving unit")
 
     if not can_intercept(interceptor, moving_unit):
@@ -76,31 +67,39 @@ def enumerate_intercept_actions(
     Return tuples of (interceptor_id, moving_unit_id).
     """
     actions: List[Tuple[str, str]] = []
-    moving_pos = _get_surface_position(state, moving_unit_id)
-    if moving_pos is None:
+    moving_location = get_card_location(state, moving_unit_id)
+    if moving_location is None:
         return actions
 
-    square = state.board.get_square(moving_pos)
-    if square is None:
-        return actions
+    square = state.board.get_square(moving_location.position)
+    if moving_location.region == Region.VOID:
+        interceptors = state.void_units.get(moving_location.position, [])
+    else:
+        if square is None:
+            return actions
+        interceptors = get_region_unit_container(square, moving_location.region)
+        if interceptors is None:
+            return actions
 
-    for interceptor_id in square.units_on_surface:
+    for interceptor_id in interceptors:
         interceptor = state.get_card(interceptor_id)
         if interceptor is None or interceptor.owner != intercepting_player:
             continue
         if validate_intercept(state, interceptor_id, moving_unit_id, intercepting_player).valid:
             actions.append((interceptor_id, moving_unit_id))
 
-    guard_actions = [
-        action
-        for action in actions
-        if (
-            state.get_card(action[0]) is not None
-            and has_defender_or_guard(state.get_card(action[0]))
+    # Avatar also occupies a surface location and can intercept there.
+    if moving_location.region == Region.SURFACE:
+        avatar_id = (
+            state.p1_avatar.card.instance_id
+            if intercepting_player == "p1"
+            else state.p2_avatar.card.instance_id
         )
-    ]
-    if guard_actions:
-        return guard_actions
+        avatar_location = get_avatar_location(state, intercepting_player)
+        if avatar_location == moving_location:
+            if validate_intercept(state, avatar_id, moving_unit_id, intercepting_player).valid:
+                actions.append((avatar_id, moving_unit_id))
+
     return actions
 
 

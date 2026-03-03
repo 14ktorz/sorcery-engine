@@ -1,13 +1,48 @@
 {
-  "version": "1.1",
+  "version": "2.0",
   "description": "Implemented cards for Sorcery engine - audited and verified",
-  "total_cards": 44,
+  "total_cards": 102,
   "cards_by_type": {
-    "Site": 10,
-    "Minion": 28,
-    "Magic": 6
+    "Site": 15,
+    "Minion": 69,
+    "Magic": 6,
+    "Artifact": 11,
+    "Avatar": 1
   },
   "cards": [
+    {
+      "card_id": 9001,
+      "name": "Sorcerer",
+      "type": "Avatar",
+      "sub_types": [],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": 20,
+      "static_effects": [],
+      "triggered_effects": [],
+      "text": "Tap \u2192 Play or draw a site.\n\nTap \u2192 Draw a spell.",
+      "activated_abilities": [
+        {
+          "id": "draw_spell",
+          "cost": {
+            "tap": true
+          },
+          "effects": [
+            {
+              "type": "draw_spell",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
     {
       "card_id": 1000,
       "name": "Active Volcano",
@@ -25,7 +60,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -47,7 +83,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -71,7 +108,8 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -93,7 +131,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -117,11 +156,62 @@
       "attack": 1,
       "defence": 1,
       "life": null,
-      "keywords": ["spellcaster", "genesis"],
+      "static_effects": [
+        "spellcaster"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "draw_spell",
+              "count": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
       "ranged_value": 0,
       "text": "Spellcaster\n\nGenesis \u2192 Draw a spell.",
-      "genesis_effects": [{"type": "draw_spell", "count": 1, "target": "controller"}],
-      "_implementation_notes": "Genesis: Draw a spell (data-driven via genesis_effects)"
+      "_implementation_notes": "Spellcaster. Genesis (on_enter): Draw a spell."
+    },
+    {
+      "card_id": 1069,
+      "name": "Grandmaster Wizard",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Elite",
+      "cost": 6,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 0,
+      "defence": 0,
+      "life": null,
+      "static_effects": [
+        "spellcaster"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "draw_spell",
+              "count": 3,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Spellcaster\n\nGenesis \u2192 Draw three spells.",
+      "_implementation_notes": "Spellcaster. Genesis (on_enter): Draw 3 spells."
     },
     {
       "card_id": 1004,
@@ -142,7 +232,8 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -166,7 +257,8 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -190,7 +282,8 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -212,7 +305,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -236,12 +330,13 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "lethal"
       ],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "Lethal",
-      "_implementation_notes": "Keywords only: lethal"
+      "_implementation_notes": "Static: lethal"
     },
     {
       "card_id": 1012,
@@ -263,7 +358,8 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -287,12 +383,13 @@
       "attack": 1,
       "defence": 1,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "lethal"
       ],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "Lethal",
-      "_implementation_notes": "Keywords only: lethal"
+      "_implementation_notes": "Static: lethal"
     },
     {
       "card_id": 1015,
@@ -313,7 +410,8 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -337,7 +435,8 @@
       "attack": 7,
       "defence": 7,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -359,11 +458,27 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "deal_damage",
+              "amount": 3,
+              "target": "chosen_unit"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "minion",
+        "range": "nearby",
+        "ally_cast": true
+      },
       "ranged_value": 0,
       "text": "May be cast by any ally.\n\nDeal 3 damage to target minion nearby.",
-      "targeting_info": {"requires_target": true, "target_type": "minion", "range": "nearby", "ally_cast": true},
-      "cast_effects": [{"type": "deal_damage", "amount": 3, "target": "chosen_unit"}],
       "_implementation_notes": "Deal 3 damage to target nearby minion; may be cast by any ally"
     },
     {
@@ -385,12 +500,21 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [
-        "charge"
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            }
+          ]
+        }
       ],
       "ranged_value": 0,
       "text": "Charge",
-      "_implementation_notes": "Keywords only: charge"
+      "_implementation_notes": "Charge: enters without summoning sickness"
     },
     {
       "card_id": 1020,
@@ -409,11 +533,26 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "deal_damage",
+              "amount": 1,
+              "target": "chosen_unit"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "unit",
+        "range": "any"
+      },
       "ranged_value": 0,
       "text": "Deal 1 damage to target unit.",
-      "targeting_info": {"requires_target": true, "target_type": "unit", "range": "any"},
-      "cast_effects": [{"type": "deal_damage", "amount": 1, "target": "chosen_unit"}],
       "_implementation_notes": "Deal 1 damage to any target unit (any range)"
     },
     {
@@ -436,12 +575,13 @@
       "attack": 5,
       "defence": 5,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "airborne"
       ],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "Airborne",
-      "_implementation_notes": "Keywords only: airborne"
+      "_implementation_notes": "Static: airborne"
     },
     {
       "card_id": 1024,
@@ -462,12 +602,13 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "ranged"
       ],
+      "triggered_effects": [],
       "ranged_value": 1,
       "text": "Ranged",
-      "_implementation_notes": "Keywords only: ranged"
+      "_implementation_notes": "Static: ranged"
     },
     {
       "card_id": 1026,
@@ -488,7 +629,8 @@
       "attack": 4,
       "defence": 4,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -512,12 +654,13 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "airborne"
       ],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "Airborne",
-      "_implementation_notes": "Keywords only: airborne"
+      "_implementation_notes": "Static: airborne"
     },
     {
       "card_id": 1029,
@@ -538,7 +681,8 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -562,7 +706,8 @@
       "attack": 5,
       "defence": 5,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -586,7 +731,8 @@
       "attack": 4,
       "defence": 4,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -610,12 +756,13 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "ranged"
       ],
+      "triggered_effects": [],
       "ranged_value": 1,
       "text": "Ranged",
-      "_implementation_notes": "Keywords only: ranged"
+      "_implementation_notes": "Static: ranged"
     },
     {
       "card_id": 1043,
@@ -636,10 +783,38 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1064,
+      "name": "Cave Trolls",
+      "type": "Minion",
+      "sub_types": [
+        "Troll"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "burrowing"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Burrowing",
+      "_implementation_notes": "Static: burrowing"
     },
     {
       "card_id": 1044,
@@ -660,13 +835,23 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [
-        "airborne",
-        "charge"
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            }
+          ]
+        }
       ],
       "ranged_value": 0,
       "text": "Airborne, Charge",
-      "_implementation_notes": "Keywords only: charge, airborne"
+      "_implementation_notes": "Static: airborne. Charge (on_enter): remove summoning sickness."
     },
     {
       "card_id": 1045,
@@ -687,7 +872,8 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -711,10 +897,112 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
+    },
+    {
+      "card_id": 1066,
+      "name": "Grain Sparrow",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "gain_life",
+              "amount": 2,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Airborne\n\nGenesis \u2192 Gain 2 life.",
+      "_implementation_notes": "Static: airborne. Genesis: on_enter gain 2 life for controller"
+    },
+    {
+      "card_id": 1067,
+      "name": "Land Surveyor",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "draw_site",
+              "count": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Draw a site.",
+      "_implementation_notes": "Genesis: on_enter draw 1 site for controller"
+    },
+    {
+      "card_id": 1080,
+      "name": "Coral-Reef Kelpie",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Submerge",
+      "_implementation_notes": "Static: submerge"
     },
     {
       "card_id": 1047,
@@ -734,7 +1022,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -757,7 +1046,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -780,7 +1070,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -803,7 +1094,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -826,7 +1118,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -849,7 +1142,8 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla site (no abilities)"
@@ -873,12 +1167,21 @@
       "attack": 5,
       "defence": 5,
       "life": null,
-      "keywords": [
-        "charge"
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            }
+          ]
+        }
       ],
       "ranged_value": 0,
       "text": "Charge",
-      "_implementation_notes": "Keywords only: charge"
+      "_implementation_notes": "Charge (on_enter): remove summoning sickness"
     },
     {
       "card_id": 1055,
@@ -899,7 +1202,8 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -923,12 +1227,21 @@
       "attack": 3,
       "defence": 3,
       "life": null,
-      "keywords": [
-        "charge"
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            }
+          ]
+        }
       ],
       "ranged_value": 0,
       "text": "Charge",
-      "_implementation_notes": "Keywords only: charge"
+      "_implementation_notes": "Charge (on_enter): remove summoning sickness"
     },
     {
       "card_id": 1057,
@@ -949,7 +1262,8 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "",
       "_implementation_notes": "Vanilla minion (no abilities)"
@@ -973,12 +1287,599 @@
       "attack": 2,
       "defence": 2,
       "life": null,
-      "keywords": [
+      "static_effects": [
         "lethal"
       ],
+      "triggered_effects": [],
       "ranged_value": 0,
       "text": "Lethal",
-      "_implementation_notes": "Keywords only: lethal"
+      "_implementation_notes": "Static: lethal"
+    },
+    {
+      "card_id": 1065,
+      "name": "Lesser Blood Demon",
+      "type": "Minion",
+      "sub_types": [
+        "Demon"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "lose_life",
+              "amount": 2,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Lose 2 life.",
+      "_implementation_notes": "Genesis: on_enter fires lose_life 2 targeting the controller"
+    },
+    {
+      "card_id": 1068,
+      "name": "Greater Blood Demon",
+      "type": "Minion",
+      "sub_types": [
+        "Demon"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Elite",
+      "cost": 4,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 6,
+      "defence": 6,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "lose_life",
+              "amount": 4,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 You lose 4 life.",
+      "_implementation_notes": "Genesis: on_enter fires lose_life 4 targeting the controller"
+    },
+    {
+      "card_id": 1081,
+      "name": "Dirium Fomorians",
+      "type": "Minion",
+      "sub_types": [
+        "Giant"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": 7,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 6,
+      "defence": 6,
+      "life": null,
+      "static_effects": [
+        "burrowing",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Burrowing, Submerge",
+      "_implementation_notes": "Static: burrowing, submerge"
+    },
+    {
+      "card_id": 1082,
+      "name": "Lake Afanc",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "lethal",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Lethal, Submerge",
+      "_implementation_notes": "Static: lethal, submerge"
+    },
+    {
+      "card_id": 1083,
+      "name": "Muirid Fomorians",
+      "type": "Minion",
+      "sub_types": [
+        "Giant"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": 7,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 6,
+      "defence": 6,
+      "life": null,
+      "static_effects": [
+        "burrowing",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Burrowing, Submerge",
+      "_implementation_notes": "Static: burrowing, submerge"
+    },
+    {
+      "card_id": 1084,
+      "name": "Palliburrie Bats",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "burrowing"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Airborne, Burrowing",
+      "_implementation_notes": "Static: airborne, burrowing"
+    },
+    {
+      "card_id": 1085,
+      "name": "Porcupine Pufferfish",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "lethal",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Lethal, Submerge",
+      "_implementation_notes": "Static: lethal, submerge"
+    },
+    {
+      "card_id": 1086,
+      "name": "Swan Maidens",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Airborne, Submerge",
+      "_implementation_notes": "Static: airborne, submerge"
+    },
+    {
+      "card_id": 1087,
+      "name": "Pit Vipers",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "burrowing",
+        "lethal"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Burrowing, Lethal",
+      "_implementation_notes": "Static: burrowing, lethal"
+    },
+    {
+      "card_id": 1088,
+      "name": "Muck Lampreys",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "burrowing",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Burrowing, Submerge",
+      "_implementation_notes": "Static: burrowing, submerge"
+    },
+    {
+      "card_id": 1089,
+      "name": "Spectral Stalker",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Voidwalk",
+      "_implementation_notes": "Static: voidwalk"
+    },
+    {
+      "card_id": 1090,
+      "name": "Snallygaster",
+      "type": "Minion",
+      "sub_types": [
+        "Spirit"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 1,
+      "text": "Movement +1",
+      "_implementation_notes": "Movement +1"
+    },
+    {
+      "card_id": 1091,
+      "name": "Cloud Spirit",
+      "type": "Minion",
+      "sub_types": [
+        "Spirit"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 2,
+      "text": "Airborne, Movement +2",
+      "_implementation_notes": "Static: airborne; Movement +2"
+    },
+    {
+      "card_id": 1092,
+      "name": "Ravenous Werewolf",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 5,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "movement_plus_value": 1,
+      "text": "Charge, Movement +1",
+      "_implementation_notes": "Charge (on_enter remove_summoning_sickness); Movement +1"
+    },
+    {
+      "card_id": 1093,
+      "name": "Barging Barghest",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 1,
+      "text": "Movement +1, Voidwalk",
+      "_implementation_notes": "Static: voidwalk; Movement +1"
+    },
+    {
+      "card_id": 1094,
+      "name": "Croll Morlocks",
+      "type": "Minion",
+      "sub_types": [
+        "Giant"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "burrowing",
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 0,
+      "text": "Burrowing, Voidwalk",
+      "_implementation_notes": "Static: burrowing, voidwalk"
+    },
+    {
+      "card_id": 1095,
+      "name": "Gibbous Nightgaunts",
+      "type": "Minion",
+      "sub_types": [
+        "Demon"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 0,
+      "text": "Airborne, Voidwalk",
+      "_implementation_notes": "Static: airborne, voidwalk"
+    },
+    {
+      "card_id": 1096,
+      "name": "Nommo Monitor",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [
+        "submerge",
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 0,
+      "text": "Submerge, Voidwalk",
+      "_implementation_notes": "Static: submerge, voidwalk"
+    },
+    {
+      "card_id": 1097,
+      "name": "Peregrine Apparition",
+      "type": "Minion",
+      "sub_types": [
+        "Spirit"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 3,
+      "text": "Airborne, Movement +3, Voidwalk",
+      "_implementation_notes": "Static: airborne, voidwalk; Movement +3"
+    },
+    {
+      "card_id": 1098,
+      "name": "Shoggoth",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 6,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 5,
+      "defence": 5,
+      "life": null,
+      "static_effects": [
+        "submerge",
+        "voidwalk"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "movement_plus_value": 0,
+      "text": "Submerge, Voidwalk",
+      "_implementation_notes": "Static: submerge, voidwalk"
     },
     {
       "card_id": 1060,
@@ -997,11 +1898,26 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "deal_damage",
+              "amount": 7,
+              "target": "chosen_unit"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "minion",
+        "range": "nearby"
+      },
       "ranged_value": 0,
       "text": "Deal 7 damage to target minion nearby.",
-      "targeting_info": {"requires_target": true, "target_type": "minion", "range": "nearby"},
-      "cast_effects": [{"type": "deal_damage", "amount": 7, "target": "chosen_unit"}],
       "_implementation_notes": "Deal 7 damage to target nearby minion"
     },
     {
@@ -1021,11 +1937,26 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "deal_damage",
+              "amount": 4,
+              "target": "chosen_unit"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "unit",
+        "range": "nearby"
+      },
       "ranged_value": 0,
       "text": "Deal 4 damage to target nearby unit.",
-      "targeting_info": {"requires_target": true, "target_type": "unit", "range": "nearby"},
-      "cast_effects": [{"type": "deal_damage", "amount": 4, "target": "chosen_unit"}],
       "_implementation_notes": "Deal 4 damage to target nearby unit (minions + avatars)"
     },
     {
@@ -1045,11 +1976,24 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "gain_life",
+              "amount": 7,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": false
+      },
       "ranged_value": 0,
       "text": "You gain 7 life.",
-      "targeting_info": {"requires_target": false},
-      "cast_effects": [{"type": "gain_life", "amount": 7, "target": "controller"}],
       "_implementation_notes": "Caster gains 7 life (Death's Door check handled by GAIN_LIFE effect)"
     },
     {
@@ -1070,12 +2014,1184 @@
       "attack": null,
       "defence": null,
       "life": null,
-      "keywords": [],
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "destroy_card",
+              "target": "chosen_unit"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "wounded_minion",
+        "range": "any"
+      },
       "ranged_value": 0,
       "text": "Kill target wounded minion.",
-      "targeting_info": {"requires_target": true, "target_type": "wounded_minion", "range": "any"},
-      "cast_effects": [{"type": "destroy_card", "target": "chosen_unit"}],
       "_implementation_notes": "Kill (=destroy) target wounded minion. Codex: wounded = has damage this turn."
+    },
+    {
+      "card_id": 1099,
+      "name": "Sand Worm",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "static_effects": [
+        "burrowing",
+        "landbound"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Burrowing, Landbound",
+      "_implementation_notes": "Static: burrowing, landbound"
+    },
+    {
+      "card_id": 1100,
+      "name": "Sea Serpent",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "static_effects": [
+        "submerge",
+        "waterbound"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Submerge, Waterbound",
+      "_implementation_notes": "Static: submerge, waterbound"
+    },
+    {
+      "card_id": 1101,
+      "name": "Pirate Ship",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 5,
+      "defence": 5,
+      "life": null,
+      "static_effects": [
+        "waterbound"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Waterbound",
+      "_implementation_notes": "Static: waterbound"
+    },
+    {
+      "card_id": 1102,
+      "name": "Flayer",
+      "type": "Minion",
+      "sub_types": [
+        "Demon"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "nearby",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Deal 1 damage to each other nearby unit.",
+      "_implementation_notes": "Genesis: deal_damage_each scope=nearby exclude_self=True"
+    },
+    {
+      "card_id": 1103,
+      "name": "Static Servant",
+      "type": "Minion",
+      "sub_types": [
+        "Monster"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "here",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Each other unit here takes 1 damage.",
+      "_implementation_notes": "Genesis: deal_damage_each scope=here exclude_self=True"
+    },
+    {
+      "card_id": 1104,
+      "name": "Sacred Scarabs",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_destroy",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 3,
+              "scope": "here",
+              "exclude_self": false
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Airborne\n\nDeathrite \u2192 Deal 3 damage to each unit here.",
+      "_implementation_notes": "Static: airborne. Deathrite: deal_damage_each scope=here exclude_self=False"
+    },
+    {
+      "card_id": 1105,
+      "name": "Redbreast Robin",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "here",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Airborne\n\nAt the end of your turn, each other unit here takes 1 damage.",
+      "_implementation_notes": "Static: airborne. on_end_of_turn: deal_damage_each scope=here exclude_self=True"
+    },
+    {
+      "card_id": 1106,
+      "name": "M\u00e0zuj Ifrit",
+      "type": "Minion",
+      "sub_types": [
+        "Demon"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Elite",
+      "cost": 3,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "lose_life",
+              "amount": 2,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Airborne\n\nAt the start of your turn, you lose 2 life.",
+      "_implementation_notes": "Static: airborne. on_start_of_turn: lose_life 2 to controller"
+    },
+    {
+      "card_id": 1107,
+      "name": "Broomstick Witch",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "spellcaster"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Airborne, Spellcaster",
+      "_implementation_notes": "Static: airborne, spellcaster"
+    },
+    {
+      "card_id": 1108,
+      "name": "Flaming Skull",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "fire_spellcaster"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Airborne, Fire Spellcaster",
+      "_implementation_notes": "Static: airborne, spellcaster (Fire Spellcaster = Spellcaster on a fire card)"
+    },
+    {
+      "card_id": 1109,
+      "name": "Sea Witch",
+      "type": "Minion",
+      "sub_types": [
+        "Merfolk"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "spellcaster",
+        "submerge"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Spellcaster, Submerge",
+      "_implementation_notes": "Static: spellcaster, submerge"
+    },
+    {
+      "card_id": 1110,
+      "name": "Muddy Pigs",
+      "type": "Minion",
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_destroy",
+          "effects": [
+            {
+              "type": "gain_life",
+              "amount": 3,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Deathrite \u2192 You heal 3.",
+      "_implementation_notes": "on_destroy: gain_life 3 to controller"
+    },
+    {
+      "card_id": 1111,
+      "name": "Kettletop Leprechaun",
+      "type": "Minion",
+      "sub_types": [
+        "Faerie"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_destroy",
+          "effects": [
+            {
+              "type": "draw_site",
+              "count": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Deathrite \u2192 Draw a site.",
+      "_implementation_notes": "on_destroy: draw_site 1 to controller"
+    },
+    {
+      "card_id": 1112,
+      "name": "Ignited",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            }
+          ]
+        },
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "destroy_card",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Charge\n\nDies at the end of your turn.",
+      "_implementation_notes": "on_enter: remove_summoning_sickness (Charge). on_end_of_turn: destroy_card self"
+    },
+    {
+      "card_id": 1113,
+      "name": "Infernal Legion",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Elite",
+      "cost": 6,
+      "fire_threshold": 3,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 6,
+      "defence": 6,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 3,
+              "scope": "nearby",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "At the end of your turn, deal 3 damage to each other adjacent unit.",
+      "_implementation_notes": "on_end_of_turn: deal_damage_each 3 scope=nearby exclude_self=True"
+    },
+    {
+      "card_id": 1114,
+      "name": "Sword and Shield",
+      "type": "Artifact",
+      "sub_types": [
+        "Armor",
+        "Weapon"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "power_bonus",
+          "amount": 2
+        }
+      ],
+      "text": "Bearer has +2 power.",
+      "_implementation_notes": "bearer_effects: PICK_UP_ARTIFACT applies ActiveEffect(power_bonus, +2) to the bearer unit"
+    },
+    {
+      "card_id": 1115,
+      "name": "Mandrake Jars",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "power_bonus",
+          "amount": 1
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "earth_spellcaster"
+        }
+      ],
+      "text": "Bearer has +1 power and gains Earth Spellcaster.",
+      "_implementation_notes": "keyword_grant applies Keyword.EARTH_SPELLCASTER via active_effects"
+    },
+    {
+      "card_id": 1116,
+      "name": "Sensu of the Fang",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "power_bonus",
+          "amount": 1
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "air_spellcaster"
+        }
+      ],
+      "text": "Bearer has +1 power and gains Air Spellcaster.",
+      "_implementation_notes": "keyword_grant applies Keyword.AIR_SPELLCASTER via active_effects"
+    },
+    {
+      "card_id": 1117,
+      "name": "Eerie Coral",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "power_bonus",
+          "amount": 1
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "water_spellcaster"
+        }
+      ],
+      "text": "Bearer has +1 power and gains Water Spellcaster.",
+      "_implementation_notes": "keyword_grant applies Keyword.WATER_SPELLCASTER via active_effects"
+    },
+    {
+      "card_id": 1118,
+      "name": "Hand of Glory",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "power_bonus",
+          "amount": 1
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "fire_spellcaster"
+        }
+      ],
+      "text": "Bearer has +1 power and gains Fire Spellcaster.",
+      "_implementation_notes": "keyword_grant applies Keyword.FIRE_SPELLCASTER via active_effects"
+    },
+    {
+      "card_id": 1119,
+      "name": "Angel's Egg",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Elite",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "gain_life",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "At the end of each turn, the controller of Angel's Egg's site heals 1 life.",
+      "_implementation_notes": "on_end_of_turn (fires each turn for artifact relics): gain_life 1 to site controller"
+    },
+    {
+      "card_id": 1120,
+      "name": "Devil's Egg",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Elite",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "lose_life",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "At the end of each turn, the controller of Devil's Egg's site loses 1 life.",
+      "_implementation_notes": "on_end_of_turn (fires each turn for artifact relics): lose_life 1 to site controller"
+    },
+    {
+      "card_id": 1121,
+      "name": "Ghost Town",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        },
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Gain (1) this turn.",
+      "_implementation_notes": "Neutral site: no element/threshold; Genesis gives 1 mana on entry, generates 1 mana per turn thereafter"
+    },
+    {
+      "card_id": 1122,
+      "name": "Algae Bloom",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            },
+            {
+              "type": "gain_threshold",
+              "air": 1,
+              "earth": 1,
+              "fire": 1,
+              "target": "controller"
+            }
+          ]
+        },
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Provides (A)(E)(F) this turn.",
+      "_implementation_notes": "Water site (W1); Genesis grants temporary Air+Earth+Fire threshold this turn"
+    },
+    {
+      "card_id": 1123,
+      "name": "Autumn Bloom",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            },
+            {
+              "type": "gain_threshold",
+              "air": 1,
+              "fire": 1,
+              "water": 1,
+              "target": "controller"
+            }
+          ]
+        },
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Provides (A)(F)(W) this turn.",
+      "_implementation_notes": "Earth site (E1); Genesis grants temporary Air+Fire+Water threshold this turn"
+    },
+    {
+      "card_id": 1124,
+      "name": "Desert Bloom",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            },
+            {
+              "type": "gain_threshold",
+              "air": 1,
+              "earth": 1,
+              "water": 1,
+              "target": "controller"
+            }
+          ]
+        },
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Provides (A)(E)(W) this turn.",
+      "_implementation_notes": "Fire site (F1); Genesis grants temporary Air+Earth+Water threshold this turn"
+    },
+    {
+      "card_id": 1125,
+      "name": "Twilight Bloom",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Exceptional",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            },
+            {
+              "type": "gain_threshold",
+              "earth": 1,
+              "fire": 1,
+              "water": 1,
+              "target": "controller"
+            }
+          ]
+        },
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Provides (E)(F)(W) this turn.",
+      "_implementation_notes": "Air site (A1); Genesis grants temporary Earth+Fire+Water threshold this turn"
+    },
+    {
+      "card_id": 1127,
+      "name": "Ruby Core",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": 1,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Provides (F) and \u2460 to its controller.",
+      "_implementation_notes": "fire_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
+    },
+    {
+      "card_id": 1128,
+      "name": "Amethyst Core",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Provides (A) and \u2460 to its controller.",
+      "_implementation_notes": "air_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
+    },
+    {
+      "card_id": 1129,
+      "name": "Onyx Core",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Provides (E) and \u2460 to its controller.",
+      "_implementation_notes": "earth_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
+    },
+    {
+      "card_id": 1130,
+      "name": "Aquamarine Core",
+      "type": "Artifact",
+      "sub_types": [
+        "Relic"
+      ],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Provides (W) and \u2460 to its controller.",
+      "_implementation_notes": "water_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
+    },
+    {
+      "card_id": 1126,
+      "name": "\u00c4lvalinne Dryads",
+      "type": "Minion",
+      "sub_types": [
+        "Spirit"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_start_of_turn",
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 1,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "\u00c4lvalinne Dryads provide \u2460.",
+      "_implementation_notes": "Passive: provides 1 mana each turn (on_start_of_turn); no Genesis"
     }
   ]
 }

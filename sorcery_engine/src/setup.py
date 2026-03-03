@@ -195,12 +195,14 @@ def create_initial_game_state(
     p1_avatar = Avatar(
         card=p1_avatar_card,
         life=20,
-        max_life=20
+        max_life=20,
+        position=get_avatar_starting_position("p1"),
     )
     p2_avatar = Avatar(
         card=p2_avatar_card,
         life=20,
-        max_life=20
+        max_life=20,
+        position=get_avatar_starting_position("p2"),
     )
 
     # Create empty board

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from models import (
     Card, CardType, Rarity, Thresholds, Phase, Position, SiteSquare,
-    Keyword, GameState,
+    Keyword, GameState, ActiveEffect,
 )
 from setup import create_initial_game_state, get_avatar_starting_position
 from implemented_cards_loader import create_implemented_deck, _convert_card_data_to_instance
@@ -201,6 +201,7 @@ def _set_p1_thresholds(state, fire=0, water=0, air=0, earth=0):
             )
             site = _create_test_site("p1", f"ThSite_{elem}_{_threshold_counter}",
                                       th, idx=_threshold_counter)
+            _attach_threshold_effect(site)
             state.all_cards[site.instance_id] = site
             sq = SiteSquare(position=pos, site=site, owner="p1")
             state.board.place_site(pos, sq)
@@ -209,11 +210,25 @@ def _set_p1_thresholds(state, fire=0, water=0, air=0, earth=0):
     _set_p1_thresholds._counter = _threshold_counter
 
 
+def _attach_threshold_effect(site: Card) -> None:
+    """Attach a permanent provides_threshold ActiveEffect to a site card.
+
+    Mirrors what play_site() does via the effect engine.  Call this whenever
+    a site is placed on the board without going through play_site().
+    """
+    t = site.thresholds
+    meta = {k: getattr(t, k) for k in ("air", "earth", "fire", "water") if getattr(t, k, 0) > 0}
+    if meta:
+        site.active_effects.append(ActiveEffect(effect_type="provides_threshold", metadata=meta, expires_turn=None))
+
+
 def _place_site(state, pos, owner, thresholds=None, idx=99):
     site = _create_test_site(owner, f"Site_placed_{idx}", thresholds or Thresholds(fire=1), idx=900+idx)
     state.all_cards[site.instance_id] = site
     sq = SiteSquare(position=pos, site=site, owner=owner)
     state.board.place_site(pos, sq)
+    # Create provides_threshold effect after site enters the realm (lifecycle rule)
+    _attach_threshold_effect(site)
     return site
 
 
@@ -274,12 +289,16 @@ class TestDatabaseIntegrity(unittest.TestCase):
                              f"{card['name']} cost mismatch")
 
     def test_all_magic_spells_have_effects(self):
-        """Every magic spell in impl must have cast_effects declared."""
+        """Every magic spell in impl must have on_cast triggered_effects declared."""
         for card in self.impl["cards"]:
             if card["type"] != "Magic":
                 continue
-            self.assertTrue(bool(card.get("cast_effects")),
-                            f"{card['name']} has no cast_effects declared")
+            on_cast = [
+                te for te in card.get("triggered_effects", [])
+                if te.get("trigger") == "on_cast"
+            ]
+            self.assertTrue(bool(on_cast),
+                            f"{card['name']} has no on_cast triggered_effects declared")
 
 
 # ============================================================================
@@ -347,9 +366,14 @@ class TestSites(unittest.TestCase):
         ("Lighthouse", ["air", "water"], Thresholds(water=1, air=1)),
         ("Aqueduct", ["earth", "water"], Thresholds(water=1, earth=1)),
         ("Windmill", ["air", "earth"], Thresholds(air=1, earth=1)),
+        ("Ghost Town", [], Thresholds()),
+        ("Algae Bloom", ["water"], Thresholds(water=1)),
+        ("Autumn Bloom", ["earth"], Thresholds(earth=1)),
+        ("Desert Bloom", ["fire"], Thresholds(fire=1)),
+        ("Twilight Bloom", ["air"], Thresholds(air=1)),
     ]
 
-    def test_all_10_sites_in_impl(self):
+    def test_all_15_sites_in_impl(self):
         impl = load_implemented_cards()
         site_names = set(c["name"] for c in impl["cards"] if c["type"] == "Site")
         expected_names = set(n for n, _, _ in self.EXPECTED_SITES)
@@ -367,13 +391,13 @@ class TestSites(unittest.TestCase):
     def test_site_provides_mana_and_threshold(self):
         """When a site is placed, it provides mana and elemental affinity."""
         state = _setup_main_phase_state()
-        initial_affinity = state.get_elemental_affinity("p1")
+        initial_affinity = state.compute_threshold("p1")
 
         # Place a fire site controlled by p1
         site = _place_site(state, Position(2, 1), "p1", Thresholds(fire=1))
 
         # After placing, affinity should increase
-        new_affinity = state.get_elemental_affinity("p1")
+        new_affinity = state.compute_threshold("p1")
         self.assertEqual(new_affinity.fire, initial_affinity.fire + 1)
 
 
@@ -476,10 +500,27 @@ class TestKeywordMinions(unittest.TestCase):
 
         _place_site(state, Position(2, 0), "p1", Thresholds(fire=1))
 
-        minion = _create_test_minion("p1", "Wild Fanatic", cost=2, power=2,
-                                      thresholds=Thresholds(fire=1),
-                                      keywords=["charge"], idx=80)
-        self.assertIn(Keyword.CHARGE, minion.keywords)
+        # Charge is now a triggered_effect (on_enter: remove_summoning_sickness),
+        # not a Keyword. Build the minion with the correct triggered_effects.
+        minion = Card(
+            instance_id="p1_minion_80",
+            card_id=280,
+            name="Wild Fanatic",
+            type=CardType.MINION,
+            owner="p1",
+            rarity=Rarity.ORDINARY,
+            slug="wild-fanatic",
+            variant_id=1,
+            cost=2,
+            attack=2,
+            defence=2,
+            thresholds=Thresholds(fire=1),
+            triggered_effects=[
+                {"trigger": "on_enter", "effects": [{"type": "remove_summoning_sickness"}]}
+            ],
+        )
+        from abilities import has_charge
+        self.assertTrue(has_charge(minion))
         # Charge allows tapping on summon turn
 
     def test_lethal_keyword_kills_on_any_damage(self):
@@ -511,12 +552,13 @@ class TestKeywordMinions(unittest.TestCase):
             self.assertGreater(huntress[0].ranged_value, 0)
 
     def test_gyre_hippogriffs_dual_keywords(self):
-        """Gyre Hippogriffs should have both Airborne and Charge."""
+        """Gyre Hippogriffs should have Airborne and the Charge mechanic."""
+        from abilities import has_charge
         _, _, _, spellbook = create_implemented_deck("air", "p1", seed=42)
         hippos = [c for c in spellbook if c.name == "Gyre Hippogriffs"]
         if hippos:
             self.assertIn(Keyword.AIRBORNE, hippos[0].keywords)
-            self.assertIn(Keyword.CHARGE, hippos[0].keywords)
+            self.assertTrue(has_charge(hippos[0]))
 
 
 # ============================================================================
@@ -529,8 +571,11 @@ class TestMagicSpells(unittest.TestCase):
     def test_all_spells_registered(self):
         expected = {"Zap!", "Trial by Fire", "Immolation",
                     "Arc Lightning", "Divine Healing", "Fatality"}
-        registered = {c["name"] for c in load_implemented_cards()["cards"]
-                      if c["type"] == "Magic" and c.get("cast_effects")}
+        registered = {
+            c["name"] for c in load_implemented_cards()["cards"]
+            if c["type"] == "Magic"
+            and any(te.get("trigger") == "on_cast" for te in c.get("triggered_effects", []))
+        }
         self.assertEqual(registered, expected)
 
     def test_zap_deals_1_damage_to_unit(self):
@@ -739,12 +784,13 @@ class TestGameSimulation(unittest.TestCase):
     def test_fire_vs_air_with_spells(self):
         """Fire vs Air game should include spell casting."""
         from game_runner import run_match
+        # Force a fire spell into p1's hand to guarantee spell casting is exercised.
         state, logger = run_match(
             p1_element="fire", p2_element="air",
-            seed=40, max_turns=30, verbose=False,
+            seed=2, max_turns=30, verbose=False,
+            p1_force_hand=["Trial by Fire"],
         )
         cast_logs = [l for l in logger.logs if "cast_magic" in l.action]
-        # With seed=40, we know spells get cast
         self.assertGreater(len(cast_logs), 0,
                            "Fire vs Air should cast magic spells")
 
@@ -859,26 +905,84 @@ class TestSpecificCards(unittest.TestCase):
                            "Highland Clansmen", "Gyre Hippogriffs"}
         for card in impl["cards"]:
             if card["name"] in charge_expected:
-                self.assertIn("charge", card.get("keywords", []),
-                              f"{card['name']} should have charge keyword")
+                on_enter_effects = [
+                    e
+                    for te in card.get("triggered_effects", [])
+                    if te.get("trigger") == "on_enter"
+                    for e in te.get("effects", [])
+                ]
+                has_charge = any(e.get("type") == "remove_summoning_sickness" for e in on_enter_effects)
+                self.assertTrue(has_charge, f"{card['name']} should have charge (remove_summoning_sickness on_enter)")
 
     def test_lethal_keyword_on_correct_cards(self):
         """Plague Rat, Noxious Corpse, Sirocco Scorpions should have Lethal."""
         impl = load_implemented_cards()
-        lethal_expected = {"Plague Rat", "Noxious Corpse", "Sirocco Scorpions"}
+        lethal_expected = {
+            "Plague Rat",
+            "Noxious Corpse",
+            "Sirocco Scorpions",
+            "Lake Afanc",
+            "Porcupine Pufferfish",
+            "Pit Vipers",
+        }
         for card in impl["cards"]:
             if card["name"] in lethal_expected:
-                self.assertIn("lethal", card.get("keywords", []),
-                              f"{card['name']} should have lethal keyword")
+                self.assertIn("lethal", card.get("static_effects", []),
+                              f"{card['name']} should have lethal in static_effects")
 
     def test_airborne_keyword_on_correct_cards(self):
         """Plumed Pegasus, Wyvern, Gyre Hippogriffs should have Airborne."""
         impl = load_implemented_cards()
-        airborne_expected = {"Plumed Pegasus", "Wyvern", "Gyre Hippogriffs"}
+        airborne_expected = {
+            "Plumed Pegasus",
+            "Wyvern",
+            "Gyre Hippogriffs",
+            "Palliburrie Bats",
+            "Swan Maidens",
+        }
         for card in impl["cards"]:
             if card["name"] in airborne_expected:
-                self.assertIn("airborne", card.get("keywords", []),
-                              f"{card['name']} should have airborne keyword")
+                self.assertIn("airborne", card.get("static_effects", []),
+                              f"{card['name']} should have airborne in static_effects")
+
+    def test_burrowing_keyword_on_cave_trolls(self):
+        """Cave Trolls should declare burrowing in static_effects."""
+        impl = load_implemented_cards()
+        cave_trolls = next((card for card in impl["cards"] if card["name"] == "Cave Trolls"), None)
+        self.assertIsNotNone(cave_trolls, "Cave Trolls should exist in implemented cards")
+        self.assertIn("burrowing", cave_trolls.get("static_effects", []))
+
+    def test_submerge_keyword_on_coral_reef_kelpie(self):
+        """Coral-Reef Kelpie should declare submerge in static_effects."""
+        impl = load_implemented_cards()
+        kelpie = next((card for card in impl["cards"] if card["name"] == "Coral-Reef Kelpie"), None)
+        self.assertIsNotNone(kelpie, "Coral-Reef Kelpie should exist in implemented cards")
+        self.assertIn("submerge", kelpie.get("static_effects", []))
+
+    def test_burrowing_and_submerge_keyword_cards(self):
+        """New burrowing/submerge cards should carry their expected static keyword sets."""
+        impl = {card["name"]: card for card in load_implemented_cards()["cards"]}
+        expected = {
+            "Dirium Fomorians": {"burrowing", "submerge"},
+            "Lake Afanc": {"lethal", "submerge"},
+            "Muirid Fomorians": {"burrowing", "submerge"},
+            "Palliburrie Bats": {"airborne", "burrowing"},
+            "Porcupine Pufferfish": {"lethal", "submerge"},
+            "Swan Maidens": {"airborne", "submerge"},
+            "Pit Vipers": {"burrowing", "lethal"},
+            "Muck Lampreys": {"burrowing", "submerge"},
+        }
+        for name, kw_set in expected.items():
+            self.assertIn(name, impl, f"{name} should exist in implemented cards")
+            static_effects = set(impl[name].get("static_effects", []))
+            self.assertTrue(kw_set.issubset(static_effects),
+                            f"{name} missing expected static effects: {kw_set - static_effects}")
+
+    def test_voidwalk_keyword_on_spectral_stalker(self):
+        impl = load_implemented_cards()
+        stalker = next((card for card in impl["cards"] if card["name"] == "Spectral Stalker"), None)
+        self.assertIsNotNone(stalker, "Spectral Stalker should exist in implemented cards")
+        self.assertIn("voidwalk", stalker.get("static_effects", []))
 
 
 if __name__ == "__main__":

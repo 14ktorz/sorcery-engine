@@ -22,7 +22,7 @@ from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 from execution_mode import ExecutionMode
 import movement
-from abilities import has_defender_or_guard, has_airborne, has_burrowing
+from abilities import has_charge, can_be_targeted_by_attack
 
 # ============================================================================
 # DEFEND VALIDATION
@@ -70,20 +70,38 @@ def can_defend(
     if defender.tapped:
         return ValidationResult.fail("Defender is tapped")
     
-    keywords =(defender)
-    if defender.summoning_sick and not keywords.charge:
+    if defender.summoning_sick and not has_charge(defender):
         return ValidationResult.fail("Defender has summoning sickness")
     
+    # If attacker is known, defender must be targetable by that attacker.
+    # (e.g. Airborne defenders cannot be targeted by non-Airborne attackers.)
+    if attacker_id is not None:
+        attacker = state.get_card(attacker_id)
+        if attacker is None:
+            for av in (state.p1_avatar, state.p2_avatar):
+                if av is not None and av.card.instance_id == attacker_id:
+                    attacker = av.card
+                    break
+        if attacker is not None and not can_be_targeted_by_attack(defender, attacker):
+            return ValidationResult.fail("Defending unit cannot be targeted by this attacker")
+
     # Check if can reach attack location
     current_loc = movement.get_card_location(state, defender_id)
     if not current_loc:
         return ValidationResult.fail("Defender not on board")
-    
-    # Check if attack location is in range of motion
-    reachable = movement.get_reachable_locations(state, defender_id)
-    if attack_location not in reachable:
+
+    if current_loc == attack_location:
+        return ValidationResult.ok()
+
+    path_validation = movement.validate_movement_path(
+        state,
+        defender_id,
+        [current_loc, attack_location],
+        player,
+    )
+    if not path_validation.valid:
         return ValidationResult.fail("Attack location not in range of motion")
-    
+
     return ValidationResult.ok()
 
 def validate_defend_movement(
@@ -220,9 +238,6 @@ def enumerate_defend_actions(
     """
     actions = []
     
-    # Find all units that can defend
-    zones = state.p1_zones if defending_player == "p1" else state.p2_zones
-    
     # Check all minions on board
     for pos, square in state.board.squares.items():
         if square is None:
@@ -248,14 +263,6 @@ def enumerate_defend_actions(
                 # Add both options: with and without removing target
                 actions.append((unit_id, attack_location, False))
                 actions.append((unit_id, attack_location, True))
-
-    guard_ids = {
-        defender_id
-        for defender_id, _, _ in actions
-        if (state.get_card(defender_id) is not None and has_defender_or_guard(state.get_card(defender_id)))
-    }
-    if guard_ids:
-        actions = [action for action in actions if action[0] in guard_ids]
 
     return actions
 
@@ -302,14 +309,6 @@ def get_defenders_in_range(
             )
             if validation.valid:
                 defenders.append(unit_id)
-
-    guard_defenders = [
-        defender_id
-        for defender_id in defenders
-        if (state.get_card(defender_id) is not None and has_defender_or_guard(state.get_card(defender_id)))
-    ]
-    if guard_defenders:
-        return guard_defenders
 
     return defenders
 

@@ -28,14 +28,13 @@ from action_types import (
     make_cast_minion_action,
     make_cast_magic_action,
     make_cast_artifact_action,
-    make_move_action,
-    make_attack_unit_action,
-    make_attack_site_action,
+    make_move_and_attack_action,
     make_pick_up_artifact_action,
     make_drop_artifact_action,
     make_use_ranged_action,
     make_choose_draw_source_action,
     make_intercept_action,
+    make_activate_ability_action,
 )
 
 # Import validation from engine
@@ -44,8 +43,8 @@ from actions import (
     validate_minion_summon,
     validate_spell_cast,
     validate_cast_artifact,
-    validate_attack,
     validate_move,
+    validate_move_vertical,
     validate_use_ranged,
     validate_pick_up_artifact,
     validate_drop_artifact,
@@ -54,10 +53,20 @@ from actions import (
     is_automaton_artifact,
     is_monument_artifact,
 )
-from abilities import has_charge, has_immobile, get_movement_plus, get_ranged_value
+from abilities import (
+    can_be_targeted_by_attack,
+    has_burrowing,
+    has_charge,
+    has_immobile,
+    has_submerge,
+    has_voidwalk,
+    get_movement_plus,
+    get_ranged_value,
+)
+from location_helpers import get_card_location
 
 # Import magic spell helpers
-from magic_spells import get_valid_spell_targets
+from magic_spells import get_valid_spell_targets, get_valid_spellcasters
 
 # ============================================================================
 # HELPERS: AFFORDABILITY & CASTING
@@ -76,9 +85,8 @@ def can_afford_spell(state: GameState, card: Card, player: Literal["p1", "p2"]) 
     if card.cost and card.cost > mana:
         return False
     
-    # Check threshold
-    # Get player's affinity from sites
-    affinity = state.get_elemental_affinity(player)
+    # Check threshold — only sites provide threshold (pg 18)
+    affinity = state.compute_threshold(player)
     
     # Check if threshold is met
     if card.thresholds:
@@ -87,15 +95,10 @@ def can_afford_spell(state: GameState, card: Card, player: Literal["p1", "p2"]) 
     
     return True
 
-def get_avatar_position(state: GameState, player: Literal["p1", "p2"]) -> Optional[Position]:
-    """
-    Get avatar's current position on board.
-    
-    TODO: This should be stored in GameState.
-    For now, reconstruct from setup.
-    """
-    from setup import get_avatar_starting_position
-    return get_avatar_starting_position(player)
+def get_avatar_position(state: GameState, player: Literal["p1", "p2"]) -> Position:
+    """Get avatar's current board position."""
+    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+    return avatar.position
 
 
 def _enumerate_choose_draw_source_actions(
@@ -210,8 +213,51 @@ def _enumerate_cast_minion_actions(state: GameState, player: Literal["p1", "p2"]
             continue
         
         for site_square in controlled_sites:
-            if validate_minion_summon(state, minion_card, site_square.position, player).valid:
-                actions.append(make_cast_minion_action(player, minion_card, site_square.position))
+            if validate_minion_summon(
+                state,
+                minion_card,
+                site_square.position,
+                player,
+                target_region=Region.SURFACE,
+            ).valid:
+                actions.append(
+                    make_cast_minion_action(
+                        player,
+                        minion_card,
+                        site_square.position,
+                        target_region=Region.SURFACE,
+                    )
+                )
+            if validate_minion_summon(
+                state,
+                minion_card,
+                site_square.position,
+                player,
+                target_region=Region.UNDERGROUND,
+            ).valid:
+                actions.append(
+                    make_cast_minion_action(
+                        player,
+                        minion_card,
+                        site_square.position,
+                        target_region=Region.UNDERGROUND,
+                    )
+                )
+            if validate_minion_summon(
+                state,
+                minion_card,
+                site_square.position,
+                player,
+                target_region=Region.UNDERWATER,
+            ).valid:
+                actions.append(
+                    make_cast_minion_action(
+                        player,
+                        minion_card,
+                        site_square.position,
+                        target_region=Region.UNDERWATER,
+                    )
+                )
     
     return actions
 
@@ -236,25 +282,51 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
     if not magics_in_hand:
         return actions
     
-    # Enumerate each magic spell (must mirror validate_spell_cast: phase, turn, hand, mana, threshold)
+    # Enumerate each magic spell with explicit caster choice.
     for magic_card in magics_in_hand:
-        if not validate_spell_cast(state, magic_card, player).valid:
+        if not magic_card.effects_for_trigger("on_cast"):
             continue
-        if not magic_card.cast_effects:
+        spellcasters = get_valid_spellcasters(state, magic_card, player)
+        if not spellcasters:
             continue
+
         targeting_info = magic_card.targeting_info
         if not targeting_info:
             continue
-        if targeting_info.get("requires_target"):
-            valid_targets = get_valid_spell_targets(state, magic_card, player)
-            for target_id in valid_targets:
-                actions.append(make_cast_magic_action(
-                    player, magic_card, target_id
-                ))
-        else:
-            actions.append(make_cast_magic_action(
-                player, magic_card, None
-            ))
+        for caster_id in spellcasters:
+            if not validate_spell_cast(state, magic_card, player, caster_id=caster_id).valid:
+                continue
+            caster_location = get_card_location(state, caster_id)
+            if caster_location is None:
+                continue
+
+            if targeting_info.get("requires_target"):
+                valid_targets = get_valid_spell_targets(
+                    state,
+                    magic_card,
+                    player,
+                    caster_id=caster_id,
+                )
+                for target_id in valid_targets:
+                    actions.append(
+                        make_cast_magic_action(
+                            player,
+                            magic_card,
+                            target_id,
+                            caster_id=caster_id,
+                            casting_region=caster_location.region,
+                        )
+                    )
+            else:
+                actions.append(
+                    make_cast_magic_action(
+                        player,
+                        magic_card,
+                        None,
+                        caster_id=caster_id,
+                        casting_region=caster_location.region,
+                    )
+                )
     return actions
 
 def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
@@ -303,202 +375,262 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
     return actions
 
 # ============================================================================
-# ENUMERATION: MOVEMENT
+# ENUMERATION: MOVE_AND_ATTACK (unified single-tap action)
 # ============================================================================
 
-def _enumerate_move_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
+def _attack_candidates_from(
+    state: GameState,
+    unit: Card,
+    from_pos: Position,
+    from_region: Region,
+    player: str,
+    opponent: str,
+) -> list[dict]:
     """
-    Enumerate all legal move actions.
-    Mirrors validate_move: tapped, summoning_sick, phase, owner, adjacency, target.
+    Enumerate raw attack candidates reachable from a given position+region
+    without calling validate_attack (which uses the unit's actual board state).
+
+    Returns a list of dicts:
+      {"type": "unit", "target_id": str, "target_position": None}
+      {"type": "site", "target_id": None, "target_position": Position}
     """
-    actions = []
+    square = state.board.get_square(from_pos)
+    if from_region != Region.VOID and square is None:
+        return []
+
+    unit_candidate_ids: set[str] = set()
+
+    if from_region == Region.SURFACE:
+        if square:
+            unit_candidate_ids.update(square.units_on_surface)
+            for art_id in square.artifacts_on_surface:
+                art = state.get_card(art_id)
+                if art and art.owner != player and is_monument_artifact(art):
+                    unit_candidate_ids.add(art_id)
+        enemy_avatar = state.p2_avatar if player == "p1" else state.p1_avatar
+        if get_avatar_position(state, opponent) == from_pos:
+            unit_candidate_ids.add(enemy_avatar.card.instance_id)
+
+    elif from_region == Region.UNDERGROUND:
+        if square:
+            unit_candidate_ids.update(square.units_underground)
+        if has_burrowing(unit):
+            for pos, other_sq in state.board.squares.items():
+                if other_sq is None or pos == from_pos:
+                    continue
+                if from_pos.is_adjacent(pos):
+                    unit_candidate_ids.update(other_sq.units_underground)
+
+    elif from_region == Region.UNDERWATER:
+        if square:
+            unit_candidate_ids.update(square.units_underwater)
+        if has_submerge(unit):
+            for pos, other_sq in state.board.squares.items():
+                if other_sq is None or pos == from_pos:
+                    continue
+                if from_pos.is_adjacent(pos):
+                    unit_candidate_ids.update(other_sq.units_underwater)
+
+    elif from_region == Region.VOID:
+        unit_candidate_ids.update(state.void_units.get(from_pos, []))
+        if has_voidwalk(unit):
+            for pos, void_ids in state.void_units.items():
+                if pos == from_pos:
+                    continue
+                if from_pos.is_adjacent(pos):
+                    unit_candidate_ids.update(void_ids)
+
+    candidates = []
+
+    for target_id in unit_candidate_ids:
+        target = state.get_card(target_id)
+        if target is None:
+            for av in (state.p1_avatar, state.p2_avatar):
+                if av is not None and av.card.instance_id == target_id:
+                    target = av.card
+                    break
+        if target is None or target.owner == player:
+            continue
+        if not can_be_targeted_by_attack(target, unit):
+            continue
+        candidates.append({"type": "unit", "target_id": target_id, "target_position": None})
+
+    # Site attack (surface only — attacker must be at the site's square)
+    if from_region == Region.SURFACE and square is not None:
+        if square.owner and square.owner != player:
+            candidates.append({"type": "site", "target_id": None, "target_position": from_pos})
+
+    return candidates
+
+
+def _enumerate_move_and_attack_actions(
+    state: GameState, player: Literal["p1", "p2"]
+) -> List[Action]:
+    """
+    Enumerate all MOVE_AND_ATTACK composite actions (single tap per unit).
+
+    For each untapped unit we enumerate:
+      - attack only  (move_to=None, attack_type=...)
+      - move only    (move_to=Location, attack_type=None)
+      - move + attack (move_to=Location, attack_type=...)
+
+    Avatars are included for attack-only options (they don't move in the engine).
+    Immobile units are included for attack-only options.
+    """
     if state.phase != Phase.MAIN or state.active_player != player:
-        return actions
+        return []
+
+    opponent = "p2" if player == "p1" else "p1"
+    actions: List[Action] = []
+    seen: set = set()
+
+    def _add(unit_id, move_to, attack_type, attack_target_id, attack_target_pos):
+        key = (
+            unit_id,
+            (move_to.position.x, move_to.position.y, move_to.region.value) if move_to else None,
+            attack_type,
+            attack_target_id,
+            (attack_target_pos.x, attack_target_pos.y) if attack_target_pos else None,
+        )
+        if key in seen:
+            return
+        seen.add(key)
+        actions.append(make_move_and_attack_action(
+            player=player,
+            unit_id=unit_id,
+            move_to=move_to,
+            attack_type=attack_type,
+            attack_target_id=attack_target_id,
+            attack_target_position=attack_target_pos,
+        ))
+
+    # --- Board units (minions + automaton artifacts) ---
+    unit_entries: list[tuple[str, Position, Region]] = []
     for square in state.board.squares.values():
         if square is None:
             continue
-        for unit_id in square.units_on_surface:
+        for region, unit_ids in [
+            (Region.SURFACE, square.units_on_surface),
+            (Region.UNDERGROUND, square.units_underground),
+            (Region.UNDERWATER, square.units_underwater),
+        ]:
+            for unit_id in unit_ids:
+                unit = state.get_card(unit_id)
+                if not unit or unit.owner != player or unit.tapped:
+                    continue
+                if unit.summoning_sick and not has_charge(unit):
+                    continue
+                if unit.type not in {CardType.MINION, CardType.ARTIFACT}:
+                    continue
+                if unit.type == CardType.ARTIFACT and not is_automaton_artifact(unit):
+                    continue
+                if is_monument_artifact(unit):
+                    continue
+                unit_entries.append((unit_id, square.position, region))
+
+    for pos, void_unit_ids in state.void_units.items():
+        for unit_id in void_unit_ids:
             unit = state.get_card(unit_id)
-            if not unit or unit.owner != player:
-                continue
-            if unit.tapped:
+            if not unit or unit.owner != player or unit.tapped:
                 continue
             if unit.summoning_sick and not has_charge(unit):
                 continue
-            if has_immobile(unit):
-                continue
-            if is_monument_artifact(unit):
-                continue
-            if unit.type == CardType.ARTIFACT and not is_automaton_artifact(unit):
-                continue
             if unit.type not in {CardType.MINION, CardType.ARTIFACT}:
                 continue
-            current_pos = square.position
+            unit_entries.append((unit_id, pos, Region.VOID))
+
+    for unit_id, cur_pos, cur_region in unit_entries:
+        unit = state.get_card(unit_id)
+        immobile = has_immobile(unit)
+
+        # Attack-only options from current position.
+        for cand in _attack_candidates_from(state, unit, cur_pos, cur_region, player, opponent):
+            _add(unit_id, None, cand["type"], cand["target_id"], cand["target_position"])
+
+        if immobile:
+            continue  # Immobile units cannot move.
+
+        # Vertical movement options (same square, different region).
+        for target_region in (Region.SURFACE, Region.UNDERGROUND, Region.UNDERWATER):
+            if target_region == cur_region:
+                continue
+            if not validate_move_vertical(state, unit_id, target_region, player).valid:
+                continue
+            move_to_v = Location(cur_pos, target_region)
+            # Move only (vertical).
+            _add(unit_id, move_to_v, None, None, None)
+            # Move + attack from the new region.
+            for cand in _attack_candidates_from(
+                state, unit, cur_pos, target_region, player, opponent
+            ):
+                _add(unit_id, move_to_v, cand["type"], cand["target_id"], cand["target_position"])
+
+        # Horizontal move-only and move+attack options.
+        for dx in [-1, 0, 1]:
+            for dy in [-1, 0, 1]:
+                if dx == 0 and dy == 0:
+                    continue
+                try:
+                    target_pos = Position(cur_pos.x + dx, cur_pos.y + dy)
+                except ValueError:
+                    continue
+
+                for target_region in (
+                    Region.SURFACE,
+                    Region.UNDERGROUND,
+                    Region.UNDERWATER,
+                    Region.VOID,
+                ):
+                    if not validate_move(
+                        state, unit_id, target_pos, player, target_region=target_region
+                    ).valid:
+                        continue
+
+                    move_to = Location(target_pos, target_region)
+
+                    # Move only.
+                    _add(unit_id, move_to, None, None, None)
+
+                    # Move + attack: enumerate attack candidates from the post-move position.
+                    for cand in _attack_candidates_from(
+                        state, unit, target_pos, target_region, player, opponent
+                    ):
+                        _add(unit_id, move_to, cand["type"], cand["target_id"], cand["target_position"])
+
+    # --- Avatar (move and attack) ---
+    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+    if not avatar.card.tapped and not (
+        avatar.card.summoning_sick and not has_charge(avatar.card)
+    ):
+        avatar_id = avatar.card.instance_id
+        avatar_pos = get_avatar_position(state, player)
+        if avatar_pos:
+            # Attack-only from current position.
+            for cand in _attack_candidates_from(
+                state, avatar.card, avatar_pos, Region.SURFACE, player, opponent
+            ):
+                _add(avatar_id, None, cand["type"], cand["target_id"], cand["target_position"])
+
+            # Movement options (avatar stays on surface).
             for dx in [-1, 0, 1]:
                 for dy in [-1, 0, 1]:
                     if dx == 0 and dy == 0:
                         continue
-                    
                     try:
-                        target_pos = Position(current_pos.x + dx, current_pos.y + dy)
-                        target_loc = Location(target_pos, Region.SURFACE)
-                        
-                        if validate_move(state, unit_id, target_pos, player).valid:
-                            actions.append(make_move_action(
-                                player, unit_id, target_loc
-                            ))
-                    
+                        target_pos = Position(avatar_pos.x + dx, avatar_pos.y + dy)
                     except ValueError:
-                        # Out of bounds
                         continue
-    
-    return actions
+                    if not validate_move(state, avatar_id, target_pos, player).valid:
+                        continue
+                    move_to = Location(target_pos, Region.SURFACE)
+                    # Move only.
+                    _add(avatar_id, move_to, None, None, None)
+                    # Move + attack.
+                    for cand in _attack_candidates_from(
+                        state, avatar.card, target_pos, Region.SURFACE, player, opponent
+                    ):
+                        _add(avatar_id, move_to, cand["type"], cand["target_id"], cand["target_position"])
 
-# ============================================================================
-# ENUMERATION: COMBAT
-# ============================================================================
-
-def _enumerate_attack_unit_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
-    """
-    Enumerate all legal attack_unit actions.
-    
-    Includes:
-    - Minion attacking minion
-    - Minion attacking avatar
-    - Avatar attacking minion
-    - Avatar attacking avatar
-    """
-    actions = []
-    
-    # Helper to enumerate attacks from a unit
-    def enumerate_attacks_from(attacker_id: str, attacker_pos: Position):
-        """Helper: enumerate attacks from this attacker"""
-        attacker = state.get_card(attacker_id)
-        if not attacker:
-            # Try avatar
-            if attacker_id == state.p1_avatar.card.instance_id:
-                attacker = state.p1_avatar.card
-            elif attacker_id == state.p2_avatar.card.instance_id:
-                attacker = state.p2_avatar.card
-            else:
-                return
-        
-        # Get square
-        square = state.board.get_square(attacker_pos)
-        if not square:
-            return
-        
-        # Attack enemy units at same location
-        for defender_id in square.units_on_surface:
-            defender = state.get_card(defender_id)
-            if not defender or defender.owner == player:
-                continue
-            
-            if validate_attack(state, attacker_id, defender_id, None, player).valid:
-                actions.append(make_attack_unit_action(
-                    player, attacker_id, defender_id
-                ))
-
-        # Monuments can be attacked and destroyed.
-        for artifact_id in square.artifacts_on_surface:
-            artifact = state.get_card(artifact_id)
-            if artifact is None or artifact.owner == player:
-                continue
-            if not is_monument_artifact(artifact):
-                continue
-            if validate_attack(state, attacker_id, artifact_id, None, player).valid:
-                actions.append(make_attack_unit_action(
-                    player, attacker_id, artifact_id
-                ))
-        
-        # Attack enemy avatar at same location
-        enemy_avatar = state.p2_avatar if player == "p1" else state.p1_avatar
-        enemy_avatar_pos = get_avatar_position(state, enemy_avatar.card.owner)
-        
-        if enemy_avatar_pos == attacker_pos:
-            # Avatar at same position - can attack
-            if validate_attack(state, attacker_id, enemy_avatar.card.instance_id, None, player).valid:
-                actions.append(make_attack_unit_action(
-                    player, attacker_id, enemy_avatar.card.instance_id
-                ))
-    
-    # Enumerate from all our minions
-    for square in state.board.squares.values():
-        if square is None:
-            continue
-        
-        for unit_id in square.units_on_surface:
-            unit = state.get_card(unit_id)
-            if (
-                unit
-                and unit.owner == player
-                and (unit.type == CardType.MINION or is_automaton_artifact(unit))
-            ):
-                enumerate_attacks_from(unit_id, square.position)
-    
-    # Enumerate from our avatar
-    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
-    avatar_pos = get_avatar_position(state, player)
-    if avatar_pos:
-        enumerate_attacks_from(avatar.card.instance_id, avatar_pos)
-    
-    return actions
-
-def _enumerate_attack_site_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
-    """
-    Enumerate all legal attack_site actions.
-    
-    Includes:
-    - Minion attacking site
-    - Avatar attacking site
-    """
-    actions = []
-    
-    # Helper
-    def enumerate_site_attacks_from(attacker_id: str, attacker_pos: Position):
-        """Helper: enumerate site attacks from this attacker"""
-        attacker = state.get_card(attacker_id)
-        if not attacker:
-            # Try avatar
-            if attacker_id == state.p1_avatar.card.instance_id:
-                attacker = state.p1_avatar.card
-            elif attacker_id == state.p2_avatar.card.instance_id:
-                attacker = state.p2_avatar.card
-            else:
-                return
-        
-        # Get square
-        square = state.board.get_square(attacker_pos)
-        if not square:
-            return
-        
-        # Check if enemy site
-        if square.owner and square.owner != player:
-            if validate_attack(state, attacker_id, None, attacker_pos, player).valid:
-                actions.append(make_attack_site_action(
-                    player, attacker_id, attacker_pos
-                ))
-    
-    # From minions
-    for square in state.board.squares.values():
-        if square is None:
-            continue
-        
-        for unit_id in square.units_on_surface:
-            unit = state.get_card(unit_id)
-            if (
-                unit
-                and unit.owner == player
-                and (unit.type == CardType.MINION or is_automaton_artifact(unit))
-            ):
-                enumerate_site_attacks_from(unit_id, square.position)
-    
-    # From avatar
-    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
-    avatar_pos = get_avatar_position(state, player)
-    if avatar_pos:
-        enumerate_site_attacks_from(avatar.card.instance_id, avatar_pos)
-    
     return actions
 
 
@@ -585,12 +717,10 @@ def _enumerate_pick_up_artifact_actions(state: GameState, player: Literal["p1", 
                         )
                     )
 
-    # Avatar as unit at its starting square.
-    from setup import get_avatar_starting_position
-
+    # Avatar as unit at its current square.
     avatar_id = state.p1_avatar.card.instance_id if player == "p1" else state.p2_avatar.card.instance_id
-    avatar_pos = get_avatar_starting_position(player)
-    avatar_square = state.board.get_square(avatar_pos)
+    avatar_pos = get_avatar_position(state, player)
+    avatar_square = state.board.get_square(avatar_pos) if avatar_pos else None
     if avatar_square is not None:
         for artifact_id in avatar_square.artifacts_on_surface:
             if validate_pick_up_artifact(state, avatar_id, artifact_id, player).valid:
@@ -643,6 +773,43 @@ def _enumerate_drop_artifact_actions(state: GameState, player: Literal["p1", "p2
 
     return actions
 
+def _enumerate_activate_ability_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
+    """
+    Enumerate ACTIVATE_ABILITY actions for every card in play controlled by the active player.
+
+    Cost validation is fully data-driven from each ability's "cost" descriptor:
+      tap          → card must not be tapped
+      mana         → player must have >= cost.mana in their mana pool
+      once_per_turn→ ability_id must not be in card.abilities_used_this_turn
+    """
+    actions = []
+    mana = state.p1_mana if player == "p1" else state.p2_mana
+
+    # Collect all cards in play for this player: avatar + board units
+    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+    cards_in_play: List[Card] = [avatar.card]
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        for unit_id in (square.units_on_surface + square.units_underground + square.units_underwater):
+            unit = state.get_card(unit_id)
+            if unit and unit.owner == player:
+                cards_in_play.append(unit)
+
+    for card in cards_in_play:
+        for ability in card.activated_abilities:
+            cost = ability.get("cost", {})
+            if cost.get("tap") and card.tapped:
+                continue
+            if cost.get("mana", 0) > mana:
+                continue
+            if cost.get("once_per_turn") and ability["id"] in card.abilities_used_this_turn:
+                continue
+            actions.append(make_activate_ability_action(player, card.instance_id, ability["id"]))
+
+    return actions
+
+
 # ============================================================================
 # MAIN ENUMERATION FUNCTION
 # ============================================================================
@@ -690,13 +857,12 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     all_actions.extend(_enumerate_cast_minion_actions(state, player))
     all_actions.extend(_enumerate_cast_magic_actions(state, player))     # NEW
     all_actions.extend(_enumerate_cast_artifact_actions(state, player))
-    all_actions.extend(_enumerate_move_actions(state, player))
+    all_actions.extend(_enumerate_move_and_attack_actions(state, player))
     all_actions.extend(_enumerate_use_ranged_actions(state, player))
-    all_actions.extend(_enumerate_attack_unit_actions(state, player))
-    all_actions.extend(_enumerate_attack_site_actions(state, player))
     all_actions.extend(_enumerate_pick_up_artifact_actions(state, player))
     all_actions.extend(_enumerate_drop_artifact_actions(state, player))
-    
+    all_actions.extend(_enumerate_activate_ability_actions(state, player))
+
     # TODO: Add when implemented:
     # - _enumerate_defend_actions (reactive - needs trigger)
     # - _enumerate_intercept_actions (reactive)

@@ -24,7 +24,7 @@ from models import (
     SiteSquare,
     Thresholds,
 )
-from triggers import check_and_trigger_genesis, has_deathrite, has_genesis
+from triggers import check_and_trigger_on_enter, has_on_enter_effects, has_on_destroy_effects
 
 
 def _load_card_database() -> list[dict]:
@@ -110,8 +110,9 @@ def test_all_spells_have_cast_effects():
 
     for card in implemented:
         if card.get("type") == "Magic":
-            assert card.get("cast_effects"), (
-                f"Magic card '{card['name']}' has no cast_effects"
+            on_cast = [te for te in card.get("triggered_effects", []) if te.get("trigger") == "on_cast"]
+            assert bool(on_cast), (
+                f"Magic card '{card['name']}' has no on_cast triggered_effects"
             )
 
 
@@ -128,18 +129,20 @@ def test_all_spells_have_targeting_info():
 
 
 def test_cast_effects_schema():
-    """Each cast_effect must have a 'type' key with a known value."""
-    known_types = {"deal_damage", "destroy_card", "draw_spell", "draw_site",
-                   "gain_life", "lose_life"}
+    """Each on_cast triggered effect must have a 'type' key with a known value."""
+    known_types = {"deal_damage", "deal_damage_each", "destroy_card", "draw_spell",
+                   "draw_site", "gain_life", "gain_mana", "gain_threshold", "lose_life",
+                   "remove_summoning_sickness"}
     implemented = _load_implemented_cards()
     if not implemented:
         pytest.skip("implemented_cards.json not found")
 
     for card in implemented:
-        for spec in card.get("cast_effects", []):
-            assert spec.get("type") in known_types, (
-                f"Unknown effect type '{spec.get('type')}' in '{card['name']}'"
-            )
+        for te in card.get("triggered_effects", []):
+            for spec in te.get("effects", []):
+                assert spec.get("type") in known_types, (
+                    f"Unknown effect type '{spec.get('type')}' in '{card['name']}'"
+                )
 
 
 def test_zap_is_castable():
@@ -148,12 +151,13 @@ def test_zap_is_castable():
         pytest.skip("implemented_cards.json not found")
     zap = next((c for c in implemented if c["name"] == "Zap!"), None)
     assert zap is not None
-    assert bool(zap.get("cast_effects")), "Zap! has no cast_effects"
+    on_cast = [te for te in zap.get("triggered_effects", []) if te.get("trigger") == "on_cast"]
+    assert bool(on_cast), "Zap! has no on_cast triggered_effects"
 
 
-def test_genesis_detection_uses_keywords():
-    """has_genesis() reads from card.keywords — not card.text."""
-    with_genesis = Card(
+def test_on_enter_detection_uses_triggered_effects():
+    """has_on_enter_effects() reads from card.triggered_effects — not card.text or keywords."""
+    with_on_enter = Card(
         instance_id="wg1",
         card_id=1,
         name="Test Minion",
@@ -162,11 +166,11 @@ def test_genesis_detection_uses_keywords():
         rarity=Rarity.ORDINARY,
         slug="test-minion",
         variant_id=1,
-        keywords={Keyword.GENESIS},
+        triggered_effects=[{"trigger": "on_enter", "effects": [{"type": "draw_spell", "count": 1, "target": "controller"}]}],
     )
-    assert has_genesis(with_genesis) is True
+    assert has_on_enter_effects(with_on_enter) is True
 
-    without_genesis = Card(
+    without_on_enter = Card(
         instance_id="wog1",
         card_id=2,
         name="Plain Minion",
@@ -175,14 +179,13 @@ def test_genesis_detection_uses_keywords():
         rarity=Rarity.ORDINARY,
         slug="plain-minion",
         variant_id=1,
-        keywords=set(),
     )
-    assert has_genesis(without_genesis) is False
+    assert has_on_enter_effects(without_on_enter) is False
 
 
-def test_deathrite_detection_uses_keywords():
-    """has_deathrite() reads from card.keywords — not card.text."""
-    with_dr = Card(
+def test_on_destroy_detection_uses_triggered_effects():
+    """has_on_destroy_effects() reads from card.triggered_effects — not card.text or keywords."""
+    with_destroy = Card(
         instance_id="dr1",
         card_id=3,
         name="Test Deathrite",
@@ -191,11 +194,11 @@ def test_deathrite_detection_uses_keywords():
         rarity=Rarity.UNIQUE,
         slug="test-deathrite",
         variant_id=1,
-        keywords={Keyword.DEATHRITE},
+        triggered_effects=[{"trigger": "on_destroy", "effects": [{"type": "draw_spell", "count": 1, "target": "controller"}]}],
     )
-    assert has_deathrite(with_dr) is True
+    assert has_on_destroy_effects(with_destroy) is True
 
-    without_dr = Card(
+    without_destroy = Card(
         instance_id="nodr1",
         card_id=4,
         name="No Deathrite",
@@ -204,12 +207,12 @@ def test_deathrite_detection_uses_keywords():
         rarity=Rarity.ORDINARY,
         slug="no-deathrite",
         variant_id=2,
-        keywords={Keyword.GENESIS},
     )
-    assert has_deathrite(without_dr) is False
+    assert has_on_destroy_effects(without_destroy) is False
 
 
-def test_trigger_integration_supported_genesis_draws_site():
+def test_trigger_integration_on_enter_draws_site():
+    """on_enter triggered effect fires via check_and_trigger_on_enter()."""
     state = _make_basic_state()
 
     land_surveyor = Card(
@@ -223,8 +226,7 @@ def test_trigger_integration_supported_genesis_draws_site():
         variant_id=3,
         attack=1,
         defence=1,
-        keywords={Keyword.GENESIS},
-        genesis_effects=[{"type": "draw_site", "count": 1, "target": "controller"}],
+        triggered_effects=[{"trigger": "on_enter", "effects": [{"type": "draw_site", "count": 1, "target": "controller"}]}],
     )
     state.register_card(land_surveyor)
 
@@ -241,16 +243,16 @@ def test_trigger_integration_supported_genesis_draws_site():
     state.p1_zones.atlas.append(site_to_draw)
     state.register_card(site_to_draw)
 
-    new_state, log = check_and_trigger_genesis(state, land_surveyor.instance_id, "p1")
+    new_state, log = check_and_trigger_on_enter(state, land_surveyor.instance_id, "p1")
     assert new_state is state
     assert len(log) >= 1
-    assert any("Genesis trigger" in line for line in log)
+    assert any("on_enter trigger" in line for line in log)
     assert len(state.p1_zones.atlas) == 0
     assert len(state.p1_zones.hand) == 1
     assert state.p1_zones.hand[0].instance_id == "site_draw_1"
 
 
-def test_cast_minion_triggers_supported_genesis():
+def test_cast_minion_triggers_on_enter():
     state = _make_basic_state()
     target_position = Position(2, 1)
 
@@ -282,8 +284,7 @@ def test_cast_minion_triggers_supported_genesis():
         cost=2,
         attack=1,
         defence=1,
-        keywords={Keyword.GENESIS},
-        genesis_effects=[{"type": "draw_site", "count": 1, "target": "controller"}],
+        triggered_effects=[{"trigger": "on_enter", "effects": [{"type": "draw_site", "count": 1, "target": "controller"}]}],
     )
     state.p1_zones.hand.append(minion)
     state.register_card(minion)

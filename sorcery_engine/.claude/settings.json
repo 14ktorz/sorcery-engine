@@ -1,7 +1,24 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python -m unittest:*)"
+      "Bash(python -m unittest:*)",
+      "Read(//c/Users/Filipe/sorcery engine/**)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" log --oneline -3)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" show HEAD --name-only)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" show HEAD --stat)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" status --short)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\\\\sorcery_engine\" log --oneline -3)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\\\\sorcery_engine\" diff --name-only HEAD)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\\\\sorcery_engine\" status)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" status)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" ls-files --error-unmatch sorcery_engine/tests/test_basic.py)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" ls-files --error-unmatch sorcery_engine/tests/test_combat_keywords.py)",
+      "Bash(git -C \"c:\\\\Users\\\\Filipe\\\\sorcery engine\" show HEAD:sorcery_engine/src/storyline_genesis_effects.py)",
+      "Bash(git ls-tree:*)",
+      "Bash(del:*)",
+      "Bash(findstr:*)",
+      "Bash(python3:*)",
+      "Bash(pip install:*)"
     ]
   }
 }

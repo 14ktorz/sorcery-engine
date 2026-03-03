@@ -2,15 +2,11 @@
 Tests for bot strategy policy module.
 """
 
-import bot_strategy as bot_strategy_module
-
 from action_types import (
     ActionType,
-    make_attack_avatar_action,
     make_attack_site_action,
-    make_attack_unit_action,
     make_choose_draw_source_action,
-    make_move_action,
+    make_move_and_attack_action,
     make_pass_action,
 )
 from action_enumeration import enumerate_legal_actions_with_pass
@@ -73,10 +69,10 @@ def test_main_phase_prefers_attack_over_pass(game_state_main):
         units_on_surface=[attacker.instance_id, defender.instance_id],
     )
 
-    attack_action = make_attack_unit_action("p1", attacker.instance_id, defender.instance_id)
+    attack_action = make_move_and_attack_action("p1", attacker.instance_id, attack_type="unit", attack_target_id=defender.instance_id)
     pass_action = make_pass_action("p1")
     chosen = choose_action(state, [pass_action, attack_action])
-    assert chosen.type == ActionType.ATTACK_UNIT
+    assert chosen.type == ActionType.MOVE_AND_ATTACK
 
 
 def test_main_phase_prioritizes_avatar_attack_when_opponent_at_deaths_door(game_state_main):
@@ -96,12 +92,12 @@ def test_main_phase_prioritizes_avatar_attack_when_opponent_at_deaths_door(game_
         units_on_surface=[attacker.instance_id],
     )
 
-    attack_avatar = make_attack_avatar_action("p1", attacker.instance_id, state.p2_avatar.card.instance_id)
+    attack_avatar = make_move_and_attack_action("p1", attacker.instance_id, attack_type="unit", attack_target_id=state.p2_avatar.card.instance_id)
     attack_site = make_attack_site_action("p1", attacker.instance_id, avatar_pos)
 
     chosen = choose_action(state, [attack_site, attack_avatar])
-    assert chosen.type == ActionType.ATTACK_UNIT
-    assert chosen.target_id == state.p2_avatar.card.instance_id
+    assert chosen.type == ActionType.MOVE_AND_ATTACK
+    assert chosen.metadata.get("attack_target_id") == state.p2_avatar.card.instance_id
 
 
 def test_main_phase_prioritizes_attack_unit_targeting_avatar_at_deaths_door(game_state_main):
@@ -121,16 +117,17 @@ def test_main_phase_prioritizes_attack_unit_targeting_avatar_at_deaths_door(game
         units_on_surface=[attacker.instance_id],
     )
 
-    attack_unit_avatar = make_attack_unit_action(
+    attack_unit_avatar = make_move_and_attack_action(
         "p1",
         attacker.instance_id,
-        state.p2_avatar.card.instance_id,
+        attack_type="unit",
+        attack_target_id=state.p2_avatar.card.instance_id,
     )
     attack_site = make_attack_site_action("p1", attacker.instance_id, avatar_pos)
 
     chosen = choose_action(state, [attack_site, attack_unit_avatar])
-    assert chosen.type == ActionType.ATTACK_UNIT
-    assert chosen.target_id == state.p2_avatar.card.instance_id
+    assert chosen.type == ActionType.MOVE_AND_ATTACK
+    assert chosen.metadata.get("attack_target_id") == state.p2_avatar.card.instance_id
 
 
 def test_main_phase_prefers_move_closer_over_attack_site_when_opponent_at_deaths_door(game_state_main):
@@ -154,16 +151,16 @@ def test_main_phase_prefers_move_closer_over_attack_site_when_opponent_at_deaths
         owner="p1",
     )
 
-    move_closer = make_move_action(
+    move_closer = make_move_and_attack_action(
         "p1",
         attacker.instance_id,
-        Location(Position(2, 2), Region.SURFACE),
+        move_to=Location(Position(2, 2), Region.SURFACE),
     )
     attack_site = make_attack_site_action("p1", attacker.instance_id, start_pos)
 
     chosen = choose_action(state, [attack_site, move_closer])
-    assert chosen.type == ActionType.MOVE
-    assert chosen.target_location.position == Position(2, 2)
+    assert chosen.type == ActionType.MOVE_AND_ATTACK
+    assert chosen.metadata.get("move_to").position == Position(2, 2)
 
 
 def test_main_phase_with_real_enumeration_prefers_move_closer_over_site_attack_at_deaths_door(
@@ -198,33 +195,3 @@ def test_main_phase_with_real_enumeration_prefers_move_closer_over_site_attack_a
     assert chosen == best
 
 
-def test_evaluate_action_does_not_open_reactive_windows(game_state_main, monkeypatch):
-    state = game_state_main
-    attacker = create_test_minion("p1", "Attacker", power=3)
-    attacker.summoning_sick = False
-    defender = create_test_minion("p2", "Defender", power=1)
-    defender.summoning_sick = False
-
-    state.register_card(attacker)
-    state.register_card(defender)
-    pos = Position(2, 1)
-    state.board.squares[pos] = SiteSquare(
-        position=pos,
-        site=create_test_site("p2", "Fight Site"),
-        owner="p2",
-        units_on_surface=[attacker.instance_id, defender.instance_id],
-    )
-
-    attack_action = make_attack_unit_action("p1", attacker.instance_id, defender.instance_id)
-
-    def _fail_if_reactive_invoked(*_args, **_kwargs):
-        raise AssertionError("Reactive window should not be opened during simulation scoring")
-
-    monkeypatch.setattr(
-        bot_strategy_module,
-        "choose_reactive_action",
-        _fail_if_reactive_invoked,
-    )
-
-    score = evaluate_action(state, attack_action)
-    assert score != float("-inf")

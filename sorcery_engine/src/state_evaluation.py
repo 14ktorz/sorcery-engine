@@ -8,7 +8,7 @@ It provides a minimal baseline for decision-making.
 Future improvements should enhance this separately from the decision architecture.
 """
 
-from models import GameState, CardType
+from models import GameState, CardType, effective_attack
 from typing import Literal
 
 # ============================================================================
@@ -126,7 +126,7 @@ def _evaluate_player(state: GameState, player: Literal["p1", "p2"]) -> float:
                 
                 # Consider minion stats
                 if unit.attack is not None:
-                    total_power += unit.attack
+                    total_power += effective_attack(unit, state)
                 if unit.defence is not None:  # Note: typo in models.py uses 'defence'
                     total_defense += unit.defence
     

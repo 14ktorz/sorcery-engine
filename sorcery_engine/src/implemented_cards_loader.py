@@ -57,30 +57,38 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         water=card_data.get('water_threshold', 0)
     )
     
-    # Convert keywords (ALREADY STRUCTURED)
+    # Convert static_effects → Keyword enum set.
+    # static_effects holds passive, always-on abilities (airborne, lethal, ranged, …).
+    # Triggered abilities (genesis, deathrite, charge) are expressed in triggered_effects
+    # and derived below so the rest of the engine can still use Keyword checks.
+    _STATIC_KW_MAP = {
+        'airborne':    Keyword.AIRBORNE,
+        'burrowing':   Keyword.BURROWING,
+        'submerge':    Keyword.SUBMERGE,
+        'voidwalk':    Keyword.VOIDWALK,
+        'strike_first': Keyword.STRIKE_FIRST,
+        'lethal':      Keyword.LETHAL,
+        'ranged':      Keyword.RANGED,
+        'lance':       Keyword.LANCE,
+        'spellcaster':         Keyword.SPELLCASTER,
+        'air_spellcaster':     Keyword.AIR_SPELLCASTER,
+        'earth_spellcaster':   Keyword.EARTH_SPELLCASTER,
+        'fire_spellcaster':    Keyword.FIRE_SPELLCASTER,
+        'water_spellcaster':   Keyword.WATER_SPELLCASTER,
+        'ward':        Keyword.WARD,
+        'stealth':     Keyword.STEALTH,
+        'immobile':    Keyword.IMMOBILE,
+        'moves_freely': Keyword.MOVES_FREELY,
+        'landbound':   Keyword.LANDBOUND,
+        'waterbound':  Keyword.WATERBOUND,
+    }
     keywords = set()
-    for kw_str in card_data.get('keywords', []):
-        try:
-            # Map string to Keyword enum
-            kw_map = {
-                'airborne': Keyword.AIRBORNE,
-                'charge': Keyword.CHARGE,
-                'lethal': Keyword.LETHAL,
-                'ranged': Keyword.RANGED,
-                'strike_first': Keyword.STRIKE_FIRST,
-                'immobile': Keyword.IMMOBILE,
-                'stealth': Keyword.STEALTH,
-                'spellcaster': Keyword.SPELLCASTER,
-                'genesis': Keyword.GENESIS,
-                'deathrite': Keyword.DEATHRITE,
-                'ward': Keyword.WARD,
-            }
-            if kw_str in kw_map:
-                keywords.add(kw_map[kw_str])
-            else:
-                print(f"Warning: Unknown keyword '{kw_str}' in {card_data['name']}")
-        except Exception as e:
-            print(f"Error parsing keyword '{kw_str}': {e}")
+    for s in card_data.get('static_effects', []):
+        kw = _STATIC_KW_MAP.get(s)
+        if kw is not None:
+            keywords.add(kw)
+        else:
+            print(f"Warning: Unknown static_effect '{s}' in {card_data['name']}")
 
     # Create Card instance
     card = Card(
@@ -99,11 +107,12 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         sub_types=", ".join(card_data.get('sub_types', [])),
         keywords=keywords,
         ranged_value=card_data.get('ranged_value', 0),
-        movement_plus_value=0,
+        movement_plus_value=card_data.get('movement_plus_value', 0),
+        bearer_effects=card_data.get('bearer_effects', []),
         text=card_data.get('text', ''),
-        cast_effects=card_data.get('cast_effects', []),
-        genesis_effects=card_data.get('genesis_effects', []),
+        triggered_effects=card_data.get('triggered_effects', []),
         targeting_info=card_data.get('targeting_info', {}),
+        activated_abilities=card_data.get('activated_abilities', []),
     )
 
     return card
@@ -126,22 +135,11 @@ def create_implemented_deck(
     all_cards = data['cards']
     
     # === AVATAR ===
-    # For now, create a simple avatar
-    # TODO: Load from implemented_cards when avatars are added
-    avatar = Card(
-        instance_id=f"{owner}_avatar_0",
-        card_id=1,
-        name=f"{element.title()} Avatar",
-        type=CardType.AVATAR,
-        owner=owner,
-        rarity=Rarity.UNIQUE,
-        slug=f"{element}_avatar",
-        variant_id=1,
-        attack=1,
-        defence=20,  # Starting life
-        keywords=set()
-    )
-    starting_life = 20
+    avatar_data = next((c for c in all_cards if c['type'] == 'Avatar'), None)
+    if avatar_data is None:
+        raise ValueError("No Avatar found in implemented_cards.json")
+    avatar = _convert_card_data_to_instance(avatar_data, owner, f"{owner}_avatar_0")
+    starting_life = avatar_data.get('life', 20)
 
     
     # === ATLAS (Sites) ===
@@ -205,7 +203,7 @@ def create_implemented_deck(
         instance_counter += 1
         atlas.append(site)
     
-    # === SPELLBOOK (Minions + Magic Spells) ===
+    # === SPELLBOOK (Minions + Magic Spells + Artifacts) ===
     # Get minions for this element
     element_minions = [
         c for c in all_cards
@@ -220,10 +218,16 @@ def create_implemented_deck(
         c for c in all_cards
         if c['type'] == 'Magic' and element in c.get('elements', [])
     ]
-    
+
+    # Get neutral artifacts (no element restriction) — go into every deck
+    neutral_artifacts = [
+        c for c in all_cards
+        if c['type'] == 'Artifact' and not c.get('elements')
+    ]
+
     # Build spellbook with 60 cards (minimum deck size)
     # Rulebook pg 7-8: spellbook contains minions, magics, artifacts, auras
-    # Strategy: mostly minions, with magic spells mixed in
+    # Strategy: mostly minions, with magic spells and artifacts mixed in
     spellbook = []
     card_counts = defaultdict(int)
     rarity_limits = {
@@ -232,7 +236,22 @@ def create_implemented_deck(
         'Elite': 2,
         'Unique': 1
     }
-    
+
+    # Add neutral artifacts (up to their rarity limits, max 1 copy each to keep variety)
+    for artifact_data in neutral_artifacts:
+        artifact_name = artifact_data['name']
+        artifact_rarity = artifact_data.get('rarity', 'Ordinary')
+        limit = min(rarity_limits.get(artifact_rarity, 4), 2)  # cap at 2 copies per artifact
+        for _ in range(limit):
+            artifact = _convert_card_data_to_instance(
+                artifact_data,
+                owner,
+                f"{owner}_artifact_{instance_counter}"
+            )
+            instance_counter += 1
+            spellbook.append(artifact)
+            card_counts[artifact_name] += 1
+
     # First, add magic spells (up to their rarity limits)
     for magic_data in element_magics:
         magic_name = magic_data['name']

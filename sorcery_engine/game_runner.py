@@ -7,13 +7,13 @@ enumerate -> choose -> execute -> resolve state effects -> validate (debug)
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 from action_enumeration import enumerate_legal_actions_with_pass, enumerate_reactive_actions
-from action_types import Action, ActionType
+from action_types import Action, ActionType, make_move_and_attack_action
 from actions import advance_phase
 from bot_strategy import choose_action as choose_bot_action, choose_reactive_action
 from implemented_cards_loader import create_implemented_deck
@@ -23,15 +23,15 @@ from decision_engine import (
     validate_state_debug,
 )
 from execution_mode import ExecutionMode
+from location_helpers import get_card_location
 from models import GameState, Location, Phase, Position, Region
-from setup import create_initial_game_state, get_avatar_starting_position
+from renderer import render_frame
+from setup import create_initial_game_state
 
 # Map action type to enumerator name (for ENUMERATOR BUG debug logs)
 ACTION_TYPE_TO_ENUMERATOR = {
     "play_site": "_enumerate_play_site_actions",
-    "move": "_enumerate_move_actions",
-    "attack_unit": "_enumerate_attack_unit_actions",
-    "attack_site": "_enumerate_attack_site_actions",
+    "move_and_attack": "_enumerate_move_and_attack_actions",
     "cast_minion": "_enumerate_cast_minion_actions",
     "cast_magic": "_enumerate_cast_magic_actions",
     "cast_artifact": "_enumerate_cast_artifact_actions",
@@ -40,6 +40,8 @@ ACTION_TYPE_TO_ENUMERATOR = {
     "intercept": "enumerate_intercept_actions",
     "choose_draw_source": "_enumerate_choose_draw_source_actions",
     "pass": "enumerate_legal_actions_with_pass (pass)",
+    # Legacy (no longer enumerated, kept for backward compat)
+    "attack_site": "_enumerate_attack_site_actions",
 }
 
 
@@ -103,6 +105,77 @@ class GameLogger:
             print(f"  {action:15s}: {count:3d}")
 
 
+def print_board_snapshot(state: GameState) -> None:
+    """Print a compact ASCII representation of the current board state."""
+    CELL_W = 13  # content width per cell (not counting border)
+
+    def abbrev(name: str, max_len: int) -> str:
+        words = name.split()
+        if len(words) == 1:
+            return name[:max_len]
+        short = "".join(w[0].upper() for w in words)
+        return (short if len(short) <= max_len else short[:max_len])
+
+    def cell_lines(sq) -> tuple[str, str]:
+        if sq is None:
+            return ("·" * CELL_W, " " * CELL_W)
+        owner = "1" if sq.owner == "p1" else "2"
+        site_label = f"[{owner}]{sq.site.name}"[:CELL_W].ljust(CELL_W)
+
+        parts: list[str] = []
+        for uid in sq.units_on_surface:
+            c = state.get_card(uid)
+            if c:
+                tag = abbrev(c.name, 3)
+                tag += "~" if c.summoning_sick else " "
+                tag += "1" if c.owner == "p1" else "2"
+                parts.append(tag)
+        for uid in sq.units_underground:
+            c = state.get_card(uid)
+            if c:
+                tag = abbrev(c.name, 3) + "v"
+                tag += "1" if c.owner == "p1" else "2"
+                parts.append(tag)
+        for uid in sq.units_underwater:
+            c = state.get_card(uid)
+            if c:
+                tag = abbrev(c.name, 3) + "w"
+                tag += "1" if c.owner == "p1" else "2"
+                parts.append(tag)
+        for aid in sq.artifacts_on_surface:
+            c = state.get_card(aid)
+            if c:
+                parts.append(f"({abbrev(c.name, 3)})")
+        units_label = " ".join(parts)[:CELL_W].ljust(CELL_W)
+        return site_label, units_label
+
+    p1 = state.p1_avatar
+    p2 = state.p2_avatar
+    p1_door = " [DOOR]" if p1.at_deaths_door else ""
+    p2_door = " [DOOR]" if p2.at_deaths_door else ""
+    header = (
+        f"Turn {state.turn:>2} | "
+        f"P1: {p1.card.name} hp{p1.life}{p1_door}  vs  "
+        f"P2: {p2.card.name} hp{p2.life}{p2_door}"
+    )
+    width = 5 * (CELL_W + 1) + 5
+    sep = "-" * width
+    print(f"\n{sep}")
+    print(header)
+    print(sep)
+    print("     " + "".join(f"  x={x:<2}       " for x in range(5)))
+    for y in range(3, -1, -1):
+        row1 = f"y={y} |"
+        row2 = "    |"
+        for x in range(5):
+            l1, l2 = cell_lines(state.board.get_square(Position(x, y)))
+            row1 += l1 + "|"
+            row2 += l2 + "|"
+        print(row1)
+        print(row2)
+    print(sep)
+
+
 def _validate_state_or_raise(state: GameState, logger: GameLogger):
     ok, errors = validate_state_debug(state)
     if ok:
@@ -128,6 +201,21 @@ def _resolve_card_name(state: GameState, card_id: str | None) -> str:
 def _format_action_details(state: GameState, action: Action) -> str:
     action_type = action.type.value
 
+    if action_type == "move_and_attack":
+        mover = _resolve_card_name(state, action.source_id)
+        meta = action.metadata or {}
+        move_to = meta.get("move_to")
+        attack_type = meta.get("attack_type")
+        parts = []
+        if move_to is not None:
+            parts.append(f"moves -> {move_to}")
+        if attack_type == "unit":
+            target = _resolve_card_name(state, meta.get("attack_target_id"))
+            parts.append(f"attacks {target}")
+        elif attack_type == "site":
+            parts.append(f"attacks site at {meta.get('attack_target_position')}")
+        return f"{mover} " + ", ".join(parts) if parts else f"{mover} (no-op)"
+
     if action_type in {"attack_unit", "attack_avatar"}:
         attacker = _resolve_card_name(state, action.source_id)
         defender = _resolve_card_name(state, action.target_id)
@@ -138,13 +226,15 @@ def _format_action_details(state: GameState, action: Action) -> str:
         return f"{attacker} -> site at {action.target_position}"
 
     if action_type == "cast_minion" and action.source_card is not None:
-        return f"{action.source_card.name} at {action.target_position}"
+        target_region = action.metadata.get("target_region", Region.SURFACE.value)
+        return f"{action.source_card.name} at {action.target_position} ({target_region})"
 
     if action_type == "cast_magic" and action.source_card is not None:
+        caster = _resolve_card_name(state, action.source_id)
         if action.target_id:
             target = _resolve_card_name(state, action.target_id)
-            return f"{action.source_card.name} -> {target}"
-        return f"{action.source_card.name}"
+            return f"{action.source_card.name} by {caster} -> {target}"
+        return f"{action.source_card.name} by {caster}"
 
     if action_type == "use_ranged":
         shooter = _resolve_card_name(state, action.source_id)
@@ -158,16 +248,6 @@ def _format_action_details(state: GameState, action: Action) -> str:
     return str(action)
 
 
-def _surface_position_for_unit(state: GameState, unit_id: str | None) -> Position | None:
-    if unit_id is None:
-        return None
-    if unit_id == state.p1_avatar.card.instance_id:
-        return get_avatar_starting_position("p1")
-    if unit_id == state.p2_avatar.card.instance_id:
-        return get_avatar_starting_position("p2")
-    return state.board.find_minion_position(unit_id)
-
-
 def _resolve_reactive_window(
     state: GameState,
     incoming_action: Action,
@@ -177,15 +257,31 @@ def _resolve_reactive_window(
     opponent = "p2" if incoming_action.player == "p1" else "p1"
 
     context: dict = {"incoming_action": incoming_action}
-    if incoming_action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE}:
-        attack_pos = _surface_position_for_unit(state, incoming_action.source_id)
-        if attack_pos is None:
+    if incoming_action.type == ActionType.MOVE_AND_ATTACK:
+        meta = incoming_action.metadata or {}
+        attack_type = meta.get("attack_type")
+        move_to = meta.get("move_to")
+        attack_target_id = meta.get("attack_target_id")
+        attack_target_position = meta.get("attack_target_position")
+        if attack_type is not None:
+            # Has an attack component — build attack_location context
+            attack_location = None
+            if attack_type == "unit" and attack_target_id is not None:
+                attack_location = get_card_location(state, attack_target_id)
+            elif attack_type == "site" and attack_target_position is not None:
+                attack_location = Location(attack_target_position, Region.SURFACE)
+            if attack_location is None and incoming_action.source_id is not None:
+                attack_location = get_card_location(state, incoming_action.source_id)
+            if attack_location is None:
+                return state, incoming_action
+            context["attack_location"] = attack_location
+        elif move_to is not None:
+            # Move-only — build moving_unit_id context for intercept
+            if incoming_action.source_id is None:
+                return state, incoming_action
+            context["moving_unit_id"] = incoming_action.source_id
+        else:
             return state, incoming_action
-        context["attack_location"] = Location(attack_pos, Region.SURFACE)
-    elif incoming_action.type == ActionType.MOVE:
-        if incoming_action.source_id is None:
-            return state, incoming_action
-        context["moving_unit_id"] = incoming_action.source_id
     else:
         return state, incoming_action
 
@@ -225,48 +321,54 @@ def _resolve_reactive_window(
     if debug_validate:
         _validate_state_or_raise(new_state, logger)
 
-    if incoming_action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE} and reactive_choice.type == ActionType.DEFEND:
-        remove_original = bool(
-            reactive_choice.metadata.get(
-                "remove_original_target",
-                reactive_choice.metadata.get("keep_original_target", False),
+    if incoming_action.type == ActionType.MOVE_AND_ATTACK and reactive_choice.type == ActionType.DEFEND:
+        meta = incoming_action.metadata or {}
+        if meta.get("attack_type") is not None:
+            remove_original = bool(
+                reactive_choice.metadata.get(
+                    "remove_original_target",
+                    reactive_choice.metadata.get("keep_original_target", False),
+                )
             )
-        )
-        if remove_original and reactive_choice.source_id:
-            incoming_action = Action(
-                type=ActionType.ATTACK_UNIT,
-                player=incoming_action.player,
-                source_id=incoming_action.source_id,
-                target_id=reactive_choice.source_id,
-            )
+            if remove_original and reactive_choice.source_id:
+                incoming_action = make_move_and_attack_action(
+                    player=incoming_action.player,
+                    unit_id=incoming_action.source_id,
+                    move_to=meta.get("move_to"),
+                    attack_type="unit",
+                    attack_target_id=reactive_choice.source_id,
+                )
 
     return new_state, incoming_action
 
 
 def execute_bot_action(
     state: GameState, logger: GameLogger, debug_validate: bool = True
-) -> tuple[GameState, bool]:
+) -> tuple[GameState, bool, Optional[Action]]:
     """
     Execute exactly one decision pipeline step.
 
     Returns:
-        (new_state, should_end_main_phase)
+        (new_state, should_end_main_phase, executed_action)
     """
     player = state.active_player
     legal_actions = enumerate_legal_actions_with_pass(state, player)
     action = choose_bot_action(state, legal_actions)
     if action not in legal_actions:
         logger.log(state, "ERROR", "Bot selected a non-enumerated action", False)
-        return state, True
+        return state, True, None
 
     state_for_action = state
     action_to_execute = action
-    if action.type in {ActionType.ATTACK_UNIT, ActionType.ATTACK_SITE}:
+    if action.type == ActionType.MOVE_AND_ATTACK and (action.metadata or {}).get("attack_type") is not None:
         state_for_action, action_to_execute = _resolve_reactive_window(
             state_for_action, action_to_execute, logger, debug_validate
         )
 
-    canonical = legal_actions if action_to_execute is action else None
+    # If the defend redirect created a new action object, the original legal_actions
+    # list can't be used for canonical validation (post-defend state has changed).
+    # Trust the redirect — it was produced by valid game-rule defend logic.
+    canonical = legal_actions if action_to_execute is action else [action_to_execute]
     new_state, validation = execute_action(
         state_for_action,
         action_to_execute,
@@ -295,19 +397,54 @@ def execute_bot_action(
             f"Source: validate_* (actions.py) | Enumerator: {enum_name}",
             False,
         )
-        return state_for_action, True
+        return state_for_action, True, None
 
     new_state = resolve_state_based_effects(new_state)
     if debug_validate:
         _validate_state_or_raise(new_state, logger)
 
-    if action_to_execute.type == ActionType.MOVE:
+    meta_executed = action_to_execute.metadata or {}
+    if (
+        action_to_execute.type == ActionType.MOVE_AND_ATTACK
+        and meta_executed.get("move_to") is not None
+        and meta_executed.get("attack_type") is None
+    ):
         new_state, _ = _resolve_reactive_window(
             new_state, action_to_execute, logger, debug_validate
         )
 
     should_end_main = state.phase == Phase.MAIN and action.type == ActionType.PASS
-    return new_state, should_end_main
+    return new_state, should_end_main, action_to_execute
+
+
+def _force_cards_into_hand(state: GameState, player: str, card_names: list[str]) -> GameState:
+    """
+    Move specific cards by name from a player's spellbook/atlas into their hand.
+    If the card is already in the hand nothing changes.
+    Missing names (not in any zone) are printed as warnings and skipped.
+    """
+    zones = state.p1_zones if player == "p1" else state.p2_zones
+    for name in card_names:
+        # Already in hand — nothing to do.
+        if any(c.name == name for c in zones.hand):
+            continue
+        # Search spellbook first, then atlas.
+        found = None
+        for deck in (zones.spellbook, zones.atlas):
+            for card in deck:
+                if card.name == name:
+                    found = (deck, card)
+                    break
+            if found:
+                break
+        if found is None:
+            print(f"[force_hand] Warning: '{name}' not found in {player}'s deck — skipped.")
+            continue
+        deck, card = found
+        deck.remove(card)
+        zones.hand.append(card)
+        print(f"[force_hand] Moved '{name}' to {player}'s starting hand.")
+    return state
 
 
 def run_match(
@@ -317,9 +454,20 @@ def run_match(
     p1_element: Literal["fire", "water", "air", "earth"] = "fire",
     p2_element: Literal["fire", "water", "air", "earth"] = "water",
     debug_validate: bool = True,
+    p1_force_hand: list[str] | None = None,
+    p2_force_hand: list[str] | None = None,
+    show_renderer: bool = False,
 ) -> tuple[GameState, GameLogger]:
     """
     Run a complete match between two bots using real cards.
+
+    p1_force_hand / p2_force_hand: optional lists of card names that will be
+    guaranteed to appear in the respective player's starting hand (pulled from
+    their spellbook or atlas before the game starts).  Useful for testing
+    specific cards without relying on draw luck.
+
+    Example::
+        run_match(p1_force_hand=["Vile Imp", "Arc Lightning"])
     """
     p1_avatar_card, p1_life, p1_atlas, p1_spellbook = create_implemented_deck(
         p1_element, "p1", seed=seed
@@ -341,6 +489,11 @@ def run_match(
         shuffle_seed=seed,
     )
 
+    if p1_force_hand:
+        state = _force_cards_into_hand(state, "p1", p1_force_hand)
+    if p2_force_hand:
+        state = _force_cards_into_hand(state, "p2", p2_force_hand)
+
     p1_start_life = p1_life if isinstance(p1_life, int) else state.p1_avatar.life
     p2_start_life = p2_life if isinstance(p2_life, int) else state.p2_avatar.life
 
@@ -355,10 +508,11 @@ def run_match(
         "GAME_START",
         f"P1: {p1_avatar_card.name} ({p1_element}) vs P2: {p2_avatar_card.name} ({p2_element})",
     )
+    last_action: Optional[Action] = None
 
     while not state.is_game_over() and state.turn <= max_turns:
         if state.phase == Phase.START:
-            state, _ = execute_bot_action(state, logger, debug_validate=debug_validate)
+            state, _, last_action = execute_bot_action(state, logger, debug_validate=debug_validate)
             logger.log(state, "start_phase", "Resolved START action", True)
             if debug_validate:
                 _validate_state_or_raise(state, logger)
@@ -366,9 +520,11 @@ def run_match(
         elif state.phase == Phase.MAIN:
             safety = 0
             while state.phase == Phase.MAIN and not state.is_game_over() and safety < 40:
-                state, should_end_main = execute_bot_action(
+                state, should_end_main, last_action = execute_bot_action(
                     state, logger, debug_validate=debug_validate
                 )
+                if show_renderer:
+                    print(render_frame(state, last_action))
                 if should_end_main:
                     state = advance_phase(state)
                     logger.log(state, "end_main", "Advancing to end phase", True)
@@ -382,6 +538,8 @@ def run_match(
                 break
 
         elif state.phase == Phase.END:
+            if not show_renderer:
+                print_board_snapshot(state)
             state = advance_phase(state)
             logger.log(state, "end_phase", "Turn complete", True)
             if debug_validate:
@@ -402,18 +560,28 @@ def run_match(
 
 def main():
     """Run a test match."""
+    # Ensure Unicode box-drawing characters render correctly on Windows terminals
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     print("=" * 80)
     print("SORCERY: CONTESTED REALM - BOT VS BOT MATCH")
     print("=" * 80)
     print()
 
-    # Air vs Air with seed=2: both decks include Apprentice Wizard (Genesis:
-    # Draw a spell) and this seed causes multiple Genesis triggers in the first
-    # few turns, demonstrating the generic trigger system in action.
+    # Fire vs Earth, seed=5: demonstrates batch-2 cards and bearer artifacts.
+    # P1 (fire) starts with Ignited (Charge; dies at end of its own turn) and
+    # Flaming Skull (Airborne + Spellcaster), plus Infernal Legion (deals 3
+    # damage to each adjacent unit at end of turn).
+    # P2 (earth) starts with Kettletop Leprechaun (Deathrite → draw a site),
+    # exercising the on_destroy trigger, and Sword and Shield (Artifact,
+    # bearer_power_bonus +2) to demonstrate the bearer mechanic.
     final_state, logger = run_match(
-        max_turns=50, seed=2, verbose=True,
-        p1_element="air", p2_element="air",
+        max_turns=50, seed=5, verbose=True,
+        p1_element="fire", p2_element="earth",
+        p1_force_hand=["Ignited", "Flaming Skull", "Infernal Legion"],
+        p2_force_hand=["Kettletop Leprechaun", "Sword and Shield"],
         debug_validate=True,
+        show_renderer=True,
     )
 
     print("\n" + "=" * 80)

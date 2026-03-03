@@ -4,7 +4,6 @@ Tests for structured effect model and resolver.
 
 from effects import Effect, EffectType, resolve_effect
 from models import Avatar, Board, Card, CardType, GameState, PlayerZones, Rarity
-from storyline import StorylineEvent, StorylineEventType, resolve_storyline_event
 
 
 def _make_state() -> GameState:
@@ -78,42 +77,4 @@ def test_effect_gain_life_respects_deaths_door():
     assert state.p1_avatar.life == 0
 
 
-def test_storyline_migrated_genesis_land_surveyor_uses_effects():
-    state = _make_state()
-    land_surveyor = Card(
-        instance_id="land_surveyor_1",
-        card_id=4,
-        name="Land Surveyor",
-        type=CardType.MINION,
-        owner="p1",
-        rarity=Rarity.ORDINARY,
-        slug="land-surveyor",
-        variant_id=1,
-        text="Genesis \u2192 Draw a site.",
-    )
-    state.register_card(land_surveyor)
-
-    site = Card(
-        instance_id="site_2",
-        card_id=5,
-        name="Another Site",
-        type=CardType.SITE,
-        owner="p1",
-        rarity=Rarity.ORDINARY,
-        slug="site-2",
-        variant_id=1,
-    )
-    state.p1_zones.atlas.append(site)
-    state.register_card(site)
-
-    event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
-        source_card_id=land_surveyor.instance_id,
-        controller="p1",
-    )
-    _, logs = resolve_storyline_event(state, event)
-
-    assert any("Effect DRAW_SITE" in entry for entry in logs)
-    assert len(state.p1_zones.atlas) == 0
-    assert any(card.instance_id == "site_2" for card in state.p1_zones.hand)
 

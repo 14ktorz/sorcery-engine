@@ -6,9 +6,8 @@ from __future__ import annotations
 
 import actions as actions_module
 
-from action_types import ActionType, make_attack_site_action, make_attack_unit_action
+from action_types import ActionType, make_attack_site_action, make_move_and_attack_action
 from bot_strategy import choose_action
-from effects import resolve_effects
 from models import (
     Avatar,
     Board,
@@ -21,7 +20,6 @@ from models import (
     Rarity,
     SiteSquare,
 )
-from storyline import StorylineEventType
 
 
 def _build_state() -> tuple[GameState, Position]:
@@ -184,7 +182,7 @@ def test_simulation_prefers_site_attack_if_attacker_would_die_attacking_avatar_b
     state.register_card(dangerous_blocker)
     state.board.squares[combat_pos].units_on_surface.extend([attacker.instance_id, dangerous_blocker.instance_id])
 
-    attack_unit = make_attack_unit_action("p1", attacker.instance_id, dangerous_blocker.instance_id)
+    attack_unit = make_move_and_attack_action("p1", attacker.instance_id, attack_type="unit", attack_target_id=dangerous_blocker.instance_id)
     attack_site = make_attack_site_action("p1", attacker.instance_id, combat_pos)
     chosen = choose_action(state, [attack_unit, attack_site])
 
@@ -210,75 +208,3 @@ def test_deathsd_and_immunity_behavior():
     assert state.winner == "p1"
 
 
-def test_attack_resolvers_dispatch_storyline_events(monkeypatch):
-    state, combat_pos = _build_state()
-    attacker = Card(
-        instance_id="p1_trigger_attacker",
-        card_id=25,
-        name="Trigger Attacker",
-        type=CardType.MINION,
-        owner="p1",
-        rarity=Rarity.ORDINARY,
-        slug="trigger-attacker",
-        variant_id=1,
-        attack=2,
-        defence=2,
-        summoning_sick=False,
-    )
-    defender = Card(
-        instance_id="p2_trigger_defender",
-        card_id=26,
-        name="Trigger Defender",
-        type=CardType.MINION,
-        owner="p2",
-        rarity=Rarity.ORDINARY,
-        slug="trigger-defender",
-        variant_id=1,
-        attack=1,
-        defence=3,
-        summoning_sick=False,
-    )
-    state.register_card(attacker)
-    state.register_card(defender)
-    state.board.squares[combat_pos].units_on_surface.extend([attacker.instance_id, defender.instance_id])
-
-    captured_event_types: list[StorylineEventType] = []
-
-    def _fake_enqueue(event):
-        return [event]
-
-    def _fake_resolve_storyline_events(current_state, events):
-        logs = []
-        for event in events:
-            captured_event_types.append(event.event_type)
-            if event.effects:
-                current_state, effect_logs = resolve_effects(
-                    current_state,
-                    event.effects,
-                    event.controller,
-                )
-                logs.extend(effect_logs)
-        return current_state, logs
-
-    monkeypatch.setattr(actions_module, "enqueue_storyline_event", _fake_enqueue)
-    monkeypatch.setattr(actions_module, "resolve_storyline_events", _fake_resolve_storyline_events)
-
-    new_state, unit_result = actions_module.resolve_attack_unit(
-        state,
-        attacker.instance_id,
-        defender.instance_id,
-        "p1",
-    )
-    assert unit_result.valid
-    new_state.get_card(attacker.instance_id).tapped = False
-
-    site_result_state, site_result = actions_module.resolve_attack_site(
-        new_state,
-        attacker.instance_id,
-        combat_pos,
-        "p1",
-    )
-    assert site_result.valid
-    assert site_result_state.p2_avatar.life < new_state.p2_avatar.life
-    assert StorylineEventType.ATTACK_UNIT in captured_event_types
-    assert StorylineEventType.ATTACK_SITE in captured_event_types

@@ -14,8 +14,9 @@ NO ADVANCED HEURISTICS - uses simple evaluation
 
 from typing import Literal, Tuple, Optional
 
-from models import GameState, Phase
+from models import GameState, Phase, Region
 from action_types import Action, ActionType
+from effects import execute_effect_specs
 from action_enumeration import enumerate_legal_actions_with_pass
 from execution_mode import ExecutionMode
 from state_evaluation import evaluate_state
@@ -24,12 +25,12 @@ from actions import (
     cast_minion,
     cast_magic,
     cast_artifact,
-    move_minion,
     use_ranged,
     pick_up_artifact,
     drop_artifact,
     resolve_attack_unit,
     resolve_attack_site,
+    execute_move_and_attack,
     attack_unit,
     attack_site,
     advance_phase,
@@ -78,7 +79,13 @@ def execute_action(
     """
     if (
         action.player == state.active_player
-        and action.type not in {ActionType.DEFEND, ActionType.INTERCEPT, ActionType.PASS}
+        and action.type not in {
+            ActionType.DEFEND,
+            ActionType.INTERCEPT,
+            ActionType.PASS,
+            ActionType.ATTACK_AVATAR,
+            ActionType.ATTACK_SITE,
+        }
     ):
         if canonical_actions is not None:
             if action not in canonical_actions:
@@ -107,25 +114,43 @@ def execute_action(
         )
     
     elif action_type == "cast_minion":
+        target_region_value = action.metadata.get("target_region", Region.SURFACE.value)
+        try:
+            target_region = Region(target_region_value)
+        except ValueError:
+            return state, ValidationResult.fail(f"Invalid target region: {target_region_value}")
         return cast_minion(
             state,
             source_card,
             target_position,
-            action.player
+            action.player,
+            target_region=target_region,
+            mode=mode,
         )
     
     elif action_type == "cast_magic":
+        casting_region = action.metadata.get("casting_region")
+        casting_region_enum = None
+        if casting_region is not None:
+            try:
+                casting_region_enum = Region(casting_region)
+            except ValueError:
+                return state, ValidationResult.fail(f"Invalid casting region: {casting_region}")
         if target_id is not None:
             return cast_magic(
                 state,
                 source_card,
                 action.player,
+                caster_id=source_id,
+                casting_region=casting_region_enum,
                 target_unit_id=target_id
             )
         return cast_magic(
             state,
             source_card,
-            action.player
+            action.player,
+            caster_id=source_id,
+            casting_region=casting_region_enum,
         )
 
     elif action_type == "cast_artifact":
@@ -134,14 +159,6 @@ def execute_action(
             source_card,
             target_position,
             action.player,
-        )
-
-    elif action_type == "move":
-        return move_minion(
-            state,
-            source_id,
-            move_target_position,
-            action.player
         )
 
     elif action_type == "use_ranged":
@@ -169,20 +186,32 @@ def execute_action(
             action.player,
         )
     
-    elif action_type in {"attack_unit", "attack_avatar"}:
+    elif action_type == "move_and_attack":
+        return execute_move_and_attack(
+            state,
+            action,
+            action.player,
+            mode=mode,
+        )
+
+    elif action_type == "attack_avatar":
+        # Legacy: avatar attacks now go through MOVE_AND_ATTACK, but keep
+        # the handler so old test fixtures that call execute_action with this
+        # type still work.
         return resolve_attack_unit(
             state,
-            source_id,  # attacker_id
-            target_id,  # target_unit_id
+            source_id,
+            target_id,
             action.player,
             mode=mode,
         )
 
     elif action_type == "attack_site":
+        # Legacy handler kept for backward compat.
         return resolve_attack_site(
             state,
-            source_id,  # attacker_id
-            target_position,  # target_site_position
+            source_id,
+            target_position,
             action.player,
             mode=mode,
         )
@@ -224,10 +253,35 @@ def execute_action(
             return state, ValidationResult.fail(f"Invalid draw source: {source}")
         return advance_phase(state, source), ValidationResult.ok()
 
+    elif action_type == "activate_ability":
+        ability_id = action.metadata.get("ability_id")
+        source = state.get_card(action.source_id)
+        if source is None:
+            return state, ValidationResult.fail(f"Source card not found: {action.source_id}")
+        ability = next((a for a in source.activated_abilities if a["id"] == ability_id), None)
+        if ability is None:
+            return state, ValidationResult.fail(f"Ability '{ability_id}' not found on {source.name}")
+
+        # Apply costs
+        cost = ability.get("cost", {})
+        if cost.get("tap"):
+            source.tapped = True
+        if cost.get("mana", 0) > 0:
+            if action.player == "p1":
+                state.p1_mana -= cost["mana"]
+            else:
+                state.p2_mana -= cost["mana"]
+        if cost.get("once_per_turn"):
+            source.abilities_used_this_turn.add(ability_id)
+
+        # Fire effects through the existing effect engine — no ability logic here
+        state, _ = execute_effect_specs(state, ability.get("effects", []), action.player)
+        return state, ValidationResult.ok()
+
     elif action_type == "pass":
         # Pass does nothing, just returns same state
         return state, ValidationResult.ok()
-    
+
     else:
         # Unknown action type - should never happen
         return state, ValidationResult.fail(f"Unknown action type: {action_type}")

@@ -15,12 +15,16 @@ from typing import List, Optional, Tuple
 from models import GameState, Position, Region, Location, SiteSquare, Card, CardType
 from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
+from location_helpers import are_locations_adjacent, get_card_location as resolve_card_location
 from abilities import (
+    can_move_between_regions,
     can_exist_in_region,
     can_take_diagonal_step,
-    get_available_regions_for_step,
     get_max_steps,
+    has_charge,
     has_voidwalk,
+    has_landbound,
+    has_waterbound,
 )
 
 # ============================================================================
@@ -38,25 +42,10 @@ def get_card_region(state: GameState, card_id: str) -> Optional[Region]:
     Returns:
         Region the card is in, or None if not found
     """
-    # Check surface of all sites
-    for square in state.board.squares.values():
-        if square is None:
-            continue
-        
-        if card_id in square.units_on_surface:
-            return Region.SURFACE
-        
-        if card_id in square.units_underground:
-            return Region.UNDERGROUND
-        
-        if card_id in square.units_underwater:
-            return Region.UNDERWATER
-    
-    # TODO: Check void (need to track void units)
-    # For now, assume if not found on any site, it might be in void
-    # This needs proper void tracking in GameState
-    
-    return None
+    location = resolve_card_location(state, card_id)
+    if location is None:
+        return None
+    return location.region
 
 def get_card_location(state: GameState, card_id: str) -> Optional[Location]:
     """
@@ -69,22 +58,7 @@ def get_card_location(state: GameState, card_id: str) -> Optional[Location]:
     Returns:
         Location or None if not found
     """
-    # Check all sites
-    for pos, square in state.board.squares.items():
-        if square is None:
-            continue
-        
-        if card_id in square.units_on_surface:
-            return Location(position=pos, region=Region.SURFACE)
-        
-        if card_id in square.units_underground:
-            return Location(position=pos, region=Region.UNDERGROUND)
-        
-        if card_id in square.units_underwater:
-            return Location(position=pos, region=Region.UNDERWATER)
-    
-    # TODO: Check void
-    return None
+    return resolve_card_location(state, card_id)
 
 def get_site_subsurface_region(site: SiteSquare) -> Region:
     """
@@ -200,8 +174,12 @@ def validate_horizontal_step(
     Returns:
         ValidationResult
     """
+    # Horizontal movement stays in-region; changing region is always a vertical step.
+    if from_location.region != to_location.region:
+        return ValidationResult.fail("Horizontal movement must stay in the same region")
+
     # Check adjacency
-    if not from_location.position.is_adjacent(to_location.position):
+    if not are_locations_adjacent(from_location, to_location, require_same_region=True):
         return ValidationResult.fail("Positions not adjacent")
     
     # Check diagonal movement
@@ -213,7 +191,16 @@ def validate_horizontal_step(
         return ValidationResult.fail(
             f"Cannot exist in {to_location.region.value}"
         )
-    
+
+    # Check terrain type restriction (Landbound / Waterbound)
+    if to_location.region == Region.SURFACE:
+        square = state.board.get_square(to_location.position)
+        if square is not None:
+            if has_landbound(card) and square.is_water_site():
+                return ValidationResult.fail("Landbound unit cannot enter water sites")
+            if has_waterbound(card) and square.is_land_site():
+                return ValidationResult.fail("Waterbound unit cannot enter land sites")
+
     # Check destination exists
     if to_location.region != Region.VOID:
         square = state.board.get_square(to_location.position)

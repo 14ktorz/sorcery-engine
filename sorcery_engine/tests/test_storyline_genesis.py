@@ -1,8 +1,9 @@
 """
-Focused tests for the Genesis storyline dispatcher.
+Focused tests for the on_enter storyline dispatcher.
 
-All Genesis effects are data-driven (card.genesis_effects + Keyword.GENESIS).
-No text parsing is involved.
+on_enter effects are data-driven: card.triggered_effects with trigger="on_enter".
+No Keyword.GENESIS / Keyword.CHARGE — trigger presence is determined by
+card.has_trigger("on_enter") / card.effects_for_trigger("on_enter").
 """
 
 from __future__ import annotations
@@ -47,7 +48,8 @@ def _make_state() -> GameState:
     return state
 
 
-def test_grain_sparrow_genesis_gains_life():
+def test_on_enter_gain_life():
+    """on_enter: gain_life effect fires through the storyline."""
     state = _make_state()
     sparrow = Card(
         instance_id="grain_sparrow_1",
@@ -58,13 +60,15 @@ def test_grain_sparrow_genesis_gains_life():
         rarity=Rarity.ORDINARY,
         slug="grain-sparrow",
         variant_id=1,
-        keywords={Keyword.AIRBORNE, Keyword.GENESIS},
-        genesis_effects=[{"type": "gain_life", "amount": 2, "target": "controller"}],
+        keywords={Keyword.AIRBORNE},
+        triggered_effects=[
+            {"trigger": "on_enter", "effects": [{"type": "gain_life", "amount": 2, "target": "controller"}]}
+        ],
     )
     state.register_card(sparrow)
 
     event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
+        event_type=StorylineEventType.ON_ENTER,
         source_card_id=sparrow.instance_id,
         controller="p1",
     )
@@ -72,10 +76,11 @@ def test_grain_sparrow_genesis_gains_life():
 
     assert new_state is state
     assert state.p1_avatar.life == 12
-    assert any("Genesis trigger" in entry for entry in logs)
+    assert any("on_enter trigger" in entry for entry in logs)
 
 
-def test_lesser_blood_demon_genesis_loses_life():
+def test_on_enter_lose_life():
+    """on_enter: lose_life effect fires through the storyline."""
     state = _make_state()
     demon = Card(
         instance_id="lesser_blood_demon_1",
@@ -86,13 +91,14 @@ def test_lesser_blood_demon_genesis_loses_life():
         rarity=Rarity.ORDINARY,
         slug="lesser-blood-demon",
         variant_id=1,
-        keywords={Keyword.GENESIS},
-        genesis_effects=[{"type": "lose_life", "amount": 2, "target": "controller"}],
+        triggered_effects=[
+            {"trigger": "on_enter", "effects": [{"type": "lose_life", "amount": 2, "target": "controller"}]}
+        ],
     )
     state.register_card(demon)
 
     event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
+        event_type=StorylineEventType.ON_ENTER,
         source_card_id=demon.instance_id,
         controller="p1",
     )
@@ -100,39 +106,10 @@ def test_lesser_blood_demon_genesis_loses_life():
     assert state.p1_avatar.life == 8
 
 
-def test_genesis_keyword_without_effects_logs_todo():
-    """
-    A card with Keyword.GENESIS but no genesis_effects declared
-    must log a TODO (not silently skip).
-    """
-    state = _make_state()
-    static_servant = Card(
-        instance_id="static_servant_1",
-        card_id=202,
-        name="Static Servant",
-        type=CardType.MINION,
-        owner="p1",
-        rarity=Rarity.ORDINARY,
-        slug="static-servant",
-        variant_id=1,
-        keywords={Keyword.GENESIS},
-        genesis_effects=[],  # declared as Genesis but effects not yet defined
-    )
-    state.register_card(static_servant)
-
-    event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
-        source_card_id=static_servant.instance_id,
-        controller="p1",
-    )
-    _, logs = resolve_storyline_event(state, event)
-    assert any("TODO" in entry for entry in logs)
-
-
-def test_apprentice_wizard_genesis_draws_spell():
+def test_on_enter_draw_spell():
+    """on_enter: draw_spell effect fires through the storyline."""
     state = _make_state()
 
-    # Seed the spellbook so there is a card to draw.
     spell_card = Card(
         instance_id="spell_1",
         card_id=300,
@@ -154,33 +131,32 @@ def test_apprentice_wizard_genesis_draws_spell():
         rarity=Rarity.ORDINARY,
         slug="apprentice-wizard",
         variant_id=1,
-        keywords={Keyword.SPELLCASTER, Keyword.GENESIS},
-        genesis_effects=[{"type": "draw_spell", "count": 1, "target": "controller"}],
+        keywords={Keyword.SPELLCASTER},
+        triggered_effects=[
+            {"trigger": "on_enter", "effects": [{"type": "draw_spell", "count": 1, "target": "controller"}]}
+        ],
     )
     state.register_card(wizard)
 
     hand_before = len(state.p1_zones.hand)
 
     event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
+        event_type=StorylineEventType.ON_ENTER,
         source_card_id=wizard.instance_id,
         controller="p1",
     )
     new_state, logs = resolve_storyline_event(state, event)
 
-    # Genesis trigger log present
-    assert any("Genesis trigger" in entry for entry in logs)
-    # Spell was drawn into hand
+    assert any("on_enter trigger" in entry for entry in logs)
     assert len(new_state.p1_zones.hand) == hand_before + 1
-    # Spellbook is now empty
     assert len(new_state.p1_zones.spellbook) == 0
 
 
-def test_no_genesis_keyword_no_trigger():
-    """A card without Keyword.GENESIS must not trigger Genesis even if text mentions it."""
+def test_no_on_enter_effects_produces_no_output():
+    """A card with no on_enter triggered_effects fires the event but produces no effect."""
     state = _make_state()
-    no_keyword = Card(
-        instance_id="no_kw_1",
+    plain = Card(
+        instance_id="plain_1",
         card_id=203,
         name="Plain Minion",
         type=CardType.MINION,
@@ -188,16 +164,14 @@ def test_no_genesis_keyword_no_trigger():
         rarity=Rarity.ORDINARY,
         slug="plain-minion",
         variant_id=1,
-        keywords=set(),  # no Genesis keyword
-        genesis_effects=[],
+        triggered_effects=[],
     )
-    state.register_card(no_keyword)
+    state.register_card(plain)
 
     event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
-        source_card_id=no_keyword.instance_id,
+        event_type=StorylineEventType.ON_ENTER,
+        source_card_id=plain.instance_id,
         controller="p1",
     )
     _, logs = resolve_storyline_event(state, event)
-    # No Genesis-related logs
-    assert not any("Genesis" in entry for entry in logs)
+    assert logs == []

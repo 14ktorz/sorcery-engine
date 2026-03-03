@@ -24,7 +24,8 @@ def create_test_site(
     name: str = "Test Site",
     thresholds: Thresholds = None,
 ) -> Card:
-    """Create a site card for testing."""
+    """Create a site card for testing. No threshold effects are attached here;
+    the caller must attach them after placing the site on the board (lifecycle rule)."""
     if thresholds is None:
         thresholds = Thresholds(fire=1)
     return Card(
@@ -38,6 +39,10 @@ def create_test_site(
         variant_id=100,
         cost=None,
         thresholds=thresholds,
+        triggered_effects=[
+            {"trigger": "on_enter", "effects": [{"type": "gain_mana", "amount": 1, "target": "controller"}]},
+            {"trigger": "on_start_of_turn", "effects": [{"type": "gain_mana", "amount": 1, "target": "controller"}]},
+        ],
     )
 
 def create_test_minion(

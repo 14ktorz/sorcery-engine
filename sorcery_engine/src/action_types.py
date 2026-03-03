@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Literal, Optional
 from enum import Enum
 
-from models import Card, Position, Location
+from models import Card, Position, Location, Region
 
 # ============================================================================
 # ACTION TYPE ENUM - COMPLETE
@@ -34,14 +34,12 @@ class ActionType(Enum):
     CAST_ARTIFACT = "cast_artifact"  # NEW
     CAST_AURA = "cast_aura"        # NEW (for future)
     
-    # Movement
-    MOVE = "move"
-    MOVE_VERTICAL = "move_vertical"  # NEW - surface ↔ subsurface
-    
+    # Movement + Combat (combined action — one tap)
+    MOVE_AND_ATTACK = "move_and_attack"
+
     # Combat
-    ATTACK_UNIT = "attack_unit"
     ATTACK_SITE = "attack_site"
-    ATTACK_AVATAR = "attack_avatar"  # Legacy alias; use ATTACK_UNIT with avatar target.
+    ATTACK_AVATAR = "attack_avatar"  # Legacy alias kept for backward compat.
     
     # Reactive (defensive)
     DEFEND = "defend"          # NEW
@@ -86,9 +84,9 @@ class Action:
     - Cast "Zap!" targeting enemy minion:
       Action(CAST_MAGIC, player, source_id=spell_card.id, target_id=minion.id)
     
-    - Move minion with Airborne diagonally:
-      Action(MOVE, player, source_id=minion.id, location=Location(pos, SURFACE))
-    
+    - Move minion and attack:
+      Action(MOVE_AND_ATTACK, player, source_id=minion.id, metadata={move_to: Location(pos, SURFACE)})
+
     - Defend attack with unit:
       Action(DEFEND, player, source_id=defender.id, 
              metadata={'attack_location': loc})
@@ -164,20 +162,24 @@ def make_play_site_action(
 def make_cast_minion_action(
     player: Literal["p1", "p2"],
     minion_card: Card,
-    position: Position
+    position: Position,
+    target_region: Region = Region.SURFACE,
 ) -> Action:
     """Create a cast_minion action"""
     return Action(
         type=ActionType.CAST_MINION,
         player=player,
         source_card=minion_card,
-        target_position=position
+        target_position=position,
+        metadata={"target_region": target_region.value},
     )
 
 def make_cast_magic_action(
     player: Literal["p1", "p2"],
     magic_card: Card,
-    target_id: Optional[str] = None
+    target_id: Optional[str] = None,
+    caster_id: Optional[str] = None,
+    casting_region: Optional[Region] = None,
 ) -> Action:
     """
     Create a cast_magic action with EXPLICIT target.
@@ -190,11 +192,17 @@ def make_cast_magic_action(
     Returns:
         Complete Action with all targeting info
     """
+    metadata = {}
+    if casting_region is not None:
+        metadata["casting_region"] = casting_region.value
+
     return Action(
         type=ActionType.CAST_MAGIC,
         player=player,
+        source_id=caster_id,
         source_card=magic_card,
-        target_id=target_id
+        target_id=target_id,
+        metadata=metadata,
     )
 
 def make_cast_artifact_action(
@@ -217,57 +225,6 @@ def make_cast_artifact_action(
         target_id=target_unit_id
     )
 
-def make_move_action(
-    player: Literal["p1", "p2"],
-    unit_id: str,
-    target_location: Location
-) -> Action:
-    """
-    Create a move action with EXPLICIT target location (position + region).
-    
-    This supports:
-    - Horizontal movement (same region, different position)
-    - Diagonal movement (Airborne)
-    - Multi-step movement (Movement +X)
-    """
-    return Action(
-        type=ActionType.MOVE,
-        player=player,
-        source_id=unit_id,
-        target_location=target_location
-    )
-
-def make_move_vertical_action(
-    player: Literal["p1", "p2"],
-    unit_id: str,
-    target_region: Literal["surface", "underground", "underwater"]
-) -> Action:
-    """
-    Create a vertical move action (surface ↔ subsurface).
-    
-    This is for Burrowing and Submerge keywords.
-    Position stays same, region changes.
-    """
-    return Action(
-        type=ActionType.MOVE_VERTICAL,
-        player=player,
-        source_id=unit_id,
-        metadata={'target_region': target_region}
-    )
-
-def make_attack_unit_action(
-    player: Literal["p1", "p2"],
-    attacker_id: str,
-    defender_id: str
-) -> Action:
-    """Create an attack_unit action"""
-    return Action(
-        type=ActionType.ATTACK_UNIT,
-        player=player,
-        source_id=attacker_id,
-        target_id=defender_id
-    )
-
 def make_attack_site_action(
     player: Literal["p1", "p2"],
     attacker_id: str,
@@ -279,22 +236,6 @@ def make_attack_site_action(
         player=player,
         source_id=attacker_id,
         target_position=site_position
-    )
-
-def make_attack_avatar_action(
-    player: Literal["p1", "p2"],
-    attacker_id: str,
-    target_avatar_id: str
-) -> Action:
-    """
-    Backward-compatible helper.
-    Avatar attacks are represented as ATTACK_UNIT with avatar target_id.
-    """
-    return Action(
-        type=ActionType.ATTACK_UNIT,
-        player=player,
-        source_id=attacker_id,
-        target_id=target_avatar_id
     )
 
 def make_defend_action(
@@ -404,6 +345,48 @@ def make_drop_artifact_action(
         player=player,
         source_id=unit_id,
         target_id=artifact_id,
+    )
+
+def make_move_and_attack_action(
+    player: Literal["p1", "p2"],
+    unit_id: str,
+    move_to: Optional[Location] = None,
+    attack_type: Optional[str] = None,
+    attack_target_id: Optional[str] = None,
+    attack_target_position: Optional[Position] = None,
+) -> Action:
+    """
+    Create a MOVE_AND_ATTACK composite action (single tap).
+
+    move_to: Location to move to before attacking (None = no move).
+    attack_type: "unit" | "site" | None (None = move only).
+    attack_target_id: target card ID (for "unit" attacks).
+    attack_target_position: target Position (for "site" attacks).
+    """
+    return Action(
+        type=ActionType.MOVE_AND_ATTACK,
+        player=player,
+        source_id=unit_id,
+        metadata={
+            "move_to": move_to,
+            "attack_type": attack_type,
+            "attack_target_id": attack_target_id,
+            "attack_target_position": attack_target_position,
+        },
+    )
+
+
+def make_activate_ability_action(
+    player: Literal["p1", "p2"],
+    source_id: str,
+    ability_id: str,
+) -> Action:
+    """Create an activate_ability action for any card with an activated_abilities entry."""
+    return Action(
+        type=ActionType.ACTIVATE_ABILITY,
+        player=player,
+        source_id=source_id,
+        metadata={"ability_id": ability_id},
     )
 
 def make_choose_draw_source_action(

@@ -1,10 +1,10 @@
-# Sorcery: Contested Realm — Game Engine
+﻿# Sorcery: Contested Realm — Game Engine
 
 Engine de simulação para o jogo de cartas Sorcery: Contested Realm.
 
 **Fontes canônicas**: `data/SorceryRulebook_compressed.pdf` (Rulebook December 2025), `data/codex.csv`, `data/faq.csv`.
 **Base canônica de cartas**: `data/cards_database.json` (1474 cartas).
-**Cartas implementadas**: `data/implemented_cards.json` (104 cartas jogáveis pela engine).
+**Cartas implementadas**: `data/implemented_cards.json` (59 cartas jogáveis pela engine).
 
 ---
 
@@ -15,7 +15,7 @@ cd sorcery_engine
 PYTHONPATH=src python game_runner.py
 ```
 
-Roda uma partida completa entre dois bots (P1: Fire vs P2: Water). O jogo termina por death blow ou limite de turnos.
+Roda uma partida completa entre dois bots (configuração atual padrão: P1 Air vs P2 Air). O jogo termina por death blow ou limite de turnos.
 
 ---
 
@@ -27,7 +27,7 @@ sorcery_engine/
 ├── data/
 │   ├── SorceryRulebook_compressed.pdf
 │   ├── cards_database.json      # 1474 cartas (fonte canônica, não usado diretamente pela engine)
-│   ├── implemented_cards.json   # 104 cartas prontas (fonte ativa da engine)
+│   ├── implemented_cards.json   # 59 cartas prontas (fonte ativa da engine)
 │   ├── codex.csv                # Regras complementares
 │   └── faq.csv                  # FAQ oficial
 ├── src/
@@ -49,7 +49,6 @@ sorcery_engine/
 │   ├── targeting.py             # Sistema de targeting para spells/abilities
 │   ├── storyline.py             # Infraestrutura de Storyline (event queue)
 │   ├── storyline_keywords.py    # Keywords canônicas para Storyline
-│   ├── storyline_genesis_effects.py # Efeitos de Genesis (stub)
 │   ├── triggers.py              # Sistema de triggers (stub)
 │   ├── state_consistency.py     # Validação de invariantes do estado
 │   ├── state_evaluation.py      # Avaliação heurística do estado (para bots)
@@ -97,10 +96,10 @@ sorcery_engine/
 |------|--------|-------|
 | Avatar | ✅ | Genérico (não usa cartas reais de Avatar do DB) |
 | Sites | ✅ | 10 sites únicos implementados |
-| Minions | ✅ | 27 minions únicos implementados |
+| Minions | ✅ | 43 minions únicos implementados |
 | Artifacts | ⚠️ | Pick up/drop funcional, bearer effects NÃO implementados, 0 cartas |
 | Auras | ⬜ | Sem implementação |
-| Magics | ⚠️ | 3 spells funcionais (Zap!, Trial by Fire, Immolation). 29 no DB, resto desabilitado |
+| Magics | ⚠️ | 6 spells funcionais (Zap!, Trial by Fire, Immolation, Arc Lightning, Divine Healing, Fatality). Resto ainda não implementado |
 
 ### 4. Basic Abilities (todas as units têm)
 
@@ -119,7 +118,7 @@ sorcery_engine/
 | Grid 5x4 | ✅ | |
 | Void (quadrados sem site) | ✅ | |
 | Surface | ✅ | Tudo acontece na surface atualmente |
-| Underground/Underwater | ⚠️ | Modelado, mas sem cartas que usem |
+| Underground/Underwater | ⚠️ | Slice V0 jogável de Burrowing/Submerge implementado (cast, movimento vertical/horizontal, ataque em mesma região); regras avançadas pendentes |
 | Adjacent (ortogonal + mesmo quadrado) | ✅ | |
 | Nearby (3x3 incluindo diagonais) | ✅ | |
 | Steps | ✅ | |
@@ -147,12 +146,12 @@ sorcery_engine/
 | Keyword | Status | Notas |
 |---------|--------|-------|
 | Airborne | ✅ | Diagonal movement, attack restrictions, intercept rules |
-| Burrowing | ⚠️ | Modelado em abilities.py, sem uso real (sem cartas) |
-| Submerge | ⚠️ | Modelado em abilities.py, sem uso real |
+| Burrowing | ⚠️ | Implementado para cast underground, movimento vertical/horizontal em terra e combate underground; cobertura de regra completa ainda pendente |
+| Submerge | ⚠️ | Implementado para cast underwater, movimento vertical/horizontal em água e combate underwater; cobertura de regra completa ainda pendente |
 | Voidwalk | ⚠️ | Modelado em abilities.py, sem uso real |
 | Charge | ✅ | Ignora summoning sickness |
 | Deathrite | ⬜ | |
-| Genesis | ⬜ | Stub existe mas sem efeitos reais |
+| Genesis | ⚠️ | Implementação parcial via triggered effects (`on_enter`) para cartas suportadas; cobertura completa pendente |
 | Immobile | ✅ | Previne steps |
 | Lethal | ✅ | |
 | Movement +X | ⚠️ | Valor guardado no Card, movement system não usa |
@@ -171,8 +170,8 @@ sorcery_engine/
 | Mecânica | Status | Notas |
 |----------|--------|-------|
 | Storyline (event ordering) | ⚠️ | Infraestrutura existe, resolução básica |
-| Triggered abilities (beyond basic) | ⬜ | |
-| Passive abilities / static effects | ⬜ | |
+| Triggered abilities (beyond basic) | ⚠️ | Implementação parcial data-driven (`on_enter`, `on_cast`, `on_destroy`) |
+| Passive abilities / static effects | ⚠️ | Parcial: keywords principais de combate/movimento suportadas |
 | Activated abilities (beyond basic) | ⬜ | |
 | Damage grids | ⬜ | |
 | Oversized units (2x2) | ⬜ | |
@@ -196,21 +195,23 @@ sorcery_engine/
 
 ---
 
-### Cartas Implementadas (104 total)
+### Cartas Implementadas (59 total)
 
 **Sites (10 únicos):** Active Volcano, Aqueduct, Deep Sea, Fertile Earth, Lighthouse, Mountain Peaks, Oasis, Ruins, Steppe, Windmill
 
-**Minions (27 únicos):** Amazon Warriors, Autumn Unicorn, Belmotte Longbowmen, Bosk Troll, Brown Bears, Eltham Townsfolk, Ghoul, Gyre Hippogriffs, Hellhounds, Highland Clansmen, Hydrarchos, Inglenook Fiddler, Kappa, Mountain Giant, Northern Pikemen, Pond Turtle, Redcap Bandits, Rimeholm Huscarls, Sand Worm, Scorch Lizards, Sirocco Scorpions, Sparring Dummies, Stalagmite Golem, Stone Hound, Thunderhawk, Wild Boars, Wind Djinn
+**Minions (43 únicos):** Amazon Warriors, Apprentice Wizard, Autumn Unicorn, Belmotte Longbowmen, Bosk Troll, Brown Bears, Cave Trolls, Coral-Reef Kelpie, Dirium Fomorians, Eltham Townsfolk, Ghoul, Grain Sparrow, Grandmaster Wizard, Greater Blood Demon, Gyre Hippogriffs, Hellhounds, Highland Clansmen, Horrible Hybrids, Lake Afanc, Land Surveyor, Lesser Blood Demon, Muck Lampreys, Muirid Fomorians, Noxious Corpse, Ogre Goons, Palliburrie Bats, Penitent Knight, Petrosian Cavalry, Pit Vipers, Plague Rat, Plumed Pegasus, Porcupine Pufferfish, Raal Dromedary, Serava Townsfolk, Sherwood Huntress, Sirocco Scorpions, Snow Leopard, Swamp Buffalo, Swan Maidens, Ten-tonne Slug, Wild Boars, Wild Fanatic, Wyvern
 
-**Magics com efeito implementado (3):** Zap!, Trial by Fire, Immolation
+**Magics com efeito implementado (6):** Zap!, Trial by Fire, Immolation, Arc Lightning, Divine Healing, Fatality
 
-**Magics no DB mas sem efeito (26):** Abyssal Assault, Arc Lightning, Blink, Chain Lightning, Divine Healing, Fire Harpoons!, Flanking Maneuver, Geyser, Heat Ray, Hellfire, Lure, Metamorphosis, Overpower, Rain of Arrows, Rampage, Rattle, Rubble, Searing Light, Sinkhole, Stomp, Tidal Wave, Tremor, Updraft, Volcanic Eruption, Whirling Blades, Gift of the Raven
+**Magics no DB mas sem efeito (24, escopo inicial):** Abyssal Assault, Blink, Chain Lightning, Fire Harpoons!, Flanking Maneuver, Geyser, Heat Ray, Hellfire, Lure, Metamorphosis, Overpower, Rain of Arrows, Rampage, Rattle, Rubble, Searing Light, Sinkhole, Stomp, Tidal Wave, Tremor, Updraft, Volcanic Eruption, Whirling Blades, Gift of the Raven
 
 **Keywords usadas nas cartas:**
-- airborne: 5 cartas
-- charge: 7 cartas
-- lethal: 4 cartas
-- ranged: 3 cartas
+- airborne: 6 cartas
+- burrowing: 6 cartas
+- submerge: 7 cartas
+- charge (via `on_enter`): 4 cartas
+- lethal: 6 cartas
+- ranged: 2 cartas
 
 ---
 
@@ -277,4 +278,4 @@ tests/test_curated_cards.py (testava módulo removido), tests/test_thresholds.py
 
 ---
 
-*Última atualização: 2026-02-17*
+*Última atualização: 2026-02-23*

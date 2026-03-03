@@ -1,9 +1,10 @@
 """
 Magic spell execution — data-driven.
 
-Spells declare their effects in implemented_cards.json (cast_effects +
-targeting_info).  The engine executes them generically via execute_effect_specs()
-with no per-spell Python functions and no card-name checks.
+Spells declare their effects in implemented_cards.json as triggered_effects
+entries with trigger "on_cast", alongside targeting_info.  The engine executes
+them generically via execute_effect_specs() — no per-spell Python functions,
+no card-name checks.
 
 Golden rule: never invent cards, keywords, or effects.
 If an effect cannot be faithfully implemented, keep it in DISABLED_SPELLS_TODO.
@@ -13,8 +14,8 @@ from typing import Literal, Optional, Tuple
 
 from actions import ValidationResult
 from effects import execute_effect_specs
-from models import Card, CardType, GameState, Position
-from setup import get_avatar_starting_position
+from location_helpers import are_locations_nearby, get_card_location
+from models import Card, CardType, GameState, Keyword
 
 # Canonical cards present in cards_database.json but intentionally disabled.
 # Reason: implementing them now would simulate incorrect behavior.
@@ -25,19 +26,6 @@ DISABLED_SPELLS_TODO: dict[str, str] = {
     "Begone!": "Needs non-targeting selection of Evil minion anywhere in realm.",
 }
 
-
-def _get_surface_position(state: GameState, card_id: str) -> Optional[Position]:
-    """Resolve a surface position for a unit (avatar or minion)."""
-    if card_id == state.p1_avatar.card.instance_id:
-        return get_avatar_starting_position("p1")
-    if card_id == state.p2_avatar.card.instance_id:
-        return get_avatar_starting_position("p2")
-    pos = state.board.find_minion_position(card_id)
-    if pos is not None:
-        return pos
-    return state.board.find_artifact_position(card_id)
-
-
 def execute_magic_effect(
     state: GameState,
     magic_card: Card,
@@ -45,13 +33,15 @@ def execute_magic_effect(
     **targets,
 ) -> Tuple[GameState, ValidationResult]:
     """
-    Execute a magic spell's effects from card.cast_effects.
+    Execute a magic spell's on_cast triggered effects.
 
-    The card must have cast_effects populated (from implemented_cards.json).
+    Reads magic_card.triggered_effects entries with trigger "on_cast"
+    (populated from implemented_cards.json).
     target_unit_id or target_minion_id in **targets provides the chosen target.
     Proximity constraints from targeting_info are enforced here.
     """
-    if not magic_card.cast_effects:
+    cast_effects = magic_card.effects_for_trigger("on_cast")
+    if not cast_effects:
         return state, ValidationResult.fail(
             f"Magic spell '{magic_card.name}' has no effects defined (not implemented)"
         )
@@ -59,17 +49,28 @@ def execute_magic_effect(
     info = magic_card.targeting_info
     controller = magic_card.owner
     target_card_id: Optional[str] = (
-        targets.get("target_unit_id") or targets.get("target_minion_id")
+        targets.get("target_card_id")
+        or targets.get("target_unit_id")
+        or targets.get("target_minion_id")
+        or targets.get("target_artifact_id")
     )
+    target_position = targets.get("target_position")
+    caster_location = get_card_location(state, caster_id)
+    if caster_location is None:
+        return state, ValidationResult.fail("Caster position not found")
+
+    if target_card_id:
+        target_location = get_card_location(state, target_card_id)
+        if target_location is None:
+            return state, ValidationResult.fail("Target position not found")
+        if target_location.region != caster_location.region:
+            return state, ValidationResult.fail("Target must be in the same region as caster")
 
     if info.get("range") == "nearby" and target_card_id:
-        caster_pos = _get_surface_position(state, caster_id)
-        target_pos = _get_surface_position(state, target_card_id)
-        if caster_pos is None:
-            return state, ValidationResult.fail("Caster position not found")
-        if target_pos is None:
+        target_location = get_card_location(state, target_card_id)
+        if target_location is None:
             return state, ValidationResult.fail("Target position not found")
-        if not caster_pos.is_nearby(target_pos):
+        if not are_locations_nearby(caster_location, target_location, require_same_region=True):
             return state, ValidationResult.fail("Target must be nearby caster")
 
     if info.get("target_type") == "wounded_minion" and target_card_id:
@@ -79,10 +80,11 @@ def execute_magic_effect(
 
     state, _ = execute_effect_specs(
         state,
-        magic_card.cast_effects,
+        cast_effects,
         controller,
         target_card_id=target_card_id,
         source_card_id=caster_id,
+        target_position=target_position,
     )
     return state, ValidationResult.ok()
 
@@ -91,6 +93,7 @@ def get_valid_spell_targets(
     state: GameState,
     spell_card: Card,
     caster_player: Literal["p1", "p2"],
+    caster_id: Optional[str] = None,
 ) -> list[str]:
     """
     Enumerate legal targets for a spell from its targeting_info.
@@ -104,38 +107,128 @@ def get_valid_spell_targets(
 
     target_type = info.get("target_type")
     targets: list[str] = []
-
-    if target_type in {"unit", "minion", "wounded_minion"}:
-        for square in state.board.squares.values():
-            if square is None:
-                continue
-            for unit_id in square.units_on_surface:
-                unit = state.get_card(unit_id)
-                if unit is None or unit.type != CardType.MINION:
-                    continue
-                if target_type == "wounded_minion" and unit.damage <= 0:
-                    continue
-                targets.append(unit_id)
-
-        if target_type == "unit":
-            targets.append(state.p1_avatar.card.instance_id)
-            targets.append(state.p2_avatar.card.instance_id)
-
-    if info.get("range") == "nearby":
-        avatar_id = (
+    if caster_id is None:
+        caster_id = (
             state.p1_avatar.card.instance_id
             if caster_player == "p1"
             else state.p2_avatar.card.instance_id
         )
-        caster_pos = _get_surface_position(state, avatar_id)
-        if caster_pos is None:
-            return []
+    caster_location = get_card_location(state, caster_id)
+    if caster_location is None:
+        return []
 
+    for card in state.all_cards.values():
+        card_location = get_card_location(state, card.instance_id)
+        if card_location is None:
+            continue
+
+        if target_type == "minion":
+            if card.type == CardType.MINION:
+                targets.append(card.instance_id)
+            continue
+
+        if target_type == "wounded_minion":
+            if card.type == CardType.MINION and card.damage > 0:
+                targets.append(card.instance_id)
+            continue
+
+        if target_type == "artifact":
+            if card.type == CardType.ARTIFACT:
+                targets.append(card.instance_id)
+            continue
+
+        if target_type == "unit":
+            if card.type in {CardType.MINION, CardType.ARTIFACT, CardType.AVATAR}:
+                targets.append(card.instance_id)
+            continue
+
+    same_region_targets: list[str] = []
+    for target_id in targets:
+        target_location = get_card_location(state, target_id)
+        if target_location is None:
+            continue
+        if target_location.region == caster_location.region:
+            same_region_targets.append(target_id)
+    targets = same_region_targets
+
+    if info.get("range") == "nearby":
         filtered: list[str] = []
         for target_id in targets:
-            target_pos = _get_surface_position(state, target_id)
-            if target_pos is not None and caster_pos.is_nearby(target_pos):
+            target_location = get_card_location(state, target_id)
+            if target_location is not None and are_locations_nearby(
+                caster_location,
+                target_location,
+                require_same_region=True,
+            ):
                 filtered.append(target_id)
         targets = filtered
 
     return targets
+
+
+# Maps element name → element-specific spellcaster keyword.
+_ELEMENT_SPELLCASTER: dict[str, Keyword] = {
+    "air":   Keyword.AIR_SPELLCASTER,
+    "earth": Keyword.EARTH_SPELLCASTER,
+    "fire":  Keyword.FIRE_SPELLCASTER,
+    "water": Keyword.WATER_SPELLCASTER,
+}
+
+
+def _spell_elements(spell_card: Card) -> set[str]:
+    """Derive the element(s) of a spell from its threshold requirements."""
+    t = spell_card.thresholds
+    return {elem for elem, val in (("air", t.air), ("earth", t.earth), ("fire", t.fire), ("water", t.water)) if val > 0}
+
+
+def _can_cast(card: Card, spell_elems: set[str]) -> bool:
+    """Return True if card's spellcaster keyword(s) allow casting this spell."""
+    if Keyword.SPELLCASTER in card.keywords:
+        return True  # generic: any element
+    return any(
+        _ELEMENT_SPELLCASTER[elem] in card.keywords
+        for elem in spell_elems
+    )
+
+
+def get_valid_spellcasters(
+    state: GameState,
+    spell_card: Card,
+    caster_player: Literal["p1", "p2"],
+) -> list[str]:
+    """
+    Enumerate legal spellcasters for this spell.
+
+    - Avatar is always a spellcaster.
+    - Non-avatar allied units/artifacts need a matching spellcaster keyword:
+        - Keyword.SPELLCASTER  → can cast any element
+        - Keyword.FIRE_SPELLCASTER → only fire spells (fire_threshold > 0)
+        - Keyword.EARTH_SPELLCASTER → only earth spells, etc.
+    - Overridden by spell's `ally_cast` targeting flag.
+    """
+    avatar_id = (
+        state.p1_avatar.card.instance_id
+        if caster_player == "p1"
+        else state.p2_avatar.card.instance_id
+    )
+    casters: list[str] = [avatar_id]
+    seen: set[str] = {avatar_id}
+
+    allow_any_ally = bool(spell_card.targeting_info.get("ally_cast", False))
+    spell_elems = _spell_elements(spell_card)
+
+    for card in state.all_cards.values():
+        if card.owner != caster_player:
+            continue
+        if card.instance_id in seen:
+            continue
+        if card.type not in {CardType.MINION, CardType.ARTIFACT}:
+            continue
+        if get_card_location(state, card.instance_id) is None:
+            continue
+        if not allow_any_ally and not _can_cast(card, spell_elems):
+            continue
+        casters.append(card.instance_id)
+        seen.add(card.instance_id)
+
+    return casters

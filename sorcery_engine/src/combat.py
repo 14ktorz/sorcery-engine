@@ -9,11 +9,30 @@ Extends basic combat from actions.py with:
 - Defend triggered ability
 - Multiple combatants (future)
 
+TODO: DISABLED CONDITION (Landbound / Waterbound)
+  Rulebook: a unit with Landbound on a water site, or Waterbound on a land site,
+  becomes DISABLED: it cannot move, cannot attack/deal damage, and loses all
+  keyword abilities for as long as it remains on the wrong terrain.
+
+  What is NOT yet implemented:
+  1. Card.disabled field — needs to be added to the Card dataclass in models.py
+  2. Terrain check after any placement/movement — a post-move hook should call
+     `apply_terrain_disabled(state)` that iterates surface units and sets
+     card.disabled = True if terrain mismatches their Landbound/Waterbound keyword
+  3. Combat guard (see `if False` stub below) — once card.disabled exists, replace
+     the stub with `if striker.disabled`
+  4. Movement guard in movement.py / action_enumeration.py — disabled units must
+     be excluded from legal move actions
+  5. Spellcaster guard — disabled units cannot cast spells
+
+  Current workaround: movement.py `validate_horizontal_step` blocks the unit from
+  voluntarily moving to the wrong terrain, so the case only arises via forced
+  movement effects (none currently implemented). Safe to leave as-is for now.
 """
 
 from typing import List, Tuple, Optional
 
-from models import GameState, Card, CardType, Avatar
+from models import GameState, Card, CardType, Avatar, effective_attack
 from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 from abilities import (
@@ -90,10 +109,7 @@ def validate_attack_with_keywords(
                 return ValidationResult.fail(
                     "Cannot attack Airborne unit (need Airborne or Ranged)"
                 )
-            if defender_keywords.stealth:
-                return ValidationResult.fail(
-                    "Cannot target Stealth unit"
-                )
+            return ValidationResult.fail("Cannot target this unit with this attacker")
     
     return ValidationResult.ok()
 
@@ -189,11 +205,12 @@ def _apply_strike(
     Modifies state in place.
     Adds to log.
     """
-    if not striker.attack:
+    atk = effective_attack(striker, state)
+    if not atk:
         log.append(f"{striker.name} has 0 power, no damage dealt")
         return state
-    
-    damage = striker.attack
+
+    damage = atk
     
     # Check if disabled (disabled units don't strike)
     # TODO: Check if disabled
@@ -253,6 +270,7 @@ def execute_attack_with_keywords(
     defender_id: str,
     player: str,
     ignore_turn_restrictions: bool = False,
+    skip_tap: bool = False,
 ) -> Tuple[GameState, ValidationResult, List[str]]:
     """
     Execute an attack between two units with keyword support.
@@ -280,16 +298,17 @@ def execute_attack_with_keywords(
     if not validation.valid:
         return state, validation, []
     
-    # Tap attacker
-    state, _ = resolve_effect(
-        state,
-        Effect(
-            effect_type=EffectType.TAP_CARD,
-            target_card_id=attacker_id,
-        ),
-        player,
-    )
-    
+    # Tap attacker (skip when called from execute_move_and_attack which taps once)
+    if not skip_tap:
+        state, _ = resolve_effect(
+            state,
+            Effect(
+                effect_type=EffectType.TAP_CARD,
+                target_card_id=attacker_id,
+            ),
+            player,
+        )
+
     # Resolve combat
     state, combat_log = resolve_combat(state, attacker_id, defender_id)
     

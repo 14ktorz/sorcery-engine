@@ -1,13 +1,19 @@
 """
-Trigger entrypoints for Genesis and Deathrite.
+Trigger entrypoints for card events (on_enter, on_destroy, on_end_of_turn, on_start_of_turn).
 
-Keywords are checked via the structured set[Keyword] on each Card —
-no text parsing, no cross-referencing the canonical database.
+Trigger presence is determined by checking card.has_trigger() / card.effects_for_trigger()
+against the structured triggered_effects data loaded from implemented_cards.json.
+No text parsing, no Keyword enum checks for triggered abilities.
+
+IMPORTANT — Deathrite (on_destroy):
+  Fires ONLY when a card is destroyed (moved to graveyard).
+  Must NOT fire on banish (card removed from game).
+  The DESTROY_CARD effect calls this trigger; a future BANISH_CARD effect must not.
 """
 
 from __future__ import annotations
 
-from models import Card, GameState, Keyword
+from models import Card, CardType, GameState
 from storyline import (
     StorylineEvent,
     StorylineEventType,
@@ -16,29 +22,51 @@ from storyline import (
 )
 
 
-def has_genesis(card: Card) -> bool:
-    """Check Genesis keyword via structured card data."""
-    return Keyword.GENESIS in card.keywords
+# ---------------------------------------------------------------------------
+# Presence checks
+# ---------------------------------------------------------------------------
+
+def has_on_enter_effects(card: Card) -> bool:
+    """True if this card has any on_enter triggered effects (Genesis, Charge, or both)."""
+    return card.has_trigger("on_enter")
 
 
-def has_deathrite(card: Card) -> bool:
-    """Check Deathrite keyword via structured card data."""
-    return Keyword.DEATHRITE in card.keywords
+def has_on_destroy_effects(card: Card) -> bool:
+    """True if this card has any on_destroy triggered effects (Deathrite)."""
+    return card.has_trigger("on_destroy")
 
 
-def trigger_genesis(
+def has_on_end_of_turn_effects(card: Card) -> bool:
+    """True if this card has any on_end_of_turn triggered effects."""
+    return card.has_trigger("on_end_of_turn")
+
+
+def has_on_start_of_turn_effects(card: Card) -> bool:
+    """True if this card has any on_start_of_turn triggered effects."""
+    return card.has_trigger("on_start_of_turn")
+
+
+# ---------------------------------------------------------------------------
+# Trigger entrypoints
+# ---------------------------------------------------------------------------
+
+def trigger_on_enter(
     state: GameState,
     card: Card,
     controller: str,
 ) -> tuple[GameState, list[str]]:
     """
-    Trigger Genesis after a card enters the realm.
+    Fire the ON_ENTER storyline event for a card that just entered the realm.
+
+    Covers both Charge (remove_summoning_sickness) and Genesis (other on_enter
+    effects) — they are all on_enter effects resolved by the same storyline event.
+    Cards with no on_enter triggered_effects are silently skipped.
     """
-    if not has_genesis(card):
+    if not has_on_enter_effects(card):
         return state, []
 
     event = StorylineEvent(
-        event_type=StorylineEventType.GENESIS_ON_ENTER,
+        event_type=StorylineEventType.ON_ENTER,
         source_card_id=card.instance_id,
         controller=controller,
     )
@@ -46,26 +74,160 @@ def trigger_genesis(
     return resolve_storyline_events(state, event_queue)
 
 
-def trigger_deathrite(
+def trigger_on_destroy(
     state: GameState,
     card: Card,
-    _controller: str,
+    controller: str,
 ) -> tuple[GameState, list[str]]:
     """
-    Trigger Deathrite before a card leaves the realm.
+    Fire the ON_DESTROY storyline event (Deathrite) before a card leaves the realm.
 
-    Deathrite effects are intentionally not implemented yet.
+    CRITICAL: call this only from the DESTROY path. Never call from banish.
+    The card must still be on the board when this fires so location-based
+    effects (e.g. deal_damage_each scope=here) can resolve correctly.
     """
-    if not has_deathrite(card):
+    if not has_on_destroy_effects(card):
         return state, []
 
-    return state, [
-        f"{card.name} Deathrite trigger",
-        "  TODO: Deathrite effects not implemented yet.",
-    ]
+    event = StorylineEvent(
+        event_type=StorylineEventType.ON_DESTROY,
+        source_card_id=card.instance_id,
+        controller=controller,
+    )
+    event_queue = enqueue_storyline_event(event)
+    return resolve_storyline_events(state, event_queue)
 
 
-def check_and_trigger_genesis(
+def trigger_on_end_of_turn(
+    state: GameState,
+    active_player: str,
+) -> tuple[GameState, list[str]]:
+    """
+    Fire ON_END_OF_TURN events for:
+      1. All board minions owned by active_player ("At the end of your turn").
+      2. All artifact relics on artifacts_on_surface, regardless of owner
+         ("At the end of each turn") — controller is the site's owner.
+
+    Entries are collected first (snapshot), then resolved in board order.
+    """
+    logs: list[str] = []
+    entries: list[tuple[str, str]] = []  # (card_id, controller)
+
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        # Minions: "at the end of YOUR turn" — only for the active player's units
+        for uid in (
+            square.units_on_surface
+            + square.units_underground
+            + square.units_underwater
+        ):
+            card = state.get_card(uid)
+            if card and card.type == CardType.MINION and card.owner == active_player:
+                if has_on_end_of_turn_effects(card):
+                    entries.append((uid, card.owner))
+        # Artifact relics: "at the end of EACH turn" — fires every turn,
+        # controller = site owner (whoever controls the square the relic sits on)
+        for artifact_id in square.artifacts_on_surface:
+            card = state.get_card(artifact_id)
+            if card and card.type == CardType.ARTIFACT and has_on_end_of_turn_effects(card):
+                entries.append((artifact_id, square.owner))
+
+    for card_id, controller in entries:
+        card = state.get_card(card_id)
+        if card is None:
+            continue
+        event = StorylineEvent(
+            event_type=StorylineEventType.ON_END_OF_TURN,
+            source_card_id=card_id,
+            controller=controller,
+        )
+        state, event_logs = resolve_storyline_events(state, [event])
+        logs.extend(event_logs)
+
+    return state, logs
+
+
+def trigger_on_start_of_turn(
+    state: GameState,
+    active_player: str,
+) -> tuple[GameState, list[str]]:
+    """
+    Fire ON_START_OF_TURN events for:
+      1. All sites owned by active_player (e.g. gain_mana).
+      2. All board minions owned by active_player.
+      3. Artifacts carried by those minions (controller = bearer's owner),
+         e.g. Core cards that provide mana while carried.
+
+    Sites fire first so mana is available when minion effects resolve.
+    All entries are snapshotted before resolution.
+    """
+    logs: list[str] = []
+
+    # Snapshot sites owned by active_player
+    site_entries: list[tuple[str, str]] = []
+    for square in state.board.squares.values():
+        if square is None or square.site is None:
+            continue
+        if square.owner == active_player:
+            card = state.get_card(square.site.instance_id)
+            if card and has_on_start_of_turn_effects(card):
+                site_entries.append((square.site.instance_id, active_player))
+
+    for card_id, owner in site_entries:
+        card = state.get_card(card_id)
+        if card is None:
+            continue
+        event = StorylineEvent(
+            event_type=StorylineEventType.ON_START_OF_TURN,
+            source_card_id=card_id,
+            controller=owner,
+        )
+        state, event_logs = resolve_storyline_events(state, [event])
+        logs.extend(event_logs)
+
+    # Snapshot minions owned by active_player, plus their carried artifacts
+    unit_entries: list[tuple[str, str]] = []
+    for square in state.board.squares.values():
+        if square is None:
+            continue
+        for uid in (
+            square.units_on_surface
+            + square.units_underground
+            + square.units_underwater
+        ):
+            card = state.get_card(uid)
+            if card and card.type == CardType.MINION and card.owner == active_player:
+                if has_on_start_of_turn_effects(card):
+                    unit_entries.append((uid, card.owner))
+                # Carried artifacts: fire their on_start_of_turn with the
+                # bearer's controller (rules: carried artifact controller =
+                # bearer's controller; uncarried artifacts are uncontrolled).
+                for artifact_id in card.carried_artifact_ids:
+                    artifact = state.get_card(artifact_id)
+                    if artifact and artifact.type == CardType.ARTIFACT and has_on_start_of_turn_effects(artifact):
+                        unit_entries.append((artifact_id, card.owner))
+
+    for card_id, owner in unit_entries:
+        card = state.get_card(card_id)
+        if card is None:
+            continue
+        event = StorylineEvent(
+            event_type=StorylineEventType.ON_START_OF_TURN,
+            source_card_id=card_id,
+            controller=owner,
+        )
+        state, event_logs = resolve_storyline_events(state, [event])
+        logs.extend(event_logs)
+
+    return state, logs
+
+
+# ---------------------------------------------------------------------------
+# Convenience wrappers (look up card by ID then delegate)
+# ---------------------------------------------------------------------------
+
+def check_and_trigger_on_enter(
     state: GameState,
     card_id: str,
     controller: str,
@@ -73,10 +235,10 @@ def check_and_trigger_genesis(
     card = state.get_card(card_id)
     if not card:
         return state, []
-    return trigger_genesis(state, card, controller)
+    return trigger_on_enter(state, card, controller)
 
 
-def check_and_trigger_deathrite(
+def check_and_trigger_on_destroy(
     state: GameState,
     card_id: str,
     controller: str,
@@ -84,4 +246,4 @@ def check_and_trigger_deathrite(
     card = state.get_card(card_id)
     if not card:
         return state, []
-    return trigger_deathrite(state, card, controller)
+    return trigger_on_destroy(state, card, controller)

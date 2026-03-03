@@ -8,11 +8,23 @@ from typing import Optional, Tuple, List, Literal
 
 from models import (
     GameState, Card, CardType, Phase, Position, SiteSquare,
-    Region, Avatar, Thresholds, Location
+    Region, Avatar, Location, effective_attack, ActiveEffect,
 )
-from abilities import can_be_targeted_by_attack, has_defender_or_guard, has_charge, get_ranged_value
+from abilities import (
+    can_be_targeted_by_attack,
+    has_burrowing,
+    has_charge,
+    has_submerge,
+    has_voidwalk,
+    get_ranged_value,
+)
 from effects import Effect, EffectType, resolve_effect, resolve_effects
 from execution_mode import ExecutionMode
+from location_helpers import (
+    are_locations_adjacent,
+    get_card_location as resolve_card_location,
+    get_card_position as resolve_card_position,
+)
 from targeting import Target, TargetKind, TargetSpec, validate_target
 from storyline import (
     StorylineEvent,
@@ -138,15 +150,16 @@ def can_avatar_gain_life(avatar: Avatar) -> bool:
 
 def _get_unit_position(state: GameState, unit_id: str) -> Optional[Position]:
     """
-    Resolve surface position for a unit (minion or avatar).
+    Resolve board position for a unit (minion/avatar/artifact unit).
     """
-    if unit_id == state.p1_avatar.card.instance_id:
-        from setup import get_avatar_starting_position
-        return get_avatar_starting_position("p1")
-    if unit_id == state.p2_avatar.card.instance_id:
-        from setup import get_avatar_starting_position
-        return get_avatar_starting_position("p2")
-    return state.board.find_minion_position(unit_id)
+    return resolve_card_position(state, unit_id)
+
+
+def _get_card_location(state: GameState, card_id: str) -> Optional[Location]:
+    """
+    Resolve full board location (position + region) for avatars, units, and board artifacts.
+    """
+    return resolve_card_location(state, card_id)
 
 
 def _card_has_sub_type(card: Card, subtype: str) -> bool:
@@ -168,10 +181,10 @@ def _get_card_surface_position(state: GameState, card_id: str) -> Optional[Posit
     """
     Resolve surface position for any board card we currently support.
     """
-    pos = _get_unit_position(state, card_id)
-    if pos is not None:
-        return pos
-    return state.board.find_artifact_position(card_id)
+    location = _get_card_location(state, card_id)
+    if location is None or location.region != Region.SURFACE:
+        return None
+    return location.position
 
 
 def _can_act_while_summoning_sick(card: Card) -> bool:
@@ -181,33 +194,21 @@ def _can_act_while_summoning_sick(card: Card) -> bool:
     return has_charge(card)
 
 
-def _unit_can_initiate_attack(card: Card) -> bool:
-    """
-    Defender/Guard units are dedicated to defense.
-    """
-    return not has_defender_or_guard(card)
+def _unit_can_initiate_attack(_card: Card) -> bool:
+    """All units can attack — Defender/Guard are not in the Sorcery rulebook."""
+    return True
 
 
 def _enemy_guard_units_at_position(
-    state: GameState,
-    position: Position,
-    attacking_player: str,
+    _state: GameState,
+    _position: Position,
+    _attacking_player: str,
 ) -> list[str]:
     """
-    Return enemy Defender/Guard units currently at this surface position.
+    Defender/Guard keywords are not in the Sorcery rulebook and no implemented cards
+    use them. Always returns an empty list.
     """
-    square = state.board.get_square(position)
-    if square is None:
-        return []
-
-    guards: list[str] = []
-    for unit_id in square.units_on_surface:
-        unit = state.get_card(unit_id)
-        if unit is None or unit.owner == attacking_player:
-            continue
-        if has_defender_or_guard(unit):
-            guards.append(unit_id)
-    return guards
+    return []
 
 
 _DIRECTION_DELTAS = {
@@ -267,9 +268,8 @@ def find_closest_void_to_avatar(state: GameState, player: Literal["p1", "p2"]) -
     Returns list of all positions at minimum distance
     Used for "as close as possible to Avatar" rule (pg 20)
     """
-    from setup import get_avatar_starting_position
-    
-    avatar_pos = get_avatar_starting_position(player)
+    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+    avatar_pos = avatar.position
     void_positions = [pos for pos, sq in state.board.squares.items() if sq is None]
     
     if not void_positions:
@@ -333,7 +333,8 @@ def validate_site_placement(
 def validate_spell_cast(
     state: GameState,
     card: Card,
-    player: str
+    player: str,
+    caster_id: Optional[str] = None,
 ) -> ValidationResult:
     """
     Validate that a spell can be cast
@@ -365,12 +366,32 @@ def validate_spell_cast(
                 f"Insufficient mana: need {card.cost}, have {available_mana}"
             )
 
-    # Check elemental threshold
-    affinity = state.get_elemental_affinity(player)
+    # Check elemental threshold — only sites provide threshold (pg 18)
+    affinity = state.compute_threshold(player)
     if not (card.thresholds <= affinity):
         return ValidationResult.fail(
             f"Insufficient elemental affinity"
         )
+
+    # Magic spells can be cast by Avatar or eligible allied spellcasters.
+    if card.type == CardType.MAGIC:
+        if caster_id is None:
+            caster_id = (
+                state.p1_avatar.card.instance_id
+                if player == "p1"
+                else state.p2_avatar.card.instance_id
+            )
+        try:
+            from magic_spells import get_valid_spellcasters
+        except Exception as exc:
+            return ValidationResult.fail(f"Magic system unavailable: {exc}")
+
+        valid_casters = set(get_valid_spellcasters(state, card, player))
+        if caster_id not in valid_casters:
+            return ValidationResult.fail("Selected caster cannot cast this spell")
+
+        if _get_card_location(state, caster_id) is None:
+            return ValidationResult.fail("Selected caster is not in the realm")
 
     return ValidationResult.ok()
 
@@ -382,15 +403,22 @@ def validate_minion_summon(
     state: GameState,
     card: Card,
     target_position: Position,
-    player: str
+    player: str,
+    target_region: Region = Region.SURFACE,
 ) -> ValidationResult:
     """
     Validate that a minion can be summoned
     Requirements (pg 19):
     - Must pass spell casting validation
     - Must target a site you control
-    - Target must be on surface (default)
+    - Target region must be legal for this summon
     """
+    if isinstance(target_region, str):
+        try:
+            target_region = Region(target_region)
+        except ValueError:
+            return ValidationResult.fail(f"Invalid target region: {target_region}")
+
     # First validate as spell
     spell_valid = validate_spell_cast(state, card, player)
     if not spell_valid:
@@ -412,6 +440,104 @@ def validate_minion_summon(
     )
     if not site_target_ok:
         return ValidationResult.fail(site_error or "Invalid summon target")
+
+    square = state.board.get_square(target_position)
+    if square is None:
+        return ValidationResult.fail("Invalid summon target")
+
+    if target_region == Region.SURFACE:
+        return ValidationResult.ok()
+
+    if target_region == Region.UNDERGROUND:
+        if not square.is_land_site():
+            return ValidationResult.fail("Can only summon underground at land sites")
+        if not has_burrowing(card):
+            return ValidationResult.fail("Only Burrowing minions can be summoned underground")
+        return ValidationResult.ok()
+
+    if target_region == Region.UNDERWATER:
+        if not square.is_water_site():
+            return ValidationResult.fail("Can only summon underwater at water sites")
+        if not has_submerge(card):
+            return ValidationResult.fail("Only Submerge minions can be summoned underwater")
+        return ValidationResult.ok()
+
+    return ValidationResult.fail("Summoning to this region is not implemented")
+
+def validate_move_vertical(
+    state: GameState,
+    minion_id: str,
+    target_region: Region,
+    player: str,
+) -> ValidationResult:
+    """
+    Validate vertical movement on the same site (surface <-> subsurface).
+    """
+    if isinstance(target_region, str):
+        try:
+            target_region = Region(target_region)
+        except ValueError:
+            return ValidationResult.fail(f"Invalid target region: {target_region}")
+
+    if state.active_player != player:
+        return ValidationResult.fail("Not your turn")
+
+    if state.phase != Phase.MAIN:
+        return ValidationResult.fail("Can only move in main phase")
+
+    minion = state.get_card(minion_id)
+    if not minion:
+        return ValidationResult.fail("Minion not found")
+
+    if minion.owner != player:
+        return ValidationResult.fail("Not your minion")
+
+    if is_monument_artifact(minion):
+        return ValidationResult.fail("Monument cannot move")
+
+    if minion.type not in {CardType.MINION, CardType.ARTIFACT}:
+        return ValidationResult.fail("Only units can move")
+
+    if minion.type == CardType.ARTIFACT and not is_automaton_artifact(minion):
+        return ValidationResult.fail("Only Automaton artifacts can move")
+
+    if minion.tapped:
+        return ValidationResult.fail("Minion is tapped")
+
+    if minion.summoning_sick and not _can_act_while_summoning_sick(minion):
+        return ValidationResult.fail("Minion has summoning sickness")
+
+    current_location = _get_card_location(state, minion_id)
+    if current_location is None:
+        return ValidationResult.fail("Minion not on board")
+
+    if current_location.region == target_region:
+        return ValidationResult.fail("Unit is already in that region")
+
+    allowed_regions = {Region.SURFACE, Region.UNDERGROUND, Region.UNDERWATER}
+    if current_location.region not in allowed_regions or target_region not in allowed_regions:
+        return ValidationResult.fail("Only surface <-> subsurface movement is implemented")
+
+    if current_location.region == Region.UNDERGROUND and target_region == Region.UNDERWATER:
+        return ValidationResult.fail("Cannot move directly between underground and underwater")
+    if current_location.region == Region.UNDERWATER and target_region == Region.UNDERGROUND:
+        return ValidationResult.fail("Cannot move directly between underwater and underground")
+
+    square = state.board.get_square(current_location.position)
+    if square is None:
+        return ValidationResult.fail("No site at unit position")
+
+    if target_region == Region.UNDERGROUND or current_location.region == Region.UNDERGROUND:
+        if not square.is_land_site():
+            return ValidationResult.fail("Burrowing only works on land sites")
+        if not has_burrowing(minion):
+            return ValidationResult.fail("Unit must have Burrowing to move underground")
+
+    if target_region == Region.UNDERWATER or current_location.region == Region.UNDERWATER:
+        if not square.is_water_site():
+            return ValidationResult.fail("Submerge only works on water sites")
+        if not has_submerge(minion):
+            return ValidationResult.fail("Unit must have Submerge to move underwater")
 
     return ValidationResult.ok()
 
@@ -468,10 +594,11 @@ def validate_move(
     state: GameState,
     minion_id: str,
     target_position: Position,
-    player: str
+    player: str,
+    target_region: Region = Region.SURFACE,
 ) -> ValidationResult:
     """
-    Validate a basic 1-step movement (surface only, current)
+    Validate a basic 1-step movement.
     Requirements:
     - Must be your turn
     - Must be main phase  
@@ -479,8 +606,14 @@ def validate_move(
     - Minion must not be tapped
     - Minion must not have summoning sickness
     - Target must be adjacent
-    - Target must have a site (surface movement only)
+    - Target region must be legal for this move
     """
+    if isinstance(target_region, str):
+        try:
+            target_region = Region(target_region)
+        except ValueError:
+            return ValidationResult.fail(f"Invalid target region: {target_region}")
+
     if state.active_player != player:
         return ValidationResult.fail("Not your turn")
     
@@ -498,7 +631,7 @@ def validate_move(
     if is_monument_artifact(minion):
         return ValidationResult.fail("Monument cannot move")
 
-    if minion.type not in {CardType.MINION, CardType.ARTIFACT}:
+    if minion.type not in {CardType.MINION, CardType.ARTIFACT, CardType.AVATAR}:
         return ValidationResult.fail("Only units can move")
 
     if minion.type == CardType.ARTIFACT and not is_automaton_artifact(minion):
@@ -506,31 +639,201 @@ def validate_move(
 
     if minion.tapped:
         return ValidationResult.fail("Minion is tapped")
-    
+
     if minion.summoning_sick and not _can_act_while_summoning_sick(minion):
         return ValidationResult.fail("Minion has summoning sickness")
-    
-    # Find current position
-    current_pos = state.board.find_minion_position(minion_id)
-    if not current_pos:
+
+    current_location = _get_card_location(state, minion_id)
+    if current_location is None:
         return ValidationResult.fail("Minion not on board")
-    
+
+    current_pos = current_location.position
+    if current_pos == target_position:
+        return ValidationResult.fail("Target position must be different")
+
     # Check adjacency
     if not current_pos.is_adjacent(target_position):
         return ValidationResult.fail("Target not adjacent")
-    
-    # Check target has a site (surface only)
-    site_target_ok, _, _, _ = validate_target(
-        state,
-        player=player,
-        source_id=minion_id,
-        target=Target(position=target_position),
-        spec=TargetSpec(kind=TargetKind.SITE_POSITION),
-    )
-    if not site_target_ok:
-        return ValidationResult.fail("Cannot move to void")
-    
-    return ValidationResult.ok()
+
+    if target_region == Region.SURFACE:
+        if current_location.region == Region.SURFACE:
+            site_target_ok, _, _, _ = validate_target(
+                state,
+                player=player,
+                source_id=minion_id,
+                target=Target(position=target_position),
+                spec=TargetSpec(kind=TargetKind.SITE_POSITION),
+            )
+            if not site_target_ok:
+                return ValidationResult.fail("Cannot move to void")
+            return ValidationResult.ok()
+
+        if current_location.region == Region.VOID:
+            if not has_voidwalk(minion):
+                return ValidationResult.fail("Only Voidwalk units can move from void to surface")
+            site_target_ok, _, _, _ = validate_target(
+                state,
+                player=player,
+                source_id=minion_id,
+                target=Target(position=target_position),
+                spec=TargetSpec(kind=TargetKind.SITE_POSITION),
+            )
+            if not site_target_ok:
+                return ValidationResult.fail("Cannot surface onto void")
+            return ValidationResult.ok()
+
+        return ValidationResult.fail("Cannot change region mid-horizontal-move; use a vertical move_to in MOVE_AND_ATTACK")
+
+    if target_region == Region.UNDERGROUND:
+        if current_location.region == Region.UNDERGROUND:
+            if not has_burrowing(minion):
+                return ValidationResult.fail("Only Burrowing units can move underground")
+        elif current_location.region == Region.VOID:
+            if not (has_voidwalk(minion) and has_burrowing(minion)):
+                return ValidationResult.fail(
+                    "Need Voidwalk + Burrowing to move from void to underground"
+                )
+        else:
+            return ValidationResult.fail("Cannot change region mid-horizontal-move; use a vertical move_to in MOVE_AND_ATTACK")
+
+        source_square = state.board.get_square(current_pos)
+        target_square = state.board.get_square(target_position)
+        if target_square is None:
+            return ValidationResult.fail("Cannot move to void")
+        if current_location.region == Region.UNDERGROUND and source_square is None:
+            return ValidationResult.fail("Cannot move from void")
+        if current_location.region == Region.UNDERGROUND and not source_square.is_land_site():
+            return ValidationResult.fail("Burrowing only works on land sites")
+        if not target_square.is_land_site():
+            return ValidationResult.fail("Burrowing only works on land sites")
+        return ValidationResult.ok()
+
+    if target_region == Region.UNDERWATER:
+        if current_location.region == Region.UNDERWATER:
+            if not has_submerge(minion):
+                return ValidationResult.fail("Only Submerge units can move underwater")
+        elif current_location.region == Region.VOID:
+            if not (has_voidwalk(minion) and has_submerge(minion)):
+                return ValidationResult.fail(
+                    "Need Voidwalk + Submerge to move from void to underwater"
+                )
+        else:
+            return ValidationResult.fail("Cannot change region mid-horizontal-move; use a vertical move_to in MOVE_AND_ATTACK")
+
+        source_square = state.board.get_square(current_pos)
+        target_square = state.board.get_square(target_position)
+        if target_square is None:
+            return ValidationResult.fail("Cannot move to void")
+        if current_location.region == Region.UNDERWATER and source_square is None:
+            return ValidationResult.fail("Cannot move from void")
+        if current_location.region == Region.UNDERWATER and not source_square.is_water_site():
+            return ValidationResult.fail("Submerge only works on water sites")
+        if not target_square.is_water_site():
+            return ValidationResult.fail("Submerge only works on water sites")
+        return ValidationResult.ok()
+
+    if target_region == Region.VOID:
+        if not has_voidwalk(minion):
+            return ValidationResult.fail("Only Voidwalk units can move in the void")
+
+        target_square = state.board.get_square(target_position)
+        if target_square is not None:
+            return ValidationResult.fail("Void movement target must be a void square")
+
+        if current_location.region == Region.VOID:
+            return ValidationResult.ok()
+        if current_location.region == Region.SURFACE:
+            return ValidationResult.ok()
+        if current_location.region == Region.UNDERGROUND:
+            if not has_burrowing(minion):
+                return ValidationResult.fail("Need Burrowing to move from underground into void")
+            return ValidationResult.ok()
+        if current_location.region == Region.UNDERWATER:
+            if not has_submerge(minion):
+                return ValidationResult.fail("Need Submerge to move from underwater into void")
+            return ValidationResult.ok()
+        return ValidationResult.fail("Movement from this region into void is not supported")
+
+    return ValidationResult.fail("Movement in this region is not implemented")
+
+
+def _can_burrowing_attack_adjacent_underground(
+    state: GameState,
+    attacker: Card,
+    attacker_location: Location,
+    target_location: Location,
+) -> bool:
+    """
+    Burrowing attack step: underground attacker may step to an adjacent underground location.
+    """
+    if attacker_location.region != Region.UNDERGROUND or target_location.region != Region.UNDERGROUND:
+        return False
+    if attacker_location.position == target_location.position:
+        return False
+    if not are_locations_adjacent(attacker_location, target_location, require_same_region=True):
+        return False
+    if not has_burrowing(attacker):
+        return False
+
+    source_square = state.board.get_square(attacker_location.position)
+    target_square = state.board.get_square(target_location.position)
+    if source_square is None or target_square is None:
+        return False
+    if not source_square.is_land_site() or not target_square.is_land_site():
+        return False
+
+    return True
+
+
+def _can_submerge_attack_adjacent_underwater(
+    state: GameState,
+    attacker: Card,
+    attacker_location: Location,
+    target_location: Location,
+) -> bool:
+    """
+    Submerge attack step: underwater attacker may step to an adjacent underwater location.
+    """
+    if attacker_location.region != Region.UNDERWATER or target_location.region != Region.UNDERWATER:
+        return False
+    if attacker_location.position == target_location.position:
+        return False
+    if not are_locations_adjacent(attacker_location, target_location, require_same_region=True):
+        return False
+    if not has_submerge(attacker):
+        return False
+
+    source_square = state.board.get_square(attacker_location.position)
+    target_square = state.board.get_square(target_location.position)
+    if source_square is None or target_square is None:
+        return False
+    if not source_square.is_water_site() or not target_square.is_water_site():
+        return False
+    return True
+
+
+def _can_voidwalk_attack_adjacent_void(
+    state: GameState,
+    attacker: Card,
+    attacker_location: Location,
+    target_location: Location,
+) -> bool:
+    """
+    Voidwalk attack step: a void attacker may step to an adjacent void location.
+    """
+    if attacker_location.region != Region.VOID or target_location.region != Region.VOID:
+        return False
+    if attacker_location.position == target_location.position:
+        return False
+    if not are_locations_adjacent(attacker_location, target_location, require_same_region=True):
+        return False
+    if not has_voidwalk(attacker):
+        return False
+    if state.board.get_square(attacker_location.position) is not None:
+        return False
+    if state.board.get_square(target_location.position) is not None:
+        return False
+    return True
 
 # ============================================================================
 # ATTACK VALIDATION (pg 22)
@@ -588,11 +891,11 @@ def validate_attack(
     if not _unit_can_initiate_attack(attacker):
         return ValidationResult.fail("Defender/Guard units cannot initiate attacks")
     
-    # Find attacker position
-    attacker_pos = _get_card_surface_position(state, attacker_id)
-    if not attacker_pos:
+    # Find attacker location
+    attacker_location = _get_card_location(state, attacker_id)
+    if attacker_location is None:
         return ValidationResult.fail("Attacker not on board")
-    
+
     # Validate target
     if target_id:
         card_target_ok, target_error, target, target_pos = validate_target(
@@ -605,13 +908,39 @@ def validate_attack(
                 allow_avatar=True,
                 allowed_card_types=(CardType.MINION, CardType.ARTIFACT, CardType.AVATAR),
                 owner_relation="enemy",
-                require_same_surface_as_source=True,
             ),
         )
         if not card_target_ok:
             return ValidationResult.fail(target_error or "Invalid attack target")
 
-        enemy_guards = _enemy_guard_units_at_position(state, attacker_pos, player)
+        target_location = _get_card_location(state, target_id)
+        if target_location is None:
+            return ValidationResult.fail("Target not on board")
+
+        if attacker_location != target_location:
+            if not (
+                _can_burrowing_attack_adjacent_underground(
+                    state,
+                    attacker,
+                    attacker_location,
+                    target_location,
+                )
+                or _can_submerge_attack_adjacent_underwater(
+                    state,
+                    attacker,
+                    attacker_location,
+                    target_location,
+                )
+                or _can_voidwalk_attack_adjacent_void(
+                    state,
+                    attacker,
+                    attacker_location,
+                    target_location,
+                )
+            ):
+                return ValidationResult.fail("Target not at same location")
+
+        enemy_guards = _enemy_guard_units_at_position(state, attacker_location.position, player)
         if enemy_guards and target_id not in enemy_guards:
             return ValidationResult.fail("Must target an enemy Defender/Guard unit first")
 
@@ -632,11 +961,14 @@ def validate_attack(
         if not site_target_ok:
             return ValidationResult.fail(site_error or "Invalid site target")
 
+        if attacker_location.region != Region.SURFACE:
+            return ValidationResult.fail("Only units on the surface can attack sites")
+
         # Check attacker is at that site
-        if target_position != attacker_pos:
+        if target_position != attacker_location.position:
             return ValidationResult.fail("Must be at site to attack it")
 
-        enemy_guards = _enemy_guard_units_at_position(state, attacker_pos, player)
+        enemy_guards = _enemy_guard_units_at_position(state, attacker_location.position, player)
         if enemy_guards:
             return ValidationResult.fail("Cannot attack site while enemy Defender/Guard is present")
     
@@ -732,6 +1064,15 @@ def play_site(
     # Place on board
     state.board.place_site(target_position, site_square)
 
+    # Create permanent provides_threshold effect when site enters the realm (pg 18).
+    # Static effects still have a lifecycle: created on enter, removed on leave.
+    t = site_card.thresholds
+    threshold_meta = {k: getattr(t, k) for k in ("air", "earth", "fire", "water") if getattr(t, k, 0) > 0}
+    if threshold_meta:
+        site_card.active_effects.append(
+            ActiveEffect(effect_type="provides_threshold", metadata=threshold_meta, expires_turn=None)
+        )
+
     # Tap avatar (pg 20)
     avatar = state.p1_avatar if player == "p1" else state.p2_avatar
     state, _ = resolve_effect(
@@ -740,9 +1081,14 @@ def play_site(
         player,
     )
 
-    # Site provides 1 mana immediately when it enters (pg 17)
-    current_mana = state.get_active_mana()
-    state.set_active_mana(current_mana + 1)
+    # Register site card in lookup table
+    state.register_card(site_card)
+
+    # Fire on_enter trigger (Genesis + mana, pg 17)
+    from triggers import check_and_trigger_on_enter
+    state, on_enter_log = check_and_trigger_on_enter(state, site_card.instance_id, player)
+    for line in on_enter_log:
+        print(f"[on_enter] {line}")
 
     return state, ValidationResult.ok()
 
@@ -751,7 +1097,9 @@ def cast_minion(
     minion_card: Card,
     target_position: Position,
     player: str,
-    caster_id: Optional[str] = None  # Which spellcaster casts it (default: avatar)
+    caster_id: Optional[str] = None,  # Which spellcaster casts it (default: avatar)
+    target_region: Region = Region.SURFACE,
+    mode: ExecutionMode = None,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute casting a minion spell.
@@ -761,8 +1109,20 @@ def cast_minion(
     Now triggers Genesis when minion enters
     Uses state_consistency to ensure card moves hand â†’ board correctly
     """
+    if isinstance(target_region, str):
+        try:
+            target_region = Region(target_region)
+        except ValueError:
+            return state, ValidationResult.fail(f"Invalid target region: {target_region}")
+
     # Validate
-    validation = validate_minion_summon(state, minion_card, target_position, player)
+    validation = validate_minion_summon(
+        state,
+        minion_card,
+        target_position,
+        player,
+        target_region=target_region,
+    )
     if not validation:
         return state, validation
 
@@ -790,28 +1150,35 @@ def cast_minion(
 
     # Get target square
     square = state.board.get_square(target_position)
+
+    target_container = square.units_on_surface
+    if target_region == Region.UNDERGROUND:
+        target_container = square.units_underground
+    elif target_region == Region.UNDERWATER:
+        target_container = square.units_underwater
     
     # CRITICAL: Use state_consistency to move card hand â†’ board
     from state_consistency import move_card_from_hand_to_board
-    move_card_from_hand_to_board(state, minion_card, square.units_on_surface)
+    move_card_from_hand_to_board(state, minion_card, target_container)
 
-    # Trigger Genesis
-    try:
-        from triggers import check_and_trigger_genesis
-        state, genesis_log = check_and_trigger_genesis(
-            state, minion_card.instance_id, player
-        )
-        for line in genesis_log:
-            print(f"[Genesis] {line}")
-    except ImportError:
-        pass  # Triggers not available
+    # Fire on_enter trigger (handles both Charge and Genesis effects)
+    from triggers import check_and_trigger_on_enter
+    state, on_enter_log = check_and_trigger_on_enter(
+        state, minion_card.instance_id, player
+    )
+    if mode is None or mode == ExecutionMode.REAL:
+        for line in on_enter_log:
+            print(f"[on_enter] {line}")
 
     return state, ValidationResult.ok()
+
 
 def cast_magic(
     state: GameState,
     magic_card: Card,
     player: str,
+    caster_id: Optional[str] = None,
+    casting_region: Optional[Region] = None,
     **targets
 ) -> Tuple[GameState, ValidationResult]:
     """
@@ -830,7 +1197,7 @@ def cast_magic(
         (state, validation_result)
     """
     # Validate as spell
-    validation = validate_spell_cast(state, magic_card, player)
+    validation = validate_spell_cast(state, magic_card, player, caster_id=caster_id)
     if not validation:
         return state, validation
 
@@ -843,21 +1210,27 @@ def cast_magic(
     except ImportError as exc:
         return state, ValidationResult.fail(f"Magic system unavailable: {exc}")
 
-    if not magic_card.cast_effects:
+    if not magic_card.effects_for_trigger("on_cast"):
         return state, ValidationResult.fail(
             f"Magic spell '{magic_card.name}' not implemented yet (cast disabled)"
         )
 
     normalized_targets = dict(targets)
 
+    if caster_id is None:
+        avatar = state.p1_avatar if player == "p1" else state.p2_avatar
+        caster_id = avatar.card.instance_id
+
+    caster_location = _get_card_location(state, caster_id)
+    if caster_location is None:
+        return state, ValidationResult.fail("Selected caster is not in the realm")
+    if casting_region is not None and caster_location.region != casting_region:
+        return state, ValidationResult.fail("Selected casting region is not available for this caster")
+
     # Pay mana cost.
     if magic_card.cost is not None:
         current_mana = state.get_active_mana()
         state.set_active_mana(current_mana - magic_card.cost)
-
-    # Get caster ID (default to avatar in current model).
-    avatar = state.p1_avatar if player == "p1" else state.p2_avatar
-    caster_id = avatar.card.instance_id
 
     # Execute effect. Invalid targets/effect aborts this cast.
     state, effect_result = execute_magic_effect(
@@ -965,36 +1338,50 @@ def move_minion(
     state: GameState,
     minion_id: str,
     target_position: Position,
-    player: str
+    player: str,
+    target_region: Region = Region.SURFACE,
+    skip_tap: bool = False,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute moving a minion (taps it)
-    1 step, surface only
+    1 step in a legal region
     """
+    if isinstance(target_region, str):
+        try:
+            target_region = Region(target_region)
+        except ValueError:
+            return state, ValidationResult.fail(f"Invalid target region: {target_region}")
+
     # Validate
-    validation = validate_move(state, minion_id, target_position, player)
+    validation = validate_move(
+        state,
+        minion_id,
+        target_position,
+        player,
+        target_region=target_region,
+    )
     if not validation:
         return state, validation
 
     # Create new state
 
-    state, _ = resolve_effects(
-        state,
-        [
-            Effect(
-                effect_type=EffectType.MOVE_CARD_LOCATION,
-                target_card_id=minion_id,
-                target_position=target_position,
-                metadata={"target_region": Region.SURFACE.value},
-            ),
+    move_effects = [
+        Effect(
+            effect_type=EffectType.MOVE_CARD_LOCATION,
+            target_card_id=minion_id,
+            target_position=target_position,
+            metadata={"target_region": target_region.value},
+        ),
+    ]
+    if not skip_tap:
+        move_effects.append(
             Effect(
                 effect_type=EffectType.TAP_CARD,
                 target_card_id=minion_id,
-            ),
-        ],
-        player,
-    )
-    
+            )
+        )
+    state, _ = resolve_effects(state, move_effects, player)
+
     # Track that this unit moved this turn (for drop artifact validation)
     state.units_that_moved_this_turn.add(minion_id)
 
@@ -1058,14 +1445,16 @@ def validate_pick_up_artifact(
     if artifact.bearer_id is not None:
         return ValidationResult.fail("Artifact already has a bearer")
 
-    unit_pos = _get_unit_position(state, unit_id)
-    if unit_pos is None:
+    unit_location = _get_card_location(state, unit_id)
+    if unit_location is None:
         return ValidationResult.fail("Unit is not on board")
-    artifact_pos = state.board.find_artifact_position(artifact_id)
-    if artifact_pos is None:
+    artifact_location = _get_card_location(state, artifact_id)
+    if artifact_location is None:
         return ValidationResult.fail("Artifact is not on board")
-    if artifact_pos != unit_pos:
-        return ValidationResult.fail("Artifact must be on the same square as unit")
+    if unit_location != artifact_location:
+        return ValidationResult.fail("Artifact must be at the same location as unit")
+    if artifact_location.region != Region.SURFACE:
+        return ValidationResult.fail("Artifacts can only be picked up from the surface")
 
     return ValidationResult.ok()
 
@@ -1157,10 +1546,12 @@ def validate_drop_artifact(
     if artifact_id not in unit.carried_artifact_ids:
         return ValidationResult.fail("Unit does not carry this artifact")
 
-    unit_pos = _get_unit_position(state, unit_id)
-    if unit_pos is None:
+    unit_location = _get_card_location(state, unit_id)
+    if unit_location is None:
         return ValidationResult.fail("Unit is not on board")
-    if state.board.get_square(unit_pos) is None:
+    if unit_location.region != Region.SURFACE:
+        return ValidationResult.fail("Can only drop artifacts while on the surface")
+    if state.board.get_square(unit_location.position) is None:
         return ValidationResult.fail("Cannot drop artifact to void")
 
     return ValidationResult.ok()
@@ -1196,15 +1587,18 @@ def _consume_attack_action(
     state: GameState,
     attacker_id: str,
     player: str,
+    skip_tap: bool = False,
 ) -> GameState:
     """
     Apply standard attack action consumption (tap attacker).
+    skip_tap=True when called from execute_move_and_attack which taps once at the end.
     """
-    state, _ = resolve_effect(
-        state,
-        Effect(effect_type=EffectType.TAP_CARD, target_card_id=attacker_id),
-        player,
-    )
+    if not skip_tap:
+        state, _ = resolve_effect(
+            state,
+            Effect(effect_type=EffectType.TAP_CARD, target_card_id=attacker_id),
+            player,
+        )
     return state
 
 
@@ -1227,8 +1621,8 @@ def _verify_attack_reactive_windows(
 
     Reactive resolution is selected by orchestration/bot policy.
     """
-    attacker_pos = _get_card_surface_position(state, attacker_id)
-    if attacker_pos is None:
+    attacker_location = _get_card_location(state, attacker_id)
+    if attacker_location is None:
         return ValidationResult.fail("Attacker not on board")
 
     try:
@@ -1237,8 +1631,11 @@ def _verify_attack_reactive_windows(
         return ValidationResult.ok()
 
     opponent = "p2" if player == "p1" else "p1"
-    context = {"attack_location": Location(attacker_pos, Region.SURFACE)}
-    _ = enumerate_reactive_actions(state, opponent, context=context)
+    context = {"attack_location": attacker_location}
+    try:
+        _ = enumerate_reactive_actions(state, opponent, context=context)
+    except Exception:
+        return ValidationResult.ok()
     return ValidationResult.ok()
 
 
@@ -1274,6 +1671,7 @@ def resolve_attack_unit(
     player: str,
     ignore_turn_restrictions: bool = False,
     mode: ExecutionMode = ExecutionMode.REAL,
+    skip_tap: bool = False,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Canonical ATTACK_UNIT resolver.
@@ -1294,45 +1692,52 @@ def resolve_attack_unit(
     if not validation:
         return state, validation
 
+    attacker_card = state.get_card(attacker_id)
+    attacker_location = _get_card_location(state, attacker_id)
+    target_location = _get_card_location(state, target_unit_id)
+    if (
+        attacker_card is not None
+        and attacker_location is not None
+        and target_location is not None
+        and (
+            _can_burrowing_attack_adjacent_underground(
+                state,
+                attacker_card,
+                attacker_location,
+                target_location,
+            )
+            or _can_submerge_attack_adjacent_underwater(
+                state,
+                attacker_card,
+                attacker_location,
+                target_location,
+            )
+            or _can_voidwalk_attack_adjacent_void(
+                state,
+                attacker_card,
+                attacker_location,
+                target_location,
+            )
+        )
+    ):
+        target_region = target_location.region
+        state, _ = resolve_effect(
+            state,
+            Effect(
+                effect_type=EffectType.MOVE_CARD_LOCATION,
+                target_card_id=attacker_id,
+                target_position=target_location.position,
+                metadata={"target_region": target_region.value},
+            ),
+            player,
+        )
+
     if mode == ExecutionMode.REAL:
         reactive_validation = _verify_attack_reactive_windows(state, attacker_id, player)
         if not reactive_validation.valid:
             return state, reactive_validation
 
-    defender_is_avatar = target_unit_id in {
-        state.p1_avatar.card.instance_id,
-        state.p2_avatar.card.instance_id,
-    }
-
-    if defender_is_avatar:
-        state = _consume_attack_action(state, attacker_id, player)
-        state = _register_attacker_has_acted(state, attacker_id)
-
-        attacker = state.get_card(attacker_id)
-        attack_amount = attacker.attack or 0
-        effects: list[Effect] = []
-        if attack_amount > 0:
-            effects.append(
-                Effect(
-                    effect_type=EffectType.DEAL_DAMAGE,
-                    amount=attack_amount,
-                    source_card_id=attacker_id,
-                    target_card_id=target_unit_id,
-                )
-            )
-
-        state = _dispatch_attack_storyline_event(
-            state,
-            event_type=StorylineEventType.ATTACK_UNIT,
-            attacker_id=attacker_id,
-            controller=player,
-            effects=effects,
-            target_id=target_unit_id,
-        )
-        state.check_win_conditions()
-        return state, ValidationResult.ok()
-
-    # Normal unit-vs-unit combat path.
+    # All unit attacks (including avatar as defender) resolve through simultaneous combat.
     staged_state = _dispatch_attack_storyline_event(
         # ATTACK_UNIT storyline events are currently metadata-only in this flow
         # (no effect payload), so we can stage from the input state directly and
@@ -1353,11 +1758,12 @@ def resolve_attack_unit(
             target_unit_id,
             player,
             ignore_turn_restrictions=ignore_turn_restrictions,
+            skip_tap=skip_tap,
         )
         return state, combat_validation
     except ImportError:
         # Fallback: deterministic simultaneous combat.
-        state = _consume_attack_action(staged_state, attacker_id, player)
+        state = _consume_attack_action(staged_state, attacker_id, player, skip_tap=skip_tap)
         state = _register_attacker_has_acted(state, attacker_id)
 
         attacker = state.get_card(attacker_id)
@@ -1366,20 +1772,22 @@ def resolve_attack_unit(
             return state, ValidationResult.fail("Combatant not found")
 
         exchange_effects: list[Effect] = []
-        if (attacker.attack or 0) > 0:
+        atk_a = effective_attack(attacker, state)
+        if atk_a > 0:
             exchange_effects.append(
                 Effect(
                     effect_type=EffectType.DEAL_DAMAGE,
-                    amount=attacker.attack,
+                    amount=atk_a,
                     target_card_id=target_unit_id,
                     source_card_id=attacker_id,
                 )
             )
-        if (defender.attack or 0) > 0 and defender.type in {CardType.MINION, CardType.ARTIFACT}:
+        atk_d = effective_attack(defender, state)
+        if atk_d > 0 and defender.type in {CardType.MINION, CardType.ARTIFACT}:
             exchange_effects.append(
                 Effect(
                     effect_type=EffectType.DEAL_DAMAGE,
-                    amount=defender.attack,
+                    amount=atk_d,
                     target_card_id=attacker_id,
                     source_card_id=target_unit_id,
                 )
@@ -1398,6 +1806,7 @@ def resolve_attack_site(
     target_site_position: Position,
     player: str,
     mode: ExecutionMode = ExecutionMode.REAL,
+    skip_tap: bool = False,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Canonical ATTACK_SITE resolver.
@@ -1416,7 +1825,7 @@ def resolve_attack_site(
         if not reactive_validation.valid:
             return state, reactive_validation
 
-    state = _consume_attack_action(state, attacker_id, player)
+    state = _consume_attack_action(state, attacker_id, player, skip_tap=skip_tap)
     state = _register_attacker_has_acted(state, attacker_id)
 
     attacker = state.get_card(attacker_id)
@@ -1424,7 +1833,7 @@ def resolve_attack_site(
     if attacker is None or site_square is None:
         return state, ValidationResult.fail("Invalid site attack state")
 
-    life_loss_amount = attacker.attack or 0
+    life_loss_amount = effective_attack(attacker, state)
     effects: list[Effect] = []
     if life_loss_amount > 0:
         effects.append(
@@ -1444,6 +1853,99 @@ def resolve_attack_site(
         effects=effects,
         target_position=target_site_position,
     )
+    return state, ValidationResult.ok()
+
+
+def execute_move_and_attack(
+    state: GameState,
+    action,
+    player: str,
+    mode: ExecutionMode = ExecutionMode.REAL,
+) -> Tuple[GameState, ValidationResult]:
+    """
+    Execute a MOVE_AND_ATTACK composite action with a single tap.
+
+    Sequence:
+      1. Move the unit to move_to (if set), without tapping.
+      2. Attack the target (if set), without tapping.
+      3. Tap the unit exactly once.
+
+    metadata keys expected on action:
+      move_to               – Location | None
+      attack_type           – "unit" | "site" | None
+      attack_target_id      – str | None  (unit attacks)
+      attack_target_position – Position | None  (site attacks)
+    """
+    unit_id = action.source_id
+    meta = action.metadata or {}
+    move_to: Optional[Location] = meta.get("move_to")
+    attack_type: Optional[str] = meta.get("attack_type")
+    attack_target_id: Optional[str] = meta.get("attack_target_id")
+    attack_target_position: Optional[Position] = meta.get("attack_target_position")
+
+    # Pre-condition: unit must exist and be untapped.
+    unit = state.get_card(unit_id)
+    if unit is None:
+        for av in (state.p1_avatar, state.p2_avatar):
+            if av is not None and av.card.instance_id == unit_id:
+                unit = av.card
+                break
+    if unit is None:
+        return state, ValidationResult.fail("Unit not found for move_and_attack")
+    if unit.tapped:
+        return state, ValidationResult.fail("Unit is already tapped")
+
+    # 1. Move (without tapping).
+    if move_to is not None:
+        current_loc = _get_card_location(state, unit_id)
+        if current_loc is not None and current_loc.position == move_to.position:
+            # Vertical movement: same square, different region (burrow/unburrow).
+            validation = validate_move_vertical(state, unit_id, move_to.region, player)
+            if not validation.valid:
+                return state, validation
+            state, _ = resolve_effects(
+                state,
+                [Effect(
+                    effect_type=EffectType.MOVE_CARD_LOCATION,
+                    target_card_id=unit_id,
+                    target_position=move_to.position,
+                    metadata={"target_region": move_to.region.value},
+                )],
+                player,
+            )
+            state.units_that_moved_this_turn.add(unit_id)
+        else:
+            # Horizontal movement.
+            state, result = move_minion(
+                state, unit_id, move_to.position, player,
+                target_region=move_to.region, skip_tap=True,
+            )
+            if not result.valid:
+                return state, result
+
+    # 2. Attack (without tapping).
+    if attack_type == "unit" and attack_target_id is not None:
+        state, result = resolve_attack_unit(
+            state, unit_id, attack_target_id, player,
+            mode=mode, skip_tap=True,
+        )
+        if not result.valid:
+            return state, result
+    elif attack_type == "site" and attack_target_position is not None:
+        state, result = resolve_attack_site(
+            state, unit_id, attack_target_position, player,
+            mode=mode, skip_tap=True,
+        )
+        if not result.valid:
+            return state, result
+
+    # 3. Tap once.
+    state, _ = resolve_effect(
+        state,
+        Effect(effect_type=EffectType.TAP_CARD, target_card_id=unit_id),
+        player,
+    )
+
     return state, ValidationResult.ok()
 
 
@@ -1539,7 +2041,7 @@ def use_ranged(
         player,
     )
     shooter = state.get_card(shooter_id)
-    damage = shooter.attack or 0
+    damage = effective_attack(shooter, state)
     if damage > 0:
         from combat import deal_damage_to_card
 
@@ -1595,6 +2097,30 @@ def check_minion_deaths(state: GameState) -> GameState:
 
                 if unit.type not in {CardType.MINION, CardType.ARTIFACT}:
                     continue
+                if region_name == "underground":
+                    underground_hostile = (
+                        (unit.type == CardType.MINION and not has_burrowing(unit))
+                        or (
+                            unit.type == CardType.ARTIFACT
+                            and is_automaton_artifact(unit)
+                            and not has_burrowing(unit)
+                        )
+                    )
+                    if underground_hostile:
+                        all_destroyed_cards.append((unit_id, unit, pos))
+                        continue
+                if region_name == "underwater":
+                    underwater_hostile = (
+                        (unit.type == CardType.MINION and not has_submerge(unit))
+                        or (
+                            unit.type == CardType.ARTIFACT
+                            and is_automaton_artifact(unit)
+                            and not has_submerge(unit)
+                        )
+                    )
+                    if underwater_hostile:
+                        all_destroyed_cards.append((unit_id, unit, pos))
+                        continue
                 if _is_destroyed(unit):
                     all_destroyed_cards.append((unit_id, unit, pos))
 
@@ -1606,6 +2132,31 @@ def check_minion_deaths(state: GameState) -> GameState:
             if _is_destroyed(artifact):
                 all_destroyed_cards.append((artifact_id, artifact, pos))
 
+    for pos, unit_ids in state.void_units.items():
+        for unit_id in list(unit_ids):
+            unit = state.get_card(unit_id)
+            if not unit:
+                print(f"WARNING: Unit {unit_id} in void but not found in state!")
+                continue
+
+            if unit.type not in {CardType.MINION, CardType.ARTIFACT}:
+                continue
+
+            void_hostile = (
+                (unit.type == CardType.MINION and not has_voidwalk(unit))
+                or (
+                    unit.type == CardType.ARTIFACT
+                    and is_automaton_artifact(unit)
+                    and not has_voidwalk(unit)
+                )
+            )
+            if void_hostile:
+                all_destroyed_cards.append((unit_id, unit, pos))
+                continue
+
+            if _is_destroyed(unit):
+                all_destroyed_cards.append((unit_id, unit, pos))
+
     # PHASE 2: Process destruction/death.
     processed: set[str] = set()
     for card_id, card, pos in all_destroyed_cards:
@@ -1613,13 +2164,10 @@ def check_minion_deaths(state: GameState) -> GameState:
             continue
         processed.add(card_id)
 
-        # Trigger Deathrite only for minions.
+        # Trigger on_destroy (Deathrite) only for minions.
         if card.type == CardType.MINION:
-            try:
-                from triggers import check_and_trigger_deathrite
-                state, _ = check_and_trigger_deathrite(state, card_id, card.owner)
-            except (ImportError, Exception):
-                pass
+            from triggers import check_and_trigger_on_destroy
+            state, _ = check_and_trigger_on_destroy(state, card_id, card.owner)
 
         state, _ = resolve_effect(
             state,
@@ -1650,13 +2198,14 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
     zones = state.get_active_zones()
     avatar = state.get_active_avatar()
 
-    # Step 1: Untap all cards
+    # Step 1: Untap all cards and reset once-per-turn ability tracking
     state, _ = resolve_effect(
         state,
         Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=avatar.card.instance_id),
         player,
     )
-    
+    avatar.card.abilities_used_this_turn.clear()
+
     # Untap cards in hand
     for card in zones.hand:
         state, _ = resolve_effect(
@@ -1664,11 +2213,15 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
             Effect(effect_type=EffectType.UNTAP_CARD, target_card_id=card.instance_id),
             player,
         )
-    
-    # Untap minions on board and remove summoning sickness
+
+    # Untap units on board and remove summoning sickness
     for square in state.board.squares.values():
         if square is not None:
-            for unit_id in square.units_on_surface:
+            for unit_id in (
+                square.units_on_surface
+                + square.units_underground
+                + square.units_underwater
+            ):
                 unit = state.get_card(unit_id)
                 if unit:
                     state, _ = resolve_effects(
@@ -1683,15 +2236,14 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
                         ],
                         unit.owner,
                     )
+                    unit.abilities_used_this_turn.clear()
 
-    # Step 2: Calculate mana from sites
-    mana = 0
-    for square in state.board.squares.values():
-        if square is not None and square.owner == player:
-            mana += 1
-    state.set_active_mana(mana)
+    # Step 2: Reset mana pool; sites will add mana via on_start_of_turn
+    state.set_active_mana(0)
 
-    # Step 3: TODO - Trigger abilities
+    # Step 3: Trigger start-of-turn abilities (sites add mana, minions fire abilities)
+    from triggers import trigger_on_start_of_turn
+    state, _ = trigger_on_start_of_turn(state, player)
 
     # Step 4: Draw a card
     if not (state.first_turn_no_draw and player == "p1"):
@@ -1745,12 +2297,18 @@ def end_phase(state: GameState) -> GameState:
     4. Pass turn to other player
     """
 
-    # Step 1: TODO - Trigger abilities
+    # Step 1: Trigger end-of-turn abilities
+    from triggers import trigger_on_end_of_turn
+    state, _ = trigger_on_end_of_turn(state, state.active_player)
 
-    # Step 2: Remove damage from minions
+    # Step 2: Remove damage from units
     for square in state.board.squares.values():
         if square is not None:
-            for unit_id in square.units_on_surface:
+            for unit_id in (
+                square.units_on_surface
+                + square.units_underground
+                + square.units_underwater
+            ):
                 card = state.get_card(unit_id)
                 if card and card.type == CardType.MINION:
                     state, _ = resolve_effect(

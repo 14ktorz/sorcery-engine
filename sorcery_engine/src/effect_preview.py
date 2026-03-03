@@ -10,9 +10,8 @@ from __future__ import annotations
 from typing import List
 
 from action_types import Action, ActionType
-from effects import Effect, EffectType
-from models import GameState
-from storyline_genesis_effects import get_genesis_effects_for_card
+from effects import Effect, EffectType, _SPEC_TYPE_MAP
+from models import GameState, effective_attack
 from actions import get_ranged_hit_target_id
 from abilities import get_ranged_value
 
@@ -27,7 +26,7 @@ def _predict_attack_unit_effects(state: GameState, action: Action) -> List[Effec
     if attacker is None:
         return []
 
-    attack_value = attacker.attack or 0
+    attack_value = effective_attack(attacker, state)
     if attack_value <= 0:
         return []
 
@@ -41,7 +40,7 @@ def _predict_attack_unit_effects(state: GameState, action: Action) -> List[Effec
 
     defender = state.get_card(defender_id)
     if defender is not None:
-        defender_attack = defender.attack or 0
+        defender_attack = effective_attack(defender, state)
         if defender_attack > 0:
             effects.append(
                 Effect(
@@ -61,7 +60,7 @@ def _predict_attack_site_effects(state: GameState, action: Action) -> List[Effec
     if attacker is None:
         return []
 
-    attack_value = attacker.attack or 0
+    attack_value = effective_attack(attacker, state)
     if attack_value <= 0:
         return []
 
@@ -79,9 +78,21 @@ def _predict_attack_site_effects(state: GameState, action: Action) -> List[Effec
 
 
 def _predict_cast_minion_effects(action: Action) -> List[Effect]:
+    """Return Effect objects predicted from on_enter triggered_effects (preview only)."""
     if action.source_card is None:
         return []
-    return get_genesis_effects_for_card(action.source_card)
+    results: List[Effect] = []
+    for spec in action.source_card.effects_for_trigger("on_enter"):
+        etype = _SPEC_TYPE_MAP.get(spec.get("type", ""))
+        if etype is None:
+            continue
+        results.append(Effect(
+            effect_type=etype,
+            count=spec.get("count", 1),
+            amount=spec.get("amount"),
+            target_player=spec.get("target", "controller"),
+        ))
+    return results
 
 
 def _predict_use_ranged_effects(state: GameState, action: Action) -> List[Effect]:
@@ -103,7 +114,7 @@ def _predict_use_ranged_effects(state: GameState, action: Action) -> List[Effect
     if hit_target_id is None:
         return []
 
-    damage = shooter.attack or 0
+    damage = effective_attack(shooter, state)
     if damage <= 0:
         return []
 
@@ -118,21 +129,27 @@ def _predict_use_ranged_effects(state: GameState, action: Action) -> List[Effect
 
 
 def _predict_cast_magic_effects(action: Action) -> List[Effect]:
+    """Derive preview effects data-driven from on_cast triggered_effects — no card-name checks."""
     if action.source_card is None:
         return []
 
-    spell_name = action.source_card.name
     target_id = action.target_id
-    if target_id is None:
-        return []
-
-    if spell_name == "Zap!":
-        return [Effect(effect_type=EffectType.DEAL_DAMAGE, amount=1, target_card_id=target_id)]
-    if spell_name == "Trial by Fire":
-        return [Effect(effect_type=EffectType.DEAL_DAMAGE, amount=3, target_card_id=target_id)]
-    if spell_name == "Immolation":
-        return [Effect(effect_type=EffectType.DEAL_DAMAGE, amount=7, target_card_id=target_id)]
-    return []
+    results: List[Effect] = []
+    for spec in action.source_card.effects_for_trigger("on_cast"):
+        etype = _SPEC_TYPE_MAP.get(spec.get("type", ""))
+        if etype is None:
+            continue
+        target = spec.get("target", "controller")
+        resolved_card_id = target_id if target in {"chosen_unit", "chosen_card", "chosen_artifact"} else None
+        resolved_player = target if target in {"controller", "opponent"} else None
+        results.append(Effect(
+            effect_type=etype,
+            amount=spec.get("amount"),
+            count=spec.get("count", 1),
+            target_card_id=resolved_card_id,
+            target_player=resolved_player,
+        ))
+    return results
 
 
 def predict_effects(action: Action, state: GameState) -> List[Effect]:
@@ -140,12 +157,24 @@ def predict_effects(action: Action, state: GameState) -> List[Effect]:
     Predict effects for an action without executing the action.
 
     Current supported previews:
-    - attack_unit (basic damage preview)
+    - move_and_attack with attack_type="unit" (basic damage preview)
     - attack_site (life-loss preview)
     - cast_minion (structured migrated Genesis effects only)
     """
-    if action.type == ActionType.ATTACK_UNIT:
-        return _predict_attack_unit_effects(state, action)
+    if action.type == ActionType.MOVE_AND_ATTACK:
+        meta = action.metadata or {}
+        attack_type = meta.get("attack_type")
+        if attack_type == "unit":
+            # Build a synthetic action view for the helper
+            target_id = meta.get("attack_target_id")
+            import dataclasses
+            proxy = dataclasses.replace(
+                action,
+                source_id=action.source_id,
+                target_id=target_id,
+            )
+            return _predict_attack_unit_effects(state, proxy)
+        return []
     if action.type == ActionType.ATTACK_SITE:
         return _predict_attack_site_effects(state, action)
     if action.type == ActionType.CAST_MINION:

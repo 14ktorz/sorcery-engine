@@ -22,7 +22,7 @@ from action_types import (
     Action,
     ActionType,
     make_play_site_action,
-    make_move_action,
+    make_move_and_attack_action,
     make_pass_action,
 )
 from action_enumeration import (
@@ -112,7 +112,7 @@ def test_action_string_representation():
     assert "play_site" in str(action)
     assert "Forest" in str(action)
 
-    action = make_move_action("p1", "minion1", Location(Position(1, 1), Region.SURFACE))
+    action = make_move_and_attack_action("p1", "minion1", move_to=Location(Position(1, 1), Region.SURFACE))
     assert "move" in str(action)
 
     action = make_pass_action("p1")

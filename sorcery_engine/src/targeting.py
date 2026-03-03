@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Literal, Optional
 
-from models import Card, CardType, GameState, Position
-from setup import get_avatar_starting_position
+from location_helpers import get_card_location
+from models import Card, CardType, GameState, Position, Region
 
 
 class TargetKind(Enum):
@@ -33,19 +33,16 @@ class TargetSpec:
     allowed_card_types: tuple[CardType, ...] = ()
     owner_relation: Optional[Literal["ally", "enemy"]] = None
     require_same_surface_as_source: bool = False
+    require_same_location_as_source: bool = False
+    require_same_region_as_source: bool = False
     site_owner_relation: Optional[Literal["ally", "enemy"]] = None
 
 
 def _surface_position_for_card(state: GameState, card_id: str) -> Optional[Position]:
-    if card_id == state.p1_avatar.card.instance_id:
-        return get_avatar_starting_position("p1")
-    if card_id == state.p2_avatar.card.instance_id:
-        return get_avatar_starting_position("p2")
-
-    unit_pos = state.board.find_minion_position(card_id)
-    if unit_pos is not None:
-        return unit_pos
-    return state.board.find_artifact_position(card_id)
+    location = get_card_location(state, card_id)
+    if location is None or location.region != Region.SURFACE:
+        return None
+    return location.position
 
 
 def resolve_target_card(
@@ -105,19 +102,37 @@ def validate_target(
         if spec.owner_relation == "enemy" and resolved.owner == player:
             return False, "Target must be enemy", None, None
 
-        if spec.require_same_surface_as_source:
+        if (
+            spec.require_same_surface_as_source
+            or spec.require_same_location_as_source
+            or spec.require_same_region_as_source
+        ):
             if source_id is None:
                 return False, "Missing source for target validation", None, None
-            source_pos = _surface_position_for_card(state, source_id)
-            target_pos = _surface_position_for_card(state, target.card_id)
-            if source_pos is None:
+            source_location = get_card_location(state, source_id)
+            target_location = get_card_location(state, target.card_id)
+            if source_location is None:
                 return False, "Source not on board", None, None
-            if target_pos is None:
+            if target_location is None:
                 return False, "Target not on board", None, None
-            if source_pos != target_pos:
+
+            if spec.require_same_surface_as_source:
+                if (
+                    source_location.region != Region.SURFACE
+                    or target_location.region != Region.SURFACE
+                    or source_location.position != target_location.position
+                ):
+                    return False, "Target not at same surface location", None, None
+
+            if spec.require_same_location_as_source and source_location != target_location:
                 return False, "Target not at same location", None, None
 
-        return True, None, resolved, _surface_position_for_card(state, target.card_id)
+            if spec.require_same_region_as_source and source_location.region != target_location.region:
+                return False, "Target not in same region as source", None, None
+
+        target_location = get_card_location(state, target.card_id)
+        target_pos = target_location.position if target_location is not None else None
+        return True, None, resolved, target_pos
 
     if spec.kind == TargetKind.SITE_POSITION:
         if target.position is None:

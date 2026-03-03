@@ -44,8 +44,8 @@ def test_basic_setup():
     assert state.phase.value == "start"
     assert len(state.p1_zones.hand) == 6
     assert len(state.p2_zones.hand) == 6
-    assert state.p1_avatar.life == 30
-    assert state.p2_avatar.life == 30
+    assert state.p1_avatar.life == 20
+    assert state.p2_avatar.life == 20
 
     print(f"✓ Turn: {state.turn}")
     print(f"✓ Active player: {state.active_player}")
@@ -129,7 +129,7 @@ def test_cast_minion():
     minion_card = None
     for card in state.p1_zones.hand:
         if card.type == CardType.MINION:
-            affinity = state.get_elemental_affinity("p1")
+            affinity = state.compute_threshold("p1")
             if (
                 card.cost is not None
                 and card.cost <= state.p1_mana
@@ -145,7 +145,7 @@ def test_cast_minion():
     print(f"Found castable minion: {minion_card.name}")
     print(f"  Cost: {minion_card.cost}, Threshold: {minion_card.thresholds.__dict__}")
     print(f"  Current mana: {state.p1_mana}")
-    print(f"  Current affinity: {state.get_elemental_affinity('p1').__dict__}")
+    print(f"  Current affinity: {state.compute_threshold('p1').__dict__}")
 
     site_pos = setup.get_avatar_starting_position("p1")
     new_state, result = cast_minion(state, minion_card, site_pos, "p1")

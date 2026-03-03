@@ -1,27 +1,53 @@
 """
 Core storyline infrastructure.
 
-This module is intentionally minimal:
-- event modeling
-- event queue processing
-- effect resolution dispatch
+RULEBOOK ALIGNMENT (codex.csv — "Storyline", "New Events Interrupt The Storyline"):
+  - Spells, triggered abilities, and activated abilities use the storyline.
+  - Replacement effects, prevention effects, and ongoing effects do NOT use the
+    storyline — they are applied immediately.
+  - NEW EVENTS INTERRUPT: when a resolving event triggers a new event, the new
+    event is inserted at the FRONT of the remaining queue (not appended to the back).
+    This is LIFO/interrupt for triggered events.
+  - SIMULTANEOUS TRIGGERS: active player adds their events first (in their chosen
+    order), then the inactive player. Because new events interrupt, the inactive
+    player's events resolve first.
+
+Current implementation status:
+  - Basic FIFO queue with deque, ready for interrupt extension.
+  - TODO [INTERRUPT]: execute_effect_specs() must return newly triggered events so
+    they can be prepended to the front of the queue via deque.extendleft().
+  - Simultaneous-trigger ordering is not yet modeled.
 """
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from effects import Effect, resolve_effects
-from models import GameState, Keyword
-from storyline_genesis_effects import get_genesis_effects_for_card
+from effects import Effect, execute_effect_specs
+from models import GameState
 
 
 class StorylineEventType(Enum):
-    GENESIS_ON_ENTER = "genesis_on_enter"
+    ON_ENTER = "on_enter"             # Genesis / Charge: card enters the realm
+    ON_DESTROY = "on_destroy"         # Deathrite: card is destroyed (NOT banish)
+    ON_END_OF_TURN = "on_end_of_turn" # At the end of your turn
+    ON_START_OF_TURN = "on_start_of_turn"  # At the start of your turn
     ATTACK_UNIT = "attack_unit"
     ATTACK_SITE = "attack_site"
+
+
+# Maps event type → card trigger name used in card.triggered_effects
+_EVENT_TRIGGER_MAP: dict[StorylineEventType, str] = {
+    StorylineEventType.ON_ENTER:        "on_enter",
+    StorylineEventType.ON_DESTROY:      "on_destroy",
+    StorylineEventType.ON_END_OF_TURN:  "on_end_of_turn",
+    StorylineEventType.ON_START_OF_TURN: "on_start_of_turn",
+    # ATTACK events may carry card-level triggered_effects in the future;
+    # for now they have no per-card specs to resolve.
+}
 
 
 @dataclass(frozen=True)
@@ -29,33 +55,17 @@ class StorylineEvent:
     event_type: StorylineEventType
     source_card_id: str
     controller: str
+    # Pre-attached effects (used for attack events with computed effects).
+    # ON_ENTER events no longer pre-attach effects — specs are read from
+    # card.triggered_effects at resolution time, keeping the card as the source of truth.
     effects: list[Effect] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-def _attach_effects_to_event(state: GameState, event: StorylineEvent) -> StorylineEvent:
-    source_card = state.get_card(event.source_card_id)
-    if source_card is None:
-        return event
-
-    if event.event_type == StorylineEventType.GENESIS_ON_ENTER:
-        if Keyword.GENESIS not in source_card.keywords:
-            return event
-        effects = get_genesis_effects_for_card(source_card)
-        if effects:
-            return StorylineEvent(
-                event_type=event.event_type,
-                source_card_id=event.source_card_id,
-                controller=event.controller,
-                effects=effects,
-                metadata=event.metadata,
-            )
-    return event
-
-
 def enqueue_storyline_event(event: StorylineEvent) -> list[StorylineEvent]:
     """
-    Minimal queue primitive for storyline integration.
+    Minimal queue primitive. Returns a single-element list for the caller to
+    pass to resolve_storyline_events().
     """
     return [event]
 
@@ -65,42 +75,53 @@ def resolve_storyline_events(
     events: list[StorylineEvent],
 ) -> tuple[GameState, list[str]]:
     """
-    Resolve queued storyline events in FIFO order.
+    Resolve queued storyline events.
+
+    Processing order:
+    - Events are resolved from the front of the queue (FIFO for the initial batch).
+    - TODO [INTERRUPT]: newly triggered events should be prepended to the deque
+      (interrupt), not appended. When execute_effect_specs() gains the ability to
+      return new StorylineEvents, prepend them with:
+          queue.extendleft(reversed(new_events))
     """
-    queue = list(events)
+    queue: deque[StorylineEvent] = deque(events)
     current_state = state
     logs: list[str] = []
 
     while queue:
-        event = queue.pop(0)
+        event = queue.popleft()
         source_card = current_state.get_card(event.source_card_id)
         if source_card is None:
             logs.append(f"TODO: Storyline source card not found: {event.source_card_id}")
             continue
 
-        event = _attach_effects_to_event(current_state, event)
-
+        # --- Resolve pre-attached effects (attack events, future use) ---
         if event.effects:
-            if event.event_type == StorylineEventType.GENESIS_ON_ENTER:
-                logs.append(f"{source_card.name} Genesis trigger")
-            elif event.event_type == StorylineEventType.ATTACK_UNIT:
-                logs.append(f"{source_card.name} attack-unit trigger")
-            elif event.event_type == StorylineEventType.ATTACK_SITE:
-                logs.append(f"{source_card.name} attack-site trigger")
-            current_state, effect_logs = resolve_effects(
-                current_state,
-                event.effects,
-                event.controller,
+            logs.append(f"{source_card.name} {event.event_type.value} trigger")
+            current_state, effect_logs = _resolve_effect_list(
+                current_state, event.effects, event.controller
             )
             logs.extend(effect_logs)
             continue
 
-        if event.event_type == StorylineEventType.GENESIS_ON_ENTER:
-            if Keyword.GENESIS in source_card.keywords and not source_card.genesis_effects:
-                logs.append(f"{source_card.name} Genesis trigger")
-                logs.append("  TODO: genesis_effects not declared for this card.")
+        # --- Resolve triggered effects from card data ---
+        trigger_name = _EVENT_TRIGGER_MAP.get(event.event_type)
+        if trigger_name is not None:
+            specs = source_card.effects_for_trigger(trigger_name)
+            if specs:
+                logs.append(f"{source_card.name} {trigger_name} trigger")
+                current_state, effect_logs = execute_effect_specs(
+                    current_state,
+                    specs,
+                    event.controller,
+                    source_card_id=event.source_card_id,
+                )
+                logs.extend(effect_logs)
+                # TODO [INTERRUPT]: if execute_effect_specs returns new events,
+                # prepend them: queue.extendleft(reversed(new_events))
             continue
 
+        # --- Attack / other events with no per-card specs ---
         if event.event_type in {StorylineEventType.ATTACK_UNIT, StorylineEventType.ATTACK_SITE}:
             logs.append(f"{source_card.name} {event.event_type.value} event")
             continue
@@ -114,7 +135,19 @@ def resolve_storyline_event(
     state: GameState,
     event: StorylineEvent,
 ) -> tuple[GameState, list[str]]:
-    """
-    Backward-compatible single-event helper.
-    """
+    """Backward-compatible single-event helper."""
     return resolve_storyline_events(state, [event])
+
+
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
+
+def _resolve_effect_list(
+    state: GameState,
+    effects: list[Effect],
+    controller: str,
+) -> tuple[GameState, list[str]]:
+    """Resolve a pre-built list of Effect objects (used by attack event pre-attachment)."""
+    from effects import resolve_effects
+    return resolve_effects(state, effects, controller)

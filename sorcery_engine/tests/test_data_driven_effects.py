@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from models import Card, CardType, Keyword, Rarity, Thresholds, Position, SiteSquare
 from implemented_cards_loader import load_implemented_cards, _convert_card_data_to_instance
 from magic_spells import execute_magic_effect, get_valid_spell_targets
-from triggers import has_genesis, has_deathrite
+from triggers import has_on_enter_effects, has_on_destroy_effects
 from effects import execute_effect_specs
 
 
@@ -45,63 +45,74 @@ def _make_minion(name, owner, instance_id=None, **kwargs):
         cost=kwargs.get("cost", 2),
         thresholds=kwargs.get("thresholds", Thresholds()),
         keywords=kwargs.get("keywords", set()),
+        triggered_effects=kwargs.get("triggered_effects", []),
     )
 
 
 class TestGenesisDataDriven(unittest.TestCase):
-    """Genesis effects are loaded from card.genesis_effects — no text parsing."""
+    """on_enter effects are loaded from card.triggered_effects — no text parsing, no Keyword.GENESIS."""
 
-    def test_apprentice_wizard_has_genesis_keyword(self):
+    def test_apprentice_wizard_has_on_enter_trigger(self):
+        """Apprentice Wizard declares an on_enter trigger in its triggered_effects."""
         card = _load_card("Apprentice Wizard")
-        self.assertIn(Keyword.GENESIS, card.keywords)
+        self.assertTrue(card.has_trigger("on_enter"))
 
-    def test_apprentice_wizard_has_genesis_effects(self):
+    def test_apprentice_wizard_has_on_enter_triggered_effects(self):
         card = _load_card("Apprentice Wizard")
+        on_enter = card.effects_for_trigger("on_enter")
         self.assertEqual(
-            card.genesis_effects,
+            on_enter,
             [{"type": "draw_spell", "count": 1, "target": "controller"}],
         )
 
-    def test_has_genesis_uses_keyword_enum(self):
-        """triggers.has_genesis() uses set membership, not text matching."""
-        with_genesis = _make_minion("X", "p1", keywords={Keyword.GENESIS})
-        without_genesis = _make_minion("Y", "p1", keywords={Keyword.CHARGE})
-        self.assertTrue(has_genesis(with_genesis))
-        self.assertFalse(has_genesis(without_genesis))
+    def test_has_on_enter_effects_uses_triggered_effects(self):
+        """has_on_enter_effects() reads from card.triggered_effects — not keywords or card.text."""
+        with_on_enter = _make_minion("X", "p1", triggered_effects=[
+            {"trigger": "on_enter", "effects": [{"type": "draw_spell", "count": 1, "target": "controller"}]}
+        ])
+        without_on_enter = _make_minion("Y", "p1")
+        self.assertTrue(has_on_enter_effects(with_on_enter))
+        self.assertFalse(has_on_enter_effects(without_on_enter))
 
-    def test_has_deathrite_uses_keyword_enum(self):
-        with_dr = _make_minion("A", "p1", keywords={Keyword.DEATHRITE})
-        without_dr = _make_minion("B", "p1", keywords=set())
-        self.assertTrue(has_deathrite(with_dr))
-        self.assertFalse(has_deathrite(without_dr))
+    def test_has_on_destroy_effects_uses_triggered_effects(self):
+        """has_on_destroy_effects() reads from card.triggered_effects — not keywords."""
+        with_destroy = _make_minion("A", "p1", triggered_effects=[
+            {"trigger": "on_destroy", "effects": [{"type": "draw_spell", "count": 1, "target": "controller"}]}
+        ])
+        without_destroy = _make_minion("B", "p1")
+        self.assertTrue(has_on_destroy_effects(with_destroy))
+        self.assertFalse(has_on_destroy_effects(without_destroy))
 
-    def test_all_genesis_cards_have_genesis_effects(self):
-        """Every card in implemented_cards.json with 'genesis' keyword has genesis_effects."""
+    def test_all_on_enter_cards_have_non_empty_effects(self):
+        """Every card with an on_enter trigger has at least one effect declared."""
         data = load_implemented_cards()
         for cd in data["cards"]:
-            if "genesis" in cd.get("keywords", []):
-                self.assertTrue(
-                    bool(cd.get("genesis_effects")),
-                    f"{cd['name']} has genesis keyword but no genesis_effects",
-                )
+            for te in cd.get("triggered_effects", []):
+                if te.get("trigger") == "on_enter":
+                    self.assertTrue(
+                        len(te.get("effects", [])) > 0,
+                        f"{cd['name']} has on_enter trigger with no effects",
+                    )
 
 
 class TestSpellDataDriven(unittest.TestCase):
-    """Spells execute via cast_effects — no per-card Python functions."""
+    """Spells execute via triggered_effects (on_cast) — no per-card Python functions."""
 
-    def test_every_magic_card_has_cast_effects(self):
+    def test_every_magic_card_has_on_cast_triggered_effects(self):
         data = load_implemented_cards()
         for cd in data["cards"]:
             if cd["type"] == "Magic":
+                on_cast = [
+                    te for te in cd.get("triggered_effects", [])
+                    if te.get("trigger") == "on_cast"
+                ]
                 self.assertTrue(
-                    bool(cd.get("cast_effects")),
-                    f"{cd['name']} missing cast_effects in JSON",
+                    bool(on_cast),
+                    f"{cd['name']} missing on_cast triggered_effects in JSON",
                 )
 
     def test_every_magic_card_has_targeting_info(self):
         data = load_implemented_cards()
-        for cd in data["types"] if "types" in data else []:
-            pass  # not relevant
         for cd in data["cards"]:
             if cd["type"] == "Magic":
                 self.assertTrue(
@@ -109,31 +120,34 @@ class TestSpellDataDriven(unittest.TestCase):
                     f"{cd['name']} missing targeting_info in JSON",
                 )
 
-    def test_zap_cast_effects_schema(self):
+    def test_zap_on_cast_effects_schema(self):
         card = _load_card("Zap!")
-        self.assertEqual(len(card.cast_effects), 1)
-        fx = card.cast_effects[0]
+        fx_list = card.effects_for_trigger("on_cast")
+        self.assertEqual(len(fx_list), 1)
+        fx = fx_list[0]
         self.assertEqual(fx["type"], "deal_damage")
         self.assertEqual(fx["amount"], 1)
         self.assertEqual(fx["target"], "chosen_unit")
 
-    def test_divine_healing_cast_effects_schema(self):
+    def test_divine_healing_on_cast_effects_schema(self):
         card = _load_card("Divine Healing")
-        self.assertEqual(len(card.cast_effects), 1)
-        fx = card.cast_effects[0]
+        fx_list = card.effects_for_trigger("on_cast")
+        self.assertEqual(len(fx_list), 1)
+        fx = fx_list[0]
         self.assertEqual(fx["type"], "gain_life")
         self.assertEqual(fx["amount"], 7)
         self.assertEqual(fx["target"], "controller")
 
-    def test_fatality_cast_effects_schema(self):
+    def test_fatality_on_cast_effects_schema(self):
         card = _load_card("Fatality")
-        self.assertEqual(len(card.cast_effects), 1)
-        fx = card.cast_effects[0]
+        fx_list = card.effects_for_trigger("on_cast")
+        self.assertEqual(len(fx_list), 1)
+        fx = fx_list[0]
         self.assertEqual(fx["type"], "destroy_card")
         self.assertEqual(fx["target"], "chosen_unit")
 
-    def test_spell_without_cast_effects_is_rejected(self):
-        """execute_magic_effect fails if card has no cast_effects."""
+    def test_spell_without_on_cast_effects_is_rejected(self):
+        """execute_magic_effect fails if card has no on_cast triggered_effects."""
         dummy = Card(
             instance_id="p1_dummy",
             card_id=9999,
@@ -166,6 +180,11 @@ class TestNoTextParsingInSrc(unittest.TestCase):
         src = ROOT / "src"
         parsers = list(src.glob("genesis_effect_parser.py"))
         self.assertEqual(parsers, [], "genesis_effect_parser.py must be deleted")
+
+    def test_storyline_genesis_effects_deleted(self):
+        src = ROOT / "src"
+        leftovers = list(src.glob("storyline_genesis_effects.py"))
+        self.assertEqual(leftovers, [], "storyline_genesis_effects.py must be deleted — its job is done by execute_effect_specs()")
 
     def test_storyline_keywords_deleted(self):
         src = ROOT / "src"
