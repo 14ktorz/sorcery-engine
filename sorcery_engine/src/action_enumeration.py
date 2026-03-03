@@ -66,7 +66,7 @@ from abilities import (
 from location_helpers import get_card_location
 
 # Import magic spell helpers
-from magic_spells import get_valid_spell_targets, get_valid_spellcasters
+from magic_spells import get_valid_spell_targets, get_valid_spell_target_sites, get_valid_spellcasters
 
 # ============================================================================
 # HELPERS: AFFORDABILITY & CASTING
@@ -301,22 +301,44 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
                 continue
 
             if targeting_info.get("requires_target"):
-                valid_targets = get_valid_spell_targets(
-                    state,
-                    magic_card,
-                    player,
-                    caster_id=caster_id,
-                )
-                for target_id in valid_targets:
-                    actions.append(
-                        make_cast_magic_action(
-                            player,
-                            magic_card,
-                            target_id,
-                            caster_id=caster_id,
-                            casting_region=caster_location.region,
-                        )
+                target_type = targeting_info.get("target_type", "")
+
+                if target_type == "site":
+                    # Site-targeting spell (e.g. Four Fat Frogs)
+                    valid_positions = get_valid_spell_target_sites(
+                        state,
+                        magic_card,
+                        player,
+                        caster_id=caster_id,
                     )
+                    for pos in valid_positions:
+                        actions.append(
+                            make_cast_magic_action(
+                                player,
+                                magic_card,
+                                caster_id=caster_id,
+                                casting_region=caster_location.region,
+                                target_position=pos,
+                            )
+                        )
+                else:
+                    # Card-targeting spell (unit, minion, artifact, etc.)
+                    valid_targets = get_valid_spell_targets(
+                        state,
+                        magic_card,
+                        player,
+                        caster_id=caster_id,
+                    )
+                    for target_id in valid_targets:
+                        actions.append(
+                            make_cast_magic_action(
+                                player,
+                                magic_card,
+                                target_id,
+                                caster_id=caster_id,
+                                casting_region=caster_location.region,
+                            )
+                        )
             else:
                 actions.append(
                     make_cast_magic_action(

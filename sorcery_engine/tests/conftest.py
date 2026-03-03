@@ -2,7 +2,14 @@
 Pytest configuration and shared fixtures.
 """
 
+import sys
+from pathlib import Path
+
 import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 
 from setup import create_initial_game_state
 from actions import advance_phase

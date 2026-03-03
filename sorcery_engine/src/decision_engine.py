@@ -151,6 +151,7 @@ def execute_action(
             action.player,
             caster_id=source_id,
             casting_region=casting_region_enum,
+            target_position=target_position,
         )
 
     elif action_type == "cast_artifact":

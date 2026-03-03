@@ -352,7 +352,12 @@ def move_card_from_board_to_graveyard(
     # Remove from board
     if card.instance_id in square_units_list:
         square_units_list.remove(card.instance_id)
-    
+
+    # Tokens are banished (removed from game) instead of going to graveyard
+    if card.is_token:
+        state.all_cards.pop(card.instance_id, None)
+        return
+
     # Add to graveyard
     if card.owner == "p1":
         if card not in state.p1_zones.graveyard:

@@ -2896,6 +2896,26 @@
       "rarity": "Exceptional"
     },
     {
+      "name": "Frog",
+      "type": "Minion",
+      "subType": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
+      "cost": 0,
+      "fireThreshold": 0,
+      "waterThreshold": 0,
+      "airThreshold": 0,
+      "earthThreshold": 0,
+      "attack": 0,
+      "defense": 1,
+      "life": null,
+      "rulesText": "Submerge",
+      "rarity": "Ordinary"
+    },
+    {
       "name": "Freeze",
       "type": "Magic",
       "subType": [],

@@ -113,9 +113,40 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         triggered_effects=card_data.get('triggered_effects', []),
         targeting_info=card_data.get('targeting_info', {}),
         activated_abilities=card_data.get('activated_abilities', []),
+        is_token=card_data.get('is_token', False),
     )
 
     return card
+
+
+# ---------------------------------------------------------------------------
+# Token creation
+# ---------------------------------------------------------------------------
+
+# Cache: token_name -> card_data dict from implemented_cards.json
+_TOKEN_TEMPLATES: dict[str, dict] = {}
+
+def _load_token_templates() -> None:
+    """Load token templates from implemented_cards.json (cached)."""
+    if _TOKEN_TEMPLATES:
+        return
+    data = load_implemented_cards()
+    for card_data in data['cards']:
+        if card_data.get('is_token', False):
+            _TOKEN_TEMPLATES[card_data['name']] = card_data
+
+
+def create_token_card(token_name: str, owner: str, instance_id: str) -> Card:
+    """Create a token Card instance from its template in implemented_cards.json.
+
+    The returned card has ``is_token=True`` and is ready for board placement.
+    Raises ``ValueError`` if no token template with *token_name* exists.
+    """
+    _load_token_templates()
+    template = _TOKEN_TEMPLATES.get(token_name)
+    if template is None:
+        raise ValueError(f"No token template found for '{token_name}' in implemented_cards.json")
+    return _convert_card_data_to_instance(template, owner, instance_id)
 
 def create_implemented_deck(
     element: Literal['air', 'earth', 'fire', 'water'],
@@ -142,10 +173,13 @@ def create_implemented_deck(
     starting_life = avatar_data.get('life', 20)
 
     
+    # Filter out token cards — they are created dynamically, never put in decks
+    all_cards = [c for c in all_cards if not c.get('is_token', False)]
+
     # === ATLAS (Sites) ===
     # Get sites for this element
     element_sites = [
-        c for c in all_cards 
+        c for c in all_cards
         if c['type'] == 'Site' and element in c.get('elements', [])
     ]
     

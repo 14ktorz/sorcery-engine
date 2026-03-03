@@ -15,7 +15,7 @@ from typing import Literal, Optional, Tuple
 from actions import ValidationResult
 from effects import execute_effect_specs
 from location_helpers import are_locations_nearby, get_card_location
-from models import Card, CardType, GameState, Keyword
+from models import Card, CardType, GameState, Keyword, Location, Position, Region
 
 # Canonical cards present in cards_database.json but intentionally disabled.
 # Reason: implementing them now would simulate incorrect behavior.
@@ -164,6 +164,65 @@ def get_valid_spell_targets(
         targets = filtered
 
     return targets
+
+
+def get_valid_spell_target_sites(
+    state: GameState,
+    spell_card: Card,
+    caster_player: Literal["p1", "p2"],
+    caster_id: Optional[str] = None,
+) -> list:
+    """
+    Enumerate valid target site positions for a site-targeting spell.
+
+    Uses ``targeting_info.target_filter`` to narrow candidates:
+      - ``"allied"``  — sites owned by ``caster_player``
+      - ``"enemy"``   — sites owned by the opponent
+      - (more filters can be added without new target_types)
+
+    Region constraint: the caster can only target sites in the same region
+    the caster occupies (surface caster → surface sites only).
+
+    Returns a list of ``Position`` objects.
+    """
+    info = spell_card.targeting_info
+    target_filter = info.get("target_filter", "")
+
+    if caster_id is None:
+        caster_id = (
+            state.p1_avatar.card.instance_id
+            if caster_player == "p1"
+            else state.p2_avatar.card.instance_id
+        )
+    caster_location = get_card_location(state, caster_id)
+    if caster_location is None:
+        return []
+
+    positions: list[Position] = []
+    for square in state.board.squares.values():
+        if square is None or square.site is None:
+            continue
+
+        # Region constraint: caster on surface can only target surface sites
+        # (all sites exist on the surface, so this check ensures the caster is on surface)
+        if caster_location.region != Region.SURFACE:
+            continue
+
+        # Apply filter
+        if target_filter == "allied" and square.owner != caster_player:
+            continue
+        if target_filter == "enemy" and square.owner == caster_player:
+            continue
+
+        # Range constraint
+        if info.get("range") == "nearby":
+            site_location = Location(position=square.position, region=Region.SURFACE)
+            if not are_locations_nearby(caster_location, site_location, require_same_region=True):
+                continue
+
+        positions.append(square.position)
+
+    return positions
 
 
 # Maps element name → element-specific spellcaster keyword.

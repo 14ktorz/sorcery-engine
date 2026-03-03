@@ -1,11 +1,11 @@
 {
   "version": "2.0",
   "description": "Implemented cards for Sorcery engine - audited and verified",
-  "total_cards": 102,
+  "total_cards": 104,
   "cards_by_type": {
     "Site": 15,
-    "Minion": 69,
-    "Magic": 6,
+    "Minion": 70,
+    "Magic": 7,
     "Artifact": 11,
     "Avatar": 1
   },
@@ -3192,6 +3192,66 @@
       "ranged_value": 0,
       "text": "\u00c4lvalinne Dryads provide \u2460.",
       "_implementation_notes": "Passive: provides 1 mana each turn (on_start_of_turn); no Genesis"
+    },
+    {
+      "card_id": 9100,
+      "name": "Frog",
+      "type": "Minion",
+      "sub_types": ["Beast"],
+      "elements": ["water"],
+      "rarity": "Ordinary",
+      "cost": 0,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 0,
+      "defence": 1,
+      "life": null,
+      "is_token": true,
+      "static_effects": ["submerge"],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Submerge",
+      "_implementation_notes": "Token minion: 0/1 Beast with Submerge. Created by Four Fat Frogs and other water spells."
+    },
+    {
+      "card_id": 1063,
+      "name": "Four Fat Frogs",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": ["water"],
+      "rarity": "Exceptional",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Frog",
+              "count": 4,
+              "target": "chosen_site"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "site",
+        "target_filter": "allied"
+      },
+      "ranged_value": 0,
+      "text": "Summon four Frog tokens to an allied site.",
+      "_implementation_notes": "Summons 4 Frog tokens (0/1 with Submerge) to target allied site."
     }
   ]
 }

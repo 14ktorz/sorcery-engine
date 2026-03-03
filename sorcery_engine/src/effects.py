@@ -44,6 +44,7 @@ class EffectType(Enum):
     GAIN_MANA = "gain_mana"
     GAIN_THRESHOLD = "gain_threshold"    # Temporary elemental threshold bonus (until end of turn)
     PROVIDE_THRESHOLD = "provide_threshold"  # Permanent elemental threshold (while source exists)
+    CREATE_TOKEN = "create_token"  # Summon token card(s) to a target site position
 
 
 @dataclass(frozen=True)
@@ -800,6 +801,11 @@ def _handle_destroy_card(
 
     _remove_card_from_board(state, card_id)
 
+    # Tokens are banished (removed from game) instead of going to graveyard
+    if card.is_token:
+        state.all_cards.pop(card_id, None)
+        return state, ["  Effect DESTROY_CARD: token banished (removed from game)."]
+
     if card.owner == "p1":
         state.p1_zones.hand = [c for c in state.p1_zones.hand if c.instance_id != card_id]
         if not any(c.instance_id == card_id for c in state.p1_zones.graveyard):
@@ -823,6 +829,56 @@ def _handle_set_card_damage(
         return state, [f"  Effect SET_CARD_DAMAGE: target not found ({card_id})."]
     card.damage = max(0, effect.amount or 0)
     return state, ["  Effect SET_CARD_DAMAGE: damage updated."]
+
+
+def _handle_create_token(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    """Create token card(s) at a target site position.
+
+    Required metadata:
+        token_name (str): Name of the token template in implemented_cards.json
+    Effect fields:
+        count: Number of tokens to create (default 1)
+        target_position: Board position of the target site
+    """
+    from implemented_cards_loader import create_token_card
+    from triggers import check_and_trigger_on_enter
+
+    token_name = effect.metadata.get("token_name")
+    if not token_name:
+        return state, ["  Effect CREATE_TOKEN: missing token_name in metadata."]
+
+    target_pos = effect.target_position
+    if target_pos is None:
+        return state, ["  Effect CREATE_TOKEN: missing target_position."]
+
+    square = state.board.get_square(target_pos)
+    if square is None:
+        return state, [f"  Effect CREATE_TOKEN: no site at position {target_pos}."]
+
+    count = effect.count or 1
+    logs: list[str] = []
+
+    # Find a unique counter for token instance_ids
+    existing_token_count = sum(
+        1 for cid in state.all_cards if f"_{token_name.lower().replace(' ', '_')}_token_" in cid
+    )
+
+    for i in range(count):
+        token_idx = existing_token_count + i + 1
+        instance_id = f"{controller}_{token_name.lower().replace(' ', '_')}_token_{token_idx}"
+        token_card = create_token_card(token_name, controller, instance_id)
+        token_card.summoning_sick = True
+
+        state.register_card(token_card)
+        square.units_on_surface.append(instance_id)
+        logs.append(f"  Effect CREATE_TOKEN: created {token_name} token ({instance_id}) at {target_pos}.")
+
+        state, enter_logs = check_and_trigger_on_enter(state, instance_id, controller)
+        logs.extend(enter_logs)
+
+    return state, logs
 
 
 _EFFECT_DISPATCH: dict[EffectType, Any] = {
@@ -850,6 +906,7 @@ _EFFECT_DISPATCH: dict[EffectType, Any] = {
     EffectType.GAIN_MANA:                 _handle_gain_mana,
     EffectType.GAIN_THRESHOLD:            _handle_gain_threshold,
     EffectType.PROVIDE_THRESHOLD:         _handle_provide_threshold,
+    EffectType.CREATE_TOKEN:              _handle_create_token,
 }
 
 
@@ -908,6 +965,7 @@ _SPEC_TYPE_MAP: dict[str, EffectType] = {
     "remove_summoning_sickness": EffectType.REMOVE_SUMMONING_SICKNESS,
     "unburrow_card":            EffectType.UNBURROW_CARD,
     "unburrow_site":            EffectType.UNBURROW_SITE,
+    "create_token":             EffectType.CREATE_TOKEN,
 }
 
 
@@ -960,6 +1018,8 @@ def execute_effect_specs(
             meta["scope"] = spec.get("scope", "here")
             meta["exclude_self"] = spec.get("exclude_self", True)
             meta["check_destruction"] = True
+        if effect_type == EffectType.CREATE_TOKEN:
+            meta["token_name"] = spec.get("token_name", "")
         effect = Effect(
             effect_type=effect_type,
             amount=spec.get("amount"),

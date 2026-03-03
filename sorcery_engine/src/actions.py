@@ -1179,6 +1179,7 @@ def cast_magic(
     player: str,
     caster_id: Optional[str] = None,
     casting_region: Optional[Region] = None,
+    target_position: Optional[Position] = None,
     **targets
 ) -> Tuple[GameState, ValidationResult]:
     """
@@ -1216,6 +1217,8 @@ def cast_magic(
         )
 
     normalized_targets = dict(targets)
+    if target_position is not None:
+        normalized_targets["target_position"] = target_position
 
     if caster_id is None:
         avatar = state.p1_avatar if player == "p1" else state.p2_avatar

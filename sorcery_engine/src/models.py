@@ -178,6 +178,9 @@ class Card:
     # Runtime tracking for once_per_turn ability costs (cleared at start of owner's turn)
     abilities_used_this_turn: set = field(default_factory=set)
 
+    # Token flag — tokens are banished (removed from game) instead of going to graveyard/hand/deck
+    is_token: bool = False
+
     # State fields (not in card definition, but tracked during game)
     damage: int = 0  # For minions
     tapped: bool = False

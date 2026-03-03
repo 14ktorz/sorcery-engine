@@ -180,15 +180,17 @@ def make_cast_magic_action(
     target_id: Optional[str] = None,
     caster_id: Optional[str] = None,
     casting_region: Optional[Region] = None,
+    target_position: Optional[Position] = None,
 ) -> Action:
     """
     Create a cast_magic action with EXPLICIT target.
-    
+
     Args:
         player: Casting player
         magic_card: Magic spell card from hand
-        target_id: Target card/avatar ID (if spell requires target)
-    
+        target_id: Target card/avatar ID (if spell targets a card)
+        target_position: Target site position (if spell targets a site/location)
+
     Returns:
         Complete Action with all targeting info
     """
@@ -202,6 +204,7 @@ def make_cast_magic_action(
         source_id=caster_id,
         source_card=magic_card,
         target_id=target_id,
+        target_position=target_position,
         metadata=metadata,
     )
 

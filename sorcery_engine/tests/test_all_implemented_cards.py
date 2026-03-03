@@ -570,7 +570,8 @@ class TestMagicSpells(unittest.TestCase):
 
     def test_all_spells_registered(self):
         expected = {"Zap!", "Trial by Fire", "Immolation",
-                    "Arc Lightning", "Divine Healing", "Fatality"}
+                    "Arc Lightning", "Divine Healing", "Fatality",
+                    "Four Fat Frogs"}
         registered = {
             c["name"] for c in load_implemented_cards()["cards"]
             if c["type"] == "Magic"

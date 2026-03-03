@@ -132,7 +132,7 @@ def test_cast_effects_schema():
     """Each on_cast triggered effect must have a 'type' key with a known value."""
     known_types = {"deal_damage", "deal_damage_each", "destroy_card", "draw_spell",
                    "draw_site", "gain_life", "gain_mana", "gain_threshold", "lose_life",
-                   "remove_summoning_sickness"}
+                   "remove_summoning_sickness", "create_token"}
     implemented = _load_implemented_cards()
     if not implemented:
         pytest.skip("implemented_cards.json not found")
