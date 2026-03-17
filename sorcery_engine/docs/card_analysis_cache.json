@@ -1,5 +1,5 @@
 {
-  "generated": "2026-02-27",
+  "generated": "2026-03-16",
   "description": "Feature analysis cache for unimplemented cards. Regenerate with: python docs/regenerate_card_cache.py",
   "supported_keywords": [
     "Airborne",
@@ -20,7 +20,8 @@
     "Genesis",
     "Deathrite",
     "end of your turn",
-    "start of your turn"
+    "start of your turn",
+    "strikes a unit"
   ],
   "supported_effects": [
     "gain_life",
@@ -30,7 +31,10 @@
     "deal_damage_here",
     "deal_damage_nearby",
     "destroy_self",
-    "deal_damage_target"
+    "deal_damage_target",
+    "create_token",
+    "tap_ability",
+    "gain_mana"
   ],
   "cards": {
     "Accusation": {
@@ -155,30 +159,6 @@
       "supported_effects": [
         "gain_life"
       ],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Algae Bloom": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Provides (A)(E)(F) this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
       "unsupported_features": [],
       "can_implement": true,
       "notes": ""
@@ -587,11 +567,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Asmodeus": {
       "type": "Minion",
@@ -646,30 +624,6 @@
       ],
       "can_implement": false,
       "notes": "needs: banish, transform, copy"
-    },
-    "Autumn Bloom": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → Provides (A)(F)(W) this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Avenging Angel": {
       "type": "Minion",
@@ -821,13 +775,12 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "token",
         "sacrifice",
         "search_deck",
         "summon_from_collection"
       ],
       "can_implement": false,
-      "notes": "needs: token, sacrifice, search_deck, summon_from_collection"
+      "notes": "needs: sacrifice, search_deck, summon_from_collection"
     },
     "Begone!": {
       "type": "Magic",
@@ -927,11 +880,9 @@
         "Deathrite"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Bitter Departed": {
       "type": "Minion",
@@ -1298,13 +1249,12 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "token",
         "sacrifice",
         "search_deck",
         "summon_from_collection"
       ],
       "can_implement": false,
-      "notes": "needs: token, sacrifice, search_deck, summon_from_collection"
+      "notes": "needs: sacrifice, search_deck, summon_from_collection"
     },
     "Bone Spear": {
       "type": "Magic",
@@ -1422,11 +1372,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Bound Spirit": {
       "type": "Minion",
@@ -1541,11 +1489,10 @@
       ],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "disabled"
       ],
       "can_implement": false,
-      "notes": "needs: tap, disabled"
+      "notes": "needs: disabled"
     },
     "Call of the Sea": {
       "type": "Magic",
@@ -1725,13 +1672,14 @@
         "Airborne"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "ward"
       ],
       "can_implement": false,
-      "notes": "needs: tap, ward"
+      "notes": "needs: ward"
     },
     "Chorus of Condemnation": {
       "type": "Magic",
@@ -1956,11 +1904,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "banish"
       ],
       "can_implement": false,
-      "notes": "needs: tap, banish"
+      "notes": "needs: banish"
     },
     "Corpse Explosion": {
       "type": "Magic",
@@ -2085,32 +2032,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Croaking Swamp": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → You may pay (1) to summon a Frog token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
     },
     "Crucifix": {
       "type": "Artifact",
@@ -2485,30 +2406,6 @@
       "can_implement": false,
       "notes": "needs: site_damage"
     },
-    "Desert Bloom": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Provides (A)(E)(W) this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Detonate": {
       "type": "Magic",
       "sub_types": [],
@@ -2574,11 +2471,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "peek"
       ],
       "can_implement": false,
-      "notes": "needs: tap, peek"
+      "notes": "needs: peek"
     },
     "Displace": {
       "type": "Magic",
@@ -2755,14 +2651,14 @@
         "Airborne"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
-        "token",
         "counting"
       ],
       "can_implement": false,
-      "notes": "needs: tap, token, counting"
+      "notes": "needs: counting"
     },
     "Dread Thicket": {
       "type": "Site",
@@ -3541,28 +3437,6 @@
       "can_implement": false,
       "notes": "needs: search_deck, summon_from_collection"
     },
-    "Four Fat Frogs": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Exceptional",
-      "cost": 4,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 2,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Summon four Frog tokens to an allied site.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
     "Freeze": {
       "type": "Magic",
       "sub_types": [],
@@ -3610,13 +3484,12 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "token",
         "sacrifice",
         "search_deck",
         "summon_from_collection"
       ],
       "can_implement": false,
-      "notes": "needs: token, sacrifice, search_deck, summon_from_collection"
+      "notes": "needs: sacrifice, search_deck, summon_from_collection"
     },
     "Frozen Horror": {
       "type": "Minion",
@@ -3690,11 +3563,9 @@
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Ghostfire": {
       "type": "Magic",
@@ -3720,28 +3591,6 @@
       "can_implement": false,
       "notes": "needs: search_deck"
     },
-    "Ghost Town": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [],
-      "rarity": "Exceptional",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Gain (1) this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Gift of the Frog": {
       "type": "Magic",
       "sub_types": [],
@@ -3762,11 +3611,9 @@
       "supported_effects": [
         "draw_spell"
       ],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Gift of the Raven": {
       "type": "Magic",
@@ -3783,56 +3630,6 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Choose an allied minion. The next time they strike a unit this turn, the damage heals you. Draw a spell.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [
-        "draw_spell"
-      ],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Gift of the Serpent": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 2,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Give an allied minion Lethal this turn. Draw a spell.",
-      "supported_keywords": [
-        "Lethal"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [
-        "draw_spell"
-      ],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Gift of the Wolf": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 2,
-      "text": "Give an allied minion +2 power this turn. Draw a spell.",
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [
@@ -3889,12 +3686,12 @@
         "Immobile"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Gnarled Wendigo": {
       "type": "Minion",
@@ -4506,11 +4303,10 @@
       ],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "ward"
       ],
       "can_implement": false,
-      "notes": "needs: tap, ward"
+      "notes": "needs: ward"
     },
     "Hollow One": {
       "type": "Minion",
@@ -4607,13 +4403,12 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "banish",
         "sacrifice",
         "ward"
       ],
       "can_implement": false,
-      "notes": "needs: tap, banish, sacrifice, ward"
+      "notes": "needs: banish, sacrifice, ward"
     },
     "Homecoming": {
       "type": "Magic",
@@ -4632,12 +4427,12 @@
       "text": "Minions here have \"Tap → Gain (1).\"",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Horns of Behemoth": {
       "type": "Site",
@@ -5646,11 +5441,9 @@
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Mayor of Milborne": {
       "type": "Minion",
@@ -5693,12 +5486,12 @@
       "text": "Bearer has \"Tap → Shoot a projectile. If a unit is hit, drag it here, and bearer may fight it when it arrives.\"",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Megalurker": {
       "type": "Minion",
@@ -5778,11 +5571,9 @@
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Mimic": {
       "type": "Minion",
@@ -6196,34 +5987,6 @@
       "can_implement": false,
       "notes": "needs: ward"
     },
-    "Noisome Twosome": {
-      "type": "Minion",
-      "sub_types": [
-        "Undead"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Deathrite → Summon a Skeleton token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Deathrite"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
-    },
     "No Man's Land": {
       "type": "Site",
       "sub_types": [],
@@ -6276,36 +6039,6 @@
       ],
       "can_implement": false,
       "notes": "needs: banish"
-    },
-    "Novice Necromancer": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Spellcaster\n\nGenesis → Summon a Skeleton token here.",
-      "supported_keywords": [
-        "Spellcaster"
-      ],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
     },
     "Old Mortimer's Den": {
       "type": "Site",
@@ -6405,58 +6138,6 @@
       ],
       "can_implement": false,
       "notes": "needs: disabled"
-    },
-    "Open Grave": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → You may pay (1) to summon a Skeleton token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
-    },
-    "Open Mausoleum": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Genesis → You may pay (1) to summon a Skeleton token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
     },
     "Ophanim": {
       "type": "Minion",
@@ -6819,11 +6500,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "banish",
-        "token"
+        "banish"
       ],
       "can_implement": false,
-      "notes": "needs: banish, token"
+      "notes": "needs: banish"
     },
     "Pilgrim's Shrine": {
       "type": "Site",
@@ -7064,11 +6744,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Rat King": {
       "type": "Minion",
@@ -7223,32 +6901,6 @@
       ],
       "can_implement": false,
       "notes": "needs: search_deck, summon_from_collection"
-    },
-    "Renatus Trueblood": {
-      "type": "Minion",
-      "sub_types": [
-        "Undead"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Elite",
-      "cost": 5,
-      "attack": 4,
-      "defense": 4,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 2,
-      "earth_threshold": 0,
-      "text": "Airborne\n\nRenatus Trueblood's strike damage against units heals you.",
-      "supported_keywords": [
-        "Airborne"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Returned King": {
       "type": "Minion",
@@ -7607,11 +7259,9 @@
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sea of Ash": {
       "type": "Site",
@@ -7927,13 +7577,12 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "sacrifice",
         "search_deck",
         "summon_from_collection"
       ],
       "can_implement": false,
-      "notes": "needs: tap, sacrifice, search_deck, summon_from_collection"
+      "notes": "needs: sacrifice, search_deck, summon_from_collection"
     },
     "Sinister Pond": {
       "type": "Site",
@@ -8450,11 +8099,9 @@
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Symmetric Suffering": {
       "type": "Magic",
@@ -8871,12 +8518,11 @@
       ],
       "supported_effects": [],
       "unsupported_features": [
-        "token",
         "search_deck",
         "summon_from_collection"
       ],
       "can_implement": false,
-      "notes": "needs: token, search_deck, summon_from_collection"
+      "notes": "needs: search_deck, summon_from_collection"
     },
     "Thin Ice": {
       "type": "Site",
@@ -9154,30 +8800,6 @@
       "can_implement": false,
       "notes": "needs: search_deck, summon_from_collection"
     },
-    "Twilight Bloom": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Genesis → Provides (E)(F)(W) this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Undead Ambush": {
       "type": "Magic",
       "sub_types": [],
@@ -9196,11 +8818,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Undesirables": {
       "type": "Minion",
@@ -9221,32 +8841,6 @@
       "text": "Burrowing\n\nAllies can't enter this site.",
       "supported_keywords": [
         "Burrowing"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Vampire Bats": {
-      "type": "Minion",
-      "sub_types": [
-        "Beast"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 2,
-      "earth_threshold": 0,
-      "text": "Airborne\n\nVampire Bats' strike damage against units heals you.",
-      "supported_keywords": [
-        "Airborne"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -9327,30 +8921,6 @@
         "Voidwalk"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Vast Desert": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Deal 1 damage to each minion atop target nearby site.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
       "supported_effects": [],
       "unsupported_features": [],
       "can_implement": true,
@@ -9450,11 +9020,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Wave of Eviction": {
       "type": "Magic",
@@ -9577,11 +9145,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "sacrifice"
       ],
       "can_implement": false,
-      "notes": "needs: tap, sacrifice"
+      "notes": "needs: sacrifice"
     },
     "Winter Nymph": {
       "type": "Minion",
@@ -9604,11 +9171,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "stealth"
       ],
       "can_implement": false,
-      "notes": "needs: tap, stealth"
+      "notes": "needs: stealth"
     },
     "Witching Hour": {
       "type": "Magic",
@@ -9809,13 +9375,12 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "token",
         "sacrifice",
         "search_deck",
         "summon_from_collection"
       ],
       "can_implement": false,
-      "notes": "needs: token, sacrifice, search_deck, summon_from_collection"
+      "notes": "needs: sacrifice, search_deck, summon_from_collection"
     },
     "Zombie Horde": {
       "type": "Minion",
@@ -9991,12 +9556,12 @@
         "Voidwalk"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Xeraphine Konrul": {
       "type": "Minion",
@@ -10053,14 +9618,15 @@
         "Airborne"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "stealth",
         "teleport"
       ],
       "can_implement": false,
-      "notes": "needs: tap, stealth, teleport"
+      "notes": "needs: stealth, teleport"
     },
     "Moonsong Talagelum": {
       "type": "Minion",
@@ -10401,11 +9967,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Postern Gate": {
       "type": "Site",
@@ -10603,58 +10167,6 @@
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Thankless Squire": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 5,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 2,
-      "text": "Lance, Lance, Lance, Immobile",
-      "supported_keywords": [
-        "Immobile"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Power of Flight": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Give an allied minion Airborne until your next turn. Draw a spell.",
-      "supported_keywords": [
-        "Airborne"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [
-        "draw_spell"
-      ],
       "unsupported_features": [],
       "can_implement": true,
       "notes": ""
@@ -10928,32 +10440,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Purple Knight": {
-      "type": "Minion",
-      "sub_types": [
-        "Knight",
-        "Mortal"
-      ],
-      "elements": [
-        "air",
-        "fire"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": 3,
-      "defense": 2,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Lance",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
     "Thundering Giant": {
       "type": "Minion",
       "sub_types": [
@@ -10977,11 +10463,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "teleport"
       ],
       "can_implement": false,
-      "notes": "needs: tap, teleport"
+      "notes": "needs: teleport"
     },
     "Tintagel": {
       "type": "Site",
@@ -11055,11 +10540,9 @@
         "start of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Tournament Grounds": {
       "type": "Site",
@@ -11327,58 +10810,6 @@
       "can_implement": false,
       "notes": "needs: banish, copy"
     },
-    "Verdant Knight": {
-      "type": "Minion",
-      "sub_types": [
-        "Knight",
-        "Mortal"
-      ],
-      "elements": [
-        "earth",
-        "water"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": 3,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Lance",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Vikings": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 5,
-      "attack": 4,
-      "defense": 4,
-      "fire_threshold": 2,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Tap → Deal 2 damage to each unit at target adjacent location.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
-    },
     "Vivien the Enchantress": {
       "type": "Minion",
       "sub_types": [
@@ -11509,33 +10940,6 @@
       ],
       "can_implement": false,
       "notes": "needs: stealth"
-    },
-    "Weightless Squire": {
-      "type": "Minion",
-      "sub_types": [
-        "Faerie",
-        "Mortal"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": 3,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Airborne, Lance",
-      "supported_keywords": [
-        "Airborne"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Whirlwind": {
       "type": "Magic",
@@ -11731,58 +11135,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Yellow Knight": {
-      "type": "Minion",
-      "sub_types": [
-        "Knight",
-        "Mortal"
-      ],
-      "elements": [
-        "earth",
-        "fire"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": 3,
-      "defense": 2,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Lance",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Reckless Squire": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 3,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Charge, Lance",
-      "supported_keywords": [
-        "Charge"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Redcap Powries": {
       "type": "Minion",
       "sub_types": [
@@ -11905,12 +11257,12 @@
       "text": "UPDATED: Bearer strikes first and has \"Tap → Throw Rhongomyniad as a piercing projectile. Deal 3 damage to each hit unit.\"",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Ribble Boggart": {
       "type": "Minion",
@@ -11988,13 +11340,14 @@
         "Waterbound"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "banish"
       ],
       "can_implement": false,
-      "notes": "needs: tap, banish"
+      "notes": "needs: banish"
     },
     "Saracen Raiders": {
       "type": "Minion",
@@ -12099,11 +11452,10 @@
       ],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "carry"
       ],
       "can_implement": false,
-      "notes": "needs: tap, carry"
+      "notes": "needs: carry"
     },
     "Shapeshift": {
       "type": "Magic",
@@ -12345,34 +11697,6 @@
       ],
       "can_implement": false,
       "notes": "needs: stealth"
-    },
-    "Sir Gaheris": {
-      "type": "Minion",
-      "sub_types": [
-        "Knight",
-        "Mortal"
-      ],
-      "elements": [
-        "fire",
-        "water"
-      ],
-      "rarity": "Unique",
-      "cost": 4,
-      "attack": 3,
-      "defense": 5,
-      "fire_threshold": 1,
-      "water_threshold": 2,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Lance\n\nUntaps at the end of your turn.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "end of your turn"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Sir Galahad": {
       "type": "Minion",
@@ -12815,11 +12139,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: tap"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "13 Treasures of Britain": {
       "type": "Artifact",
@@ -13184,32 +12506,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Blue Knight": {
-      "type": "Minion",
-      "sub_types": [
-        "Knight",
-        "Mortal"
-      ],
-      "elements": [
-        "air",
-        "water"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": 3,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Lance",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
     "Blunderbore": {
       "type": "Minion",
       "sub_types": [
@@ -13375,11 +12671,10 @@
       ],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "stealth"
       ],
       "can_implement": false,
-      "notes": "needs: tap, stealth"
+      "notes": "needs: stealth"
     },
     "Brother Knight": {
       "type": "Minion",
@@ -13574,30 +12869,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Charge": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Give an ally Charge this turn.",
-      "supported_keywords": [
-        "Charge"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Cold Iron Rod": {
       "type": "Artifact",
       "sub_types": [
@@ -13646,32 +12917,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Common Village": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → You may pay (1) to summon a Foot Soldier token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
-    },
     "Coy Nixie": {
       "type": "Minion",
       "sub_types": [
@@ -13694,11 +12939,9 @@
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Cursed Land": {
       "type": "Site",
@@ -13771,11 +13014,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "transform",
-        "token"
+        "transform"
       ],
       "can_implement": false,
-      "notes": "needs: transform, token"
+      "notes": "needs: transform"
     },
     "Dozmary Pool": {
       "type": "Site",
@@ -13865,35 +13107,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
-    },
-    "Fail-not Bow": {
-      "type": "Artifact",
-      "sub_types": [
-        "Weapon"
-      ],
-      "elements": [],
-      "rarity": "Unique",
-      "cost": 4,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Bearer has Ranged 3.",
-      "supported_keywords": [
-        "Ranged"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
+      "can_implement": false,
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Feast for Crows": {
       "type": "Magic",
@@ -13919,32 +13135,6 @@
       ],
       "can_implement": false,
       "notes": "needs: banish, shuffle"
-    },
-    "Field Laborers": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 3,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 2,
-      "text": "Tap → Gain (2) this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
     },
     "Fields of Camlann": {
       "type": "Site",
@@ -14070,32 +13260,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Forge": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → You may pay (1) to conjure a Lance token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
     },
     "Fourberie Knot": {
       "type": "Artifact",
@@ -14345,11 +13509,10 @@
         "draw_spell"
       ],
       "unsupported_features": [
-        "tap",
         "silence"
       ],
       "can_implement": false,
-      "notes": "needs: tap, silence"
+      "notes": "needs: silence"
     },
     "Grim Guisarme": {
       "type": "Artifact",
@@ -14391,11 +13554,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Hamlet": {
       "type": "Site",
@@ -14464,34 +13625,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Helpful Hob": {
-      "type": "Minion",
-      "sub_types": [
-        "Faerie"
-      ],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": 4,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 2,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Untap an adjacent ally.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
     },
     "Horn of Caerleon": {
       "type": "Artifact",
@@ -14639,11 +13772,9 @@
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Iron Man Talus": {
       "type": "Artifact",
@@ -15263,12 +14394,12 @@
         "Waterbound"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Monstrous Lion": {
       "type": "Minion",
@@ -15349,12 +14480,12 @@
         "Submerge"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Ominous Owl": {
       "type": "Minion",
@@ -15640,11 +14771,10 @@
       ],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "gain_control"
       ],
       "can_implement": false,
-      "notes": "needs: tap, gain_control"
+      "notes": "needs: gain_control"
     },
     "Recurring Specter": {
       "type": "Minion",
@@ -15991,13 +15121,12 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [
-        "deal_damage_target"
+        "deal_damage_target",
+        "tap_ability"
       ],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Polar Bears": {
       "type": "Minion",
@@ -16132,32 +15261,6 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "This turn, flood target site and give each minion there Airborne. Draw a card.",
-      "supported_keywords": [
-        "Airborne"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Daperyll Vampire": {
-      "type": "Minion",
-      "sub_types": [
-        "Undead"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Exceptional",
-      "cost": 5,
-      "attack": 4,
-      "defense": 4,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "UPDATED: Airborne\n\nDaperyll Vampire's strike damage against units heals you.",
       "supported_keywords": [
         "Airborne"
       ],
@@ -16368,11 +15471,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "transform",
-        "token"
+        "transform"
       ],
       "can_implement": false,
-      "notes": "needs: transform, token"
+      "notes": "needs: transform"
     },
     "Dream-Quest": {
       "type": "Magic",
@@ -16942,32 +16044,6 @@
       "can_implement": false,
       "notes": "needs: disabled"
     },
-    "All-terrain Vestments": {
-      "type": "Artifact",
-      "sub_types": [
-        "Armor"
-      ],
-      "elements": [],
-      "rarity": "Elite",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Bearer has Burrowing, Submerge, and Voidwalk, if it's a minion.",
-      "supported_keywords": [
-        "Burrowing",
-        "Submerge",
-        "Voidwalk"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Rain of Arrows": {
       "type": "Magic",
       "sub_types": [],
@@ -16983,28 +16059,6 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Deal 1 damage to each aboveground minion.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Amethyst Core": {
-      "type": "Artifact",
-      "sub_types": [
-        "Relic"
-      ],
-      "elements": [],
-      "rarity": "Unique",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Provides (A) and ① to its controller.",
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
@@ -17060,28 +16114,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Aquamarine Core": {
-      "type": "Artifact",
-      "sub_types": [
-        "Relic"
-      ],
-      "elements": [],
-      "rarity": "Unique",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Provides (W) and ① to its controller.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
     "Battering Ram": {
       "type": "Artifact",
       "sub_types": [
@@ -17099,13 +16131,14 @@
       "text": "Units here have “Tap → Destroy target adjacent Wall or Monument.”",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "choose_target"
       ],
       "can_implement": false,
-      "notes": "needs: tap, choose_target"
+      "notes": "needs: choose_target"
     },
     "Recall": {
       "type": "Magic",
@@ -17943,28 +16976,6 @@
       "can_implement": false,
       "notes": "needs: sacrifice"
     },
-    "Onyx Core": {
-      "type": "Artifact",
-      "sub_types": [
-        "Relic"
-      ],
-      "elements": [],
-      "rarity": "Unique",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Provides (E) and ① to its controller.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
     "Albespine Pikemen": {
       "type": "Minion",
       "sub_types": [
@@ -18034,11 +17045,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "discard"
       ],
       "can_implement": false,
-      "notes": "needs: tap, discard"
+      "notes": "needs: discard"
     },
     "Pendulum of Peril": {
       "type": "Artifact",
@@ -18055,30 +17065,6 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "At the end of each player's turn, Pendulum of Peril kills all minions at its current location and another adjacent location of that player's choice.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Älvalinne Dryads": {
-      "type": "Minion",
-      "sub_types": [
-        "Spirit"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Älvalinne Dryads provide ①.",
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
@@ -18125,37 +17111,14 @@
       "text": "Bearer has “Tap → Reveal your topmost spell and draw it. Bearer takes damage equal to that card's cost.”",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "peek"
       ],
       "can_implement": false,
-      "notes": "needs: tap, peek"
-    },
-    "Poisonous Dagger": {
-      "type": "Artifact",
-      "sub_types": [
-        "Weapon"
-      ],
-      "elements": [],
-      "rarity": "Exceptional",
-      "cost": 2,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Bearer has Lethal.",
-      "supported_keywords": [
-        "Lethal"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
+      "notes": "needs: peek"
     },
     "Purge Juggernaut": {
       "type": "Artifact",
@@ -18250,34 +17213,12 @@
       "text": "Units here have “Tap → Give Rolling Boulder a push. It rolls as far as possible and deals 4 damage to each other unit along its path.”",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
-    },
-    "Ruby Core": {
-      "type": "Artifact",
-      "sub_types": [
-        "Relic"
-      ],
-      "elements": [],
-      "rarity": "Unique",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Provides (F) and ① to its controller.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Scarecrow": {
       "type": "Artifact",
@@ -18329,30 +17270,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Seven-League Boots": {
-      "type": "Artifact",
-      "sub_types": [
-        "Armor"
-      ],
-      "elements": [],
-      "rarity": "Unique",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Bearer has Movement +7.",
-      "supported_keywords": [
-        "Movement +"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Siege Ballista": {
       "type": "Artifact",
       "sub_types": [
@@ -18373,11 +17290,9 @@
       "supported_effects": [
         "deal_damage_target"
       ],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Bone Rabble": {
       "type": "Minion",
@@ -18481,13 +17396,14 @@
       "text": "Bearer has “Tap → Throw Spear of Destiny at any minion anywhere. It teleports to that minion’s location and kills it.”",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "teleport"
       ],
       "can_implement": false,
-      "notes": "needs: tap, teleport"
+      "notes": "needs: teleport"
     },
     "Dalcean Phalanx": {
       "type": "Minion",
@@ -18703,31 +17619,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Wings of Invention": {
-      "type": "Artifact",
-      "sub_types": [
-        "Device"
-      ],
-      "elements": [],
-      "rarity": "Exceptional",
-      "cost": 2,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Bearer has Airborne and Movement +1, if it's a minion.",
-      "supported_keywords": [
-        "Airborne",
-        "Movement +"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Cloud City": {
       "type": "Site",
       "sub_types": [],
@@ -18769,13 +17660,14 @@
       "text": "Tap → Reveal and play your topmost site to an adjacent void or Rubble. Frontier Settlers move there and lose this ability.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "peek"
       ],
       "can_implement": false,
-      "notes": "needs: tap, peek"
+      "notes": "needs: peek"
     },
     "Dark Tower": {
       "type": "Site",
@@ -18819,34 +17711,6 @@
       "supported_keywords": [],
       "supported_triggers": [
         "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Gneissgnath Gnomes": {
-      "type": "Minion",
-      "sub_types": [
-        "Gnome"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Exceptional",
-      "cost": 1,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Burrowing\n\nAt the end of your turn, Gneissgnath Gnomes may burrow.",
-      "supported_keywords": [
-        "Burrowing"
-      ],
-      "supported_triggers": [
-        "end of your turn"
       ],
       "supported_effects": [],
       "unsupported_features": [],
@@ -19146,34 +18010,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Humble Village": {
-      "type": "Site",
-      "sub_types": [
-        "Village"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → You may pay ① to summon a Foot Soldier token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
-    },
     "Sneak Thief": {
       "type": "Minion",
       "sub_types": [
@@ -19193,13 +18029,14 @@
       "text": "Stealth\n\nTap → Steal an artifact out of the hands of another target unit here, and stay Stealthed.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "stealth"
       ],
       "can_implement": false,
-      "notes": "needs: tap, stealth"
+      "notes": "needs: stealth"
     },
     "King of the Realm": {
       "type": "Minion",
@@ -19383,13 +18220,12 @@
       "supported_triggers": [
         "Deathrite"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap",
-        "token"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap, token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Miracle Workers": {
       "type": "Minion",
@@ -19567,40 +18403,12 @@
         "Immobile"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
-    },
-    "Rustic Village": {
-      "type": "Site",
-      "sub_types": [
-        "Village"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → You may pay ① to summon a Foot Soldier token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Queen of Midland": {
       "type": "Minion",
@@ -19702,34 +18510,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Simple Village": {
-      "type": "Site",
-      "sub_types": [
-        "Village"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → You may pay ① to summon a Foot Soldier token here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
-      "can_implement": false,
-      "notes": "needs: token"
-    },
     "Scent Hounds": {
       "type": "Minion",
       "sub_types": [
@@ -19830,32 +18610,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Arid Desert": {
-      "type": "Site",
-      "sub_types": [
-        "Desert"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Deal 1 damage to each minion atop target nearby site.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Silver Valkyries": {
       "type": "Minion",
@@ -19983,32 +18737,6 @@
       "can_implement": false,
       "notes": "needs: return_hand"
     },
-    "Red Desert": {
-      "type": "Site",
-      "sub_types": [
-        "Desert"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Deal 1 damage to each minion atop target nearby site.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Sisters of Silence": {
       "type": "Minion",
       "sub_types": [
@@ -20032,32 +18760,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Remote Desert": {
-      "type": "Site",
-      "sub_types": [
-        "Desert"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Deal 1 damage to each minion atop target nearby site.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Slumbering Giantess": {
       "type": "Minion",
@@ -20086,30 +18788,6 @@
       ],
       "can_implement": false,
       "notes": "needs: disabled"
-    },
-    "River of Flame": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Unique",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Fire Spellcaster",
-      "supported_keywords": [
-        "Spellcaster"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Squirming Mass": {
       "type": "Minion",
@@ -20380,32 +19058,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Wraetannis Titan": {
-      "type": "Minion",
-      "sub_types": [
-        "Giant"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Elite",
-      "cost": 7,
-      "attack": 6,
-      "defense": 6,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 2,
-      "text": "Genesis → Strike each enemy here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Island Leviathan": {
       "type": "Site",
       "sub_types": [],
@@ -20579,11 +19231,9 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "token"
-      ],
+      "unsupported_features": [],
       "can_implement": false,
-      "notes": "needs: token"
+      "notes": "text not recognised by pattern matcher — review manually"
     },
     "Headless Haunt": {
       "type": "Minion",
@@ -20973,28 +19623,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Overpower": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Give an ally +2 power this turn.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
     "Astral Alcazar": {
       "type": "Site",
       "sub_types": [],
@@ -21280,34 +19908,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Ancient Dragon": {
-      "type": "Minion",
-      "sub_types": [
-        "Dragon"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Elite",
-      "cost": 7,
-      "attack": 6,
-      "defense": 6,
-      "fire_threshold": 3,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Airborne\n\nTap → Deal 4 damage to each other unit at target location nearby.",
-      "supported_keywords": [
-        "Airborne"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
-      ],
-      "can_implement": false,
-      "notes": "needs: tap"
-    },
     "Donnybrook Inn": {
       "type": "Site",
       "sub_types": [],
@@ -21373,13 +19973,14 @@
       "text": "Tap → Tringh Constrictor may take a step, then it constricts target minion here and carries it disabled. The next time Tringh Constrictor would untap, it instead kills that minion if it's still constricted.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "disabled"
       ],
       "can_implement": false,
-      "notes": "needs: tap, disabled"
+      "notes": "needs: disabled"
     },
     "Edge of the World": {
       "type": "Site",
@@ -21633,32 +20234,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Bane Widow": {
-      "type": "Minion",
-      "sub_types": [
-        "Beast"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Exceptional",
-      "cost": 4,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 2,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → May kill target minion here.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Beast of Burden": {
       "type": "Minion",
       "sub_types": [
@@ -21726,12 +20301,12 @@
       "text": "Tap → Move three steps in a cardinal direction. When Bull Demons of Adum enter each location, they strike each untapped unit there.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Cauldron Crones": {
       "type": "Minion",
@@ -22088,13 +20663,14 @@
       "text": "Stealth\n\nTap → Far East Assassin throws an artifact he carries at target adjacent unit. It takes damage equal to the artifact's mana cost.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "stealth"
       ],
       "can_implement": false,
-      "notes": "needs: tap, stealth"
+      "notes": "needs: stealth"
     },
     "Standing Stones": {
       "type": "Site",
@@ -22160,13 +20736,14 @@
       "text": "Tap → Until Grosse Poltergeist leaves the realm, gain control of a nearby artifact and animate it. It's an Automaton with power equal to its cost, and has its own bearer abilities.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "gain_control"
       ],
       "can_implement": false,
-      "notes": "needs: tap, gain_control"
+      "notes": "needs: gain_control"
     },
     "Vaults of Zul": {
       "type": "Site",
@@ -22318,32 +20895,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Blood Ravens": {
-      "type": "Minion",
-      "sub_types": [
-        "Beast"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Ordinary",
-      "cost": 1,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "UPDATED: Airborne\n\nBlood Ravens' strike damage against units heals you.",
-      "supported_keywords": [
-        "Airborne"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Outback Strider": {
       "type": "Minion",
@@ -22637,32 +21188,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Vile Imp": {
-      "type": "Minion",
-      "sub_types": [
-        "Demon"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → May deal 2 damage to target adjacent unit.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Wayfaring Pilgrim": {
       "type": "Minion",
       "sub_types": [
@@ -22834,11 +21359,10 @@
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "tap",
         "discard"
       ],
       "can_implement": false,
-      "notes": "needs: tap, discard"
+      "notes": "needs: discard"
     },
     "Cone of Flame": {
       "type": "Magic",
@@ -22878,11 +21402,13 @@
       "earth_threshold": 0,
       "text": "The next time an ally strikes a unit this turn, it deals double damage.",
       "supported_keywords": [],
-      "supported_triggers": [],
+      "supported_triggers": [
+        "strikes a unit"
+      ],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Disintegrate": {
       "type": "Magic",
@@ -23525,13 +22051,14 @@
         "Spellcaster"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "tap_ability"
+      ],
       "unsupported_features": [
-        "tap",
         "shuffle"
       ],
       "can_implement": false,
-      "notes": "needs: tap, shuffle"
+      "notes": "needs: shuffle"
     },
     "Moon Clan Werewolf": {
       "type": "Minion",
@@ -23763,12 +22290,12 @@
         "Submerge"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "tap"
+      "supported_effects": [
+        "tap_ability"
       ],
-      "can_implement": false,
-      "notes": "needs: tap"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Felbog Frog Men": {
       "type": "Minion",
@@ -24114,17 +22641,15 @@
     }
   },
   "summary": {
-    "total_unimplemented": 958,
-    "can_implement_now": 229,
-    "cannot_implement": 729,
+    "total_unimplemented": 902,
+    "can_implement_now": 223,
+    "cannot_implement": 679,
     "blockers": {
-      "tap": 53,
       "banish": 46,
       "ward": 40,
       "search_deck": 38,
       "stealth": 35,
       "peek": 33,
-      "token": 33,
       "summon_from_collection": 33,
       "disabled": 28,
       "sacrifice": 27,

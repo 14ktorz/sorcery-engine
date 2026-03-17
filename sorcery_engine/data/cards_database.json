@@ -2916,6 +2916,64 @@
       "rarity": "Ordinary"
     },
     {
+      "name": "Skeleton",
+      "type": "Minion",
+      "subType": [
+        "Undead"
+      ],
+      "elements": [
+        "air"
+      ],
+      "cost": 0,
+      "fireThreshold": 0,
+      "waterThreshold": 0,
+      "airThreshold": 0,
+      "earthThreshold": 0,
+      "attack": 1,
+      "defense": 1,
+      "life": null,
+      "rulesText": "Can't move to defend.",
+      "rarity": "Ordinary"
+    },
+    {
+      "name": "Lance",
+      "type": "Artifact",
+      "subType": [
+        "Weapon"
+      ],
+      "elements": [],
+      "cost": 0,
+      "fireThreshold": 0,
+      "waterThreshold": 0,
+      "airThreshold": 0,
+      "earthThreshold": 0,
+      "attack": null,
+      "defense": null,
+      "life": null,
+      "rulesText": "Bearer's next strike against units deals +1 damage and strikes first, then Lance breaks.",
+      "rarity": "Ordinary"
+    },
+    {
+      "name": "Foot Soldier",
+      "type": "Minion",
+      "subType": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "cost": 0,
+      "fireThreshold": 0,
+      "waterThreshold": 0,
+      "airThreshold": 0,
+      "earthThreshold": 0,
+      "attack": 1,
+      "defense": 1,
+      "life": null,
+      "rulesText": "",
+      "rarity": "Ordinary"
+    },
+    {
       "name": "Freeze",
       "type": "Magic",
       "subType": [],

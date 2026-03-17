@@ -149,14 +149,16 @@ def make_pass_action(player: Literal["p1", "p2"]) -> Action:
 def make_play_site_action(
     player: Literal["p1", "p2"],
     site_card: Card,
-    position: Position
+    position: Position,
+    metadata: Optional[dict] = None,
 ) -> Action:
     """Create a play_site action"""
     return Action(
         type=ActionType.PLAY_SITE,
         player=player,
         source_card=site_card,
-        target_position=position
+        target_position=position,
+        metadata=metadata or {},
     )
 
 def make_cast_minion_action(
@@ -164,14 +166,18 @@ def make_cast_minion_action(
     minion_card: Card,
     position: Position,
     target_region: Region = Region.SURFACE,
+    metadata: Optional[dict] = None,
 ) -> Action:
     """Create a cast_minion action"""
+    meta = {"target_region": target_region.value}
+    if metadata:
+        meta.update(metadata)
     return Action(
         type=ActionType.CAST_MINION,
         player=player,
         source_card=minion_card,
         target_position=position,
-        metadata={"target_region": target_region.value},
+        metadata=meta,
     )
 
 def make_cast_magic_action(
@@ -383,13 +389,20 @@ def make_activate_ability_action(
     player: Literal["p1", "p2"],
     source_id: str,
     ability_id: str,
+    target_position: Optional[Position] = None,
+    target_card_id: Optional[str] = None,
 ) -> Action:
     """Create an activate_ability action for any card with an activated_abilities entry."""
+    meta: dict = {"ability_id": ability_id}
+    if target_position is not None:
+        meta["target_position"] = [target_position.x, target_position.y]
+    if target_card_id is not None:
+        meta["target_card_id"] = target_card_id
     return Action(
         type=ActionType.ACTIVATE_ABILITY,
         player=player,
         source_id=source_id,
-        metadata={"ability_id": ability_id},
+        metadata=meta,
     )
 
 def make_choose_draw_source_action(

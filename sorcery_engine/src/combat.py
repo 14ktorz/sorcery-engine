@@ -35,6 +35,7 @@ from typing import List, Tuple, Optional
 from models import GameState, Card, CardType, Avatar, effective_attack
 from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
+from events import fire_event
 from abilities import (
     should_strike_first,
     is_lethal_damage,
@@ -158,7 +159,7 @@ def resolve_combat(
     if attacker_first and not defender_first:
         # Attacker strikes first alone
         log.append(f"{attacker.name} strikes first")
-        state = _apply_strike(state, attacker, defender, log)
+        state = apply_strike(state, attacker, defender, log)
         
         # Check if defender died
         if not _is_alive(state, defender):
@@ -166,12 +167,12 @@ def resolve_combat(
             return state, log
         
         # Defender strikes
-        state = _apply_strike(state, defender, attacker, log)
+        state = apply_strike(state, defender, attacker, log)
     
     elif defender_first and not attacker_first:
         # Defender strikes first alone
         log.append(f"{defender.name} strikes first")
-        state = _apply_strike(state, defender, attacker, log)
+        state = apply_strike(state, defender, attacker, log)
         
         # Check if attacker died
         if not _is_alive(state, attacker):
@@ -179,7 +180,7 @@ def resolve_combat(
             return state, log
         
         # Attacker strikes
-        state = _apply_strike(state, attacker, defender, log)
+        state = apply_strike(state, attacker, defender, log)
     
     else:
         # Simultaneous strikes (both or neither have strike first)
@@ -188,12 +189,12 @@ def resolve_combat(
         else:
             log.append("Units strike simultaneously")
         
-        state = _apply_strike(state, attacker, defender, log)
-        state = _apply_strike(state, defender, attacker, log)
+        state = apply_strike(state, attacker, defender, log)
+        state = apply_strike(state, defender, attacker, log)
     
     return state, log
 
-def _apply_strike(
+def apply_strike(
     state: GameState,
     striker: Card,
     target: Card,
@@ -205,13 +206,25 @@ def _apply_strike(
     Modifies state in place.
     Adds to log.
     """
-    atk = effective_attack(striker, state)
-    if not atk:
+    base_attack = effective_attack(striker, state)
+
+    # Fire on_strike_unit event (collects from source + carried artifacts)
+    context = {"strike_damage_mod": 0}
+    if target.type in {CardType.MINION, CardType.ARTIFACT, CardType.AVATAR}:
+        state, event_logs = fire_event(
+            state,
+            trigger="on_strike_unit",
+            source=striker,
+            target=target,
+            effect_context=context,
+        )
+        log.extend(event_logs)
+
+    damage = base_attack + int(context["strike_damage_mod"])
+    if damage <= 0:
         log.append(f"{striker.name} has 0 power, no damage dealt")
         return state
 
-    damage = atk
-    
     # Check if disabled (disabled units don't strike)
     # TODO: Check if disabled
     if False:  # striker_keywords.disabled
@@ -237,6 +250,19 @@ def _apply_strike(
     )
     target = new_state.get_card(target.instance_id) or target
     
+    # Fire on_after_strike_unit event (e.g. lifelink: "strike damage heals you")
+    # Only for unit targets (minions/artifacts), not avatars — per rulebook "units" definition.
+    if target.type in {CardType.MINION, CardType.ARTIFACT}:
+        post_context = {"strike_damage": damage}
+        new_state, post_logs = fire_event(
+            new_state,
+            trigger="on_after_strike_unit",
+            source=striker,
+            target=target,
+            effect_context=post_context,
+        )
+        log.extend(post_logs)
+
     # Check if target died
     if target.type in {CardType.MINION, CardType.ARTIFACT} and target.defence is not None:
         is_dead = (

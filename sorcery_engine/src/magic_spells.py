@@ -22,7 +22,6 @@ from models import Card, CardType, GameState, Keyword, Location, Position, Regio
 DISABLED_SPELLS_TODO: dict[str, str] = {
     "Disintegrate": "Needs nearby banish + carried artifacts handling.",
     "Gift of the Raven": "Needs allied-minion choice + delayed heal trigger + draw spell.",
-    "Riptide": "Needs water-site target + pull + draw card.",
     "Begone!": "Needs non-targeting selection of Evil minion anywhere in realm.",
 }
 
@@ -151,6 +150,12 @@ def get_valid_spell_targets(
             same_region_targets.append(target_id)
     targets = same_region_targets
 
+    target_filter = info.get("target_filter", "")
+    if target_filter == "allied":
+        targets = [t for t in targets if state.get_card(t) and state.get_card(t).owner == caster_player]
+    elif target_filter == "enemy":
+        targets = [t for t in targets if state.get_card(t) and state.get_card(t).owner != caster_player]
+
     if info.get("range") == "nearby":
         filtered: list[str] = []
         for target_id in targets:
@@ -212,6 +217,13 @@ def get_valid_spell_target_sites(
         if target_filter == "allied" and square.owner != caster_player:
             continue
         if target_filter == "enemy" and square.owner == caster_player:
+            continue
+
+        # Site type filter
+        site_filter = info.get("site_filter", "")
+        if site_filter == "water" and not square.is_water_site():
+            continue
+        if site_filter == "land" and not square.is_land_site():
             continue
 
         # Range constraint

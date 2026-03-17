@@ -13,6 +13,8 @@ IMPORTANT — Deathrite (on_destroy):
 
 from __future__ import annotations
 
+from typing import Any
+
 from models import Card, CardType, GameState
 from storyline import (
     StorylineEvent,
@@ -54,6 +56,7 @@ def trigger_on_enter(
     state: GameState,
     card: Card,
     controller: str,
+    effect_context: dict[str, Any] | None = None,
 ) -> tuple[GameState, list[str]]:
     """
     Fire the ON_ENTER storyline event for a card that just entered the realm.
@@ -65,10 +68,15 @@ def trigger_on_enter(
     if not has_on_enter_effects(card):
         return state, []
 
+    metadata: dict[str, Any] = {}
+    if effect_context is not None:
+        metadata["effect_context"] = effect_context
+
     event = StorylineEvent(
         event_type=StorylineEventType.ON_ENTER,
         source_card_id=card.instance_id,
         controller=controller,
+        metadata=metadata,
     )
     event_queue = enqueue_storyline_event(event)
     return resolve_storyline_events(state, event_queue)
@@ -164,7 +172,21 @@ def trigger_on_start_of_turn(
     """
     logs: list[str] = []
 
-    # Snapshot sites owned by active_player
+    # Base rule: every owned site provides 1 mana at start of turn.
+    # This is implicit (rulebook pg 16) and does not require an explicit
+    # on_start_of_turn trigger entry on each site card.
+    base_mana = 0
+    for square in state.board.squares.values():
+        if square is not None and square.site is not None and square.owner == active_player:
+            base_mana += 1
+    if base_mana > 0:
+        if active_player == "p1":
+            state.p1_mana += base_mana
+        else:
+            state.p2_mana += base_mana
+        logs.append(f"  Sites provide {base_mana} base mana to {active_player}.")
+
+    # Snapshot sites owned by active_player that have EXTRA on_start_of_turn effects
     site_entries: list[tuple[str, str]] = []
     for square in state.board.squares.values():
         if square is None or square.site is None:
@@ -231,11 +253,12 @@ def check_and_trigger_on_enter(
     state: GameState,
     card_id: str,
     controller: str,
+    effect_context: dict[str, Any] | None = None,
 ) -> tuple[GameState, list[str]]:
     card = state.get_card(card_id)
     if not card:
         return state, []
-    return trigger_on_enter(state, card, controller)
+    return trigger_on_enter(state, card, controller, effect_context=effect_context)
 
 
 def check_and_trigger_on_destroy(

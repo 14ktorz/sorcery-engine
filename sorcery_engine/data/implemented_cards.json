@@ -1,13 +1,13 @@
 {
   "version": "2.0",
   "description": "Implemented cards for Sorcery engine - audited and verified",
-  "total_cards": 104,
+  "total_cards": 155,
   "cards_by_type": {
-    "Site": 15,
-    "Minion": 70,
-    "Magic": 7,
-    "Artifact": 11,
-    "Avatar": 1
+    "Avatar": 2,
+    "Site": 28,
+    "Minion": 95,
+    "Magic": 13,
+    "Artifact": 17
   },
   "cards": [
     {
@@ -27,7 +27,7 @@
       "life": 20,
       "static_effects": [],
       "triggered_effects": [],
-      "text": "Tap \u2192 Play or draw a site.\n\nTap \u2192 Draw a spell.",
+      "text": "Tap → Play or draw a site.\n\nTap → Draw a spell.",
       "activated_abilities": [
         {
           "id": "draw_spell",
@@ -37,6 +37,42 @@
           "effects": [
             {
               "type": "draw_spell",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "card_id": 9002,
+      "name": "Necromancer",
+      "type": "Avatar",
+      "sub_types": [],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": 20,
+      "static_effects": [],
+      "triggered_effects": [],
+      "text": "Tap \u2192 Play or draw a site.\n\nOnce on your turn, you may pay (1) to summon a Skeleton token here.",
+      "activated_abilities": [
+        {
+          "id": "summon_skeleton",
+          "cost": {
+            "mana": 1,
+            "once_per_turn": true
+          },
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Skeleton",
+              "target": "self",
               "count": 1
             }
           ]
@@ -172,7 +208,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Spellcaster\n\nGenesis \u2192 Draw a spell.",
+      "text": "Spellcaster\n\nGenesis → Draw a spell.",
       "_implementation_notes": "Spellcaster. Genesis (on_enter): Draw a spell."
     },
     {
@@ -210,7 +246,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Spellcaster\n\nGenesis \u2192 Draw three spells.",
+      "text": "Spellcaster\n\nGenesis → Draw three spells.",
       "_implementation_notes": "Spellcaster. Genesis (on_enter): Draw 3 spells."
     },
     {
@@ -938,7 +974,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Airborne\n\nGenesis \u2192 Gain 2 life.",
+      "text": "Airborne\n\nGenesis → Gain 2 life.",
       "_implementation_notes": "Static: airborne. Genesis: on_enter gain 2 life for controller"
     },
     {
@@ -974,7 +1010,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Draw a site.",
+      "text": "Genesis → Draw a site.",
       "_implementation_notes": "Genesis: on_enter draw 1 site for controller"
     },
     {
@@ -1328,7 +1364,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Lose 2 life.",
+      "text": "Genesis → Lose 2 life.",
       "_implementation_notes": "Genesis: on_enter fires lose_life 2 targeting the controller"
     },
     {
@@ -1364,7 +1400,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 You lose 4 life.",
+      "text": "Genesis → You lose 4 life.",
       "_implementation_notes": "Genesis: on_enter fires lose_life 4 targeting the controller"
     },
     {
@@ -2152,7 +2188,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Deal 1 damage to each other nearby unit.",
+      "text": "Genesis → Deal 1 damage to each other nearby unit.",
       "_implementation_notes": "Genesis: deal_damage_each scope=nearby exclude_self=True"
     },
     {
@@ -2189,7 +2225,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Each other unit here takes 1 damage.",
+      "text": "Genesis → Each other unit here takes 1 damage.",
       "_implementation_notes": "Genesis: deal_damage_each scope=here exclude_self=True"
     },
     {
@@ -2228,7 +2264,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Airborne\n\nDeathrite \u2192 Deal 3 damage to each unit here.",
+      "text": "Airborne\n\nDeathrite → Deal 3 damage to each unit here.",
       "_implementation_notes": "Static: airborne. Deathrite: deal_damage_each scope=here exclude_self=False"
     },
     {
@@ -2272,7 +2308,7 @@
     },
     {
       "card_id": 1106,
-      "name": "M\u00e0zuj Ifrit",
+      "name": "Màzuj Ifrit",
       "type": "Minion",
       "sub_types": [
         "Demon"
@@ -2425,7 +2461,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Deathrite \u2192 You heal 3.",
+      "text": "Deathrite → You heal 3.",
       "_implementation_notes": "on_destroy: gain_life 3 to controller"
     },
     {
@@ -2461,7 +2497,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Deathrite \u2192 Draw a site.",
+      "text": "Deathrite → Draw a site.",
       "_implementation_notes": "on_destroy: draw_site 1 to controller"
     },
     {
@@ -2801,20 +2837,10 @@
               "target": "controller"
             }
           ]
-        },
-        {
-          "trigger": "on_start_of_turn",
-          "effects": [
-            {
-              "type": "gain_mana",
-              "amount": 1,
-              "target": "controller"
-            }
-          ]
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Gain (1) this turn.",
+      "text": "Genesis → Gain (1) this turn.",
       "_implementation_notes": "Neutral site: no element/threshold; Genesis gives 1 mana on entry, generates 1 mana per turn thereafter"
     },
     {
@@ -2852,20 +2878,10 @@
               "target": "controller"
             }
           ]
-        },
-        {
-          "trigger": "on_start_of_turn",
-          "effects": [
-            {
-              "type": "gain_mana",
-              "amount": 1,
-              "target": "controller"
-            }
-          ]
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Provides (A)(E)(F) this turn.",
+      "text": "Genesis → Provides (A)(E)(F) this turn.",
       "_implementation_notes": "Water site (W1); Genesis grants temporary Air+Earth+Fire threshold this turn"
     },
     {
@@ -2903,20 +2919,10 @@
               "target": "controller"
             }
           ]
-        },
-        {
-          "trigger": "on_start_of_turn",
-          "effects": [
-            {
-              "type": "gain_mana",
-              "amount": 1,
-              "target": "controller"
-            }
-          ]
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Provides (A)(F)(W) this turn.",
+      "text": "Genesis → Provides (A)(F)(W) this turn.",
       "_implementation_notes": "Earth site (E1); Genesis grants temporary Air+Fire+Water threshold this turn"
     },
     {
@@ -2954,20 +2960,10 @@
               "target": "controller"
             }
           ]
-        },
-        {
-          "trigger": "on_start_of_turn",
-          "effects": [
-            {
-              "type": "gain_mana",
-              "amount": 1,
-              "target": "controller"
-            }
-          ]
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Provides (A)(E)(W) this turn.",
+      "text": "Genesis → Provides (A)(E)(W) this turn.",
       "_implementation_notes": "Fire site (F1); Genesis grants temporary Air+Earth+Water threshold this turn"
     },
     {
@@ -3005,20 +3001,10 @@
               "target": "controller"
             }
           ]
-        },
-        {
-          "trigger": "on_start_of_turn",
-          "effects": [
-            {
-              "type": "gain_mana",
-              "amount": 1,
-              "target": "controller"
-            }
-          ]
         }
       ],
       "ranged_value": 0,
-      "text": "Genesis \u2192 Provides (E)(F)(W) this turn.",
+      "text": "Genesis → Provides (E)(F)(W) this turn.",
       "_implementation_notes": "Air site (A1); Genesis grants temporary Earth+Fire+Water threshold this turn"
     },
     {
@@ -3052,7 +3038,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Provides (F) and \u2460 to its controller.",
+      "text": "Provides (F) and ① to its controller.",
       "_implementation_notes": "fire_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
     },
     {
@@ -3086,7 +3072,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Provides (A) and \u2460 to its controller.",
+      "text": "Provides (A) and ① to its controller.",
       "_implementation_notes": "air_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
     },
     {
@@ -3120,7 +3106,7 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Provides (E) and \u2460 to its controller.",
+      "text": "Provides (E) and ① to its controller.",
       "_implementation_notes": "earth_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
     },
     {
@@ -3154,12 +3140,12 @@
         }
       ],
       "ranged_value": 0,
-      "text": "Provides (W) and \u2460 to its controller.",
+      "text": "Provides (W) and ① to its controller.",
       "_implementation_notes": "water_threshold=1 counted automatically via get_player_affinity; on_start_of_turn: gain_mana 1 for site owner"
     },
     {
       "card_id": 1126,
-      "name": "\u00c4lvalinne Dryads",
+      "name": "Älvalinne Dryads",
       "type": "Minion",
       "sub_types": [
         "Spirit"
@@ -3190,15 +3176,19 @@
         }
       ],
       "ranged_value": 0,
-      "text": "\u00c4lvalinne Dryads provide \u2460.",
+      "text": "Älvalinne Dryads provide ①.",
       "_implementation_notes": "Passive: provides 1 mana each turn (on_start_of_turn); no Genesis"
     },
     {
       "card_id": 9100,
       "name": "Frog",
       "type": "Minion",
-      "sub_types": ["Beast"],
-      "elements": ["water"],
+      "sub_types": [
+        "Beast"
+      ],
+      "elements": [
+        "water"
+      ],
       "rarity": "Ordinary",
       "cost": 0,
       "fire_threshold": 0,
@@ -3209,7 +3199,9 @@
       "defence": 1,
       "life": null,
       "is_token": true,
-      "static_effects": ["submerge"],
+      "static_effects": [
+        "submerge"
+      ],
       "triggered_effects": [],
       "ranged_value": 0,
       "text": "Submerge",
@@ -3220,7 +3212,9 @@
       "name": "Four Fat Frogs",
       "type": "Magic",
       "sub_types": [],
-      "elements": ["water"],
+      "elements": [
+        "water"
+      ],
       "rarity": "Exceptional",
       "cost": 4,
       "fire_threshold": 0,
@@ -3252,6 +3246,1925 @@
       "ranged_value": 0,
       "text": "Summon four Frog tokens to an allied site.",
       "_implementation_notes": "Summons 4 Frog tokens (0/1 with Submerge) to target allied site."
+    },
+    {
+      "card_id": 11307,
+      "name": "Charge",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "chosen_unit"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "minion",
+        "range": "any",
+        "target_filter": "allied"
+      },
+      "ranged_value": 0,
+      "text": "Give an ally Charge this turn.",
+      "_implementation_notes": "Removes summoning sickness from target allied minion. Effect is naturally 'this turn' since summoning sickness resets at turn start."
+    },
+    {
+      "card_id": 1100,
+      "name": "Blue Knight",
+      "type": "Minion",
+      "sub_types": [
+        "Knight",
+        "Mortal"
+      ],
+      "elements": [
+        "air",
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Lance",
+      "_implementation_notes": "Lance keyword: on_enter create_token Lance targeting self (auto-attaches to this unit)."
+    },
+    {
+      "card_id": 9101,
+      "name": "Lance",
+      "type": "Artifact",
+      "sub_types": [
+        "Weapon"
+      ],
+      "elements": [],
+      "rarity": "Ordinary",
+      "cost": 0,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "is_token": true,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_strike_unit",
+          "effects": [
+            {
+              "type": "modify_strike_damage",
+              "amount": 1
+            },
+            {
+              "type": "destroy_card",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "keyword_grant",
+          "keyword": "strike_first"
+        }
+      ],
+      "text": "Bearer's next strike against units deals +1 damage and strikes first, then Lance breaks.",
+      "_implementation_notes": "Token artifact weapon. bearer_effects grants strike_first; on_strike_unit modifies strike damage by +1 then destroys itself."
+    },
+    {
+      "card_id": 1131,
+      "name": "Reckless Squire",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "remove_summoning_sickness",
+              "target": "self"
+            },
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Charge, Lance",
+      "_implementation_notes": "Charge (remove_summoning_sickness on_enter) + Lance (on_enter create Lance token)."
+    },
+    {
+      "card_id": 1132,
+      "name": "Weightless Squire",
+      "type": "Minion",
+      "sub_types": [
+        "Faerie",
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "airborne",
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Airborne, Lance",
+      "_implementation_notes": "Airborne keyword + Lance (on_enter create Lance token)."
+    },
+    {
+      "card_id": 1133,
+      "name": "Purple Knight",
+      "type": "Minion",
+      "sub_types": [
+        "Knight",
+        "Mortal"
+      ],
+      "elements": [
+        "air",
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Lance",
+      "_implementation_notes": "Lance keyword: on_enter create_token Lance targeting self."
+    },
+    {
+      "card_id": 1134,
+      "name": "Verdant Knight",
+      "type": "Minion",
+      "sub_types": [
+        "Knight",
+        "Mortal"
+      ],
+      "elements": [
+        "earth",
+        "water"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 3,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Lance",
+      "_implementation_notes": "Lance keyword: on_enter create_token Lance targeting self."
+    },
+    {
+      "card_id": 1135,
+      "name": "Yellow Knight",
+      "type": "Minion",
+      "sub_types": [
+        "Knight",
+        "Mortal"
+      ],
+      "elements": [
+        "earth",
+        "fire"
+      ],
+      "rarity": "Exceptional",
+      "cost": 3,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 3,
+      "defence": 2,
+      "life": null,
+      "static_effects": [
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Lance",
+      "_implementation_notes": "Lance keyword: on_enter create_token Lance targeting self."
+    },
+    {
+      "card_id": 1136,
+      "name": "Gneissgnath Gnomes",
+      "type": "Minion",
+      "sub_types": [
+        "Gnome"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Exceptional",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "burrowing"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "burrow_card",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Burrowing\n\nAt the end of your turn, Gneissgnath Gnomes may burrow.",
+      "_implementation_notes": "Burrowing keyword + on_end_of_turn burrow_card self."
+    },
+    {
+      "card_id": 1137,
+      "name": "River of Flame",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Unique",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [
+        "fire_spellcaster"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Fire Spellcaster",
+      "_implementation_notes": "Site with Fire Spellcaster static effect."
+    },
+    {
+      "card_id": 1141,
+      "name": "Forge",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "forge_genesis_lance",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Lance",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis -> You may pay (1) to conjure a Lance token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Lance at this site."
+    },
+    {
+      "card_id": 1138,
+      "name": "Poisonous Dagger",
+      "type": "Artifact",
+      "sub_types": [
+        "Weapon"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "keyword_grant",
+          "keyword": "lethal"
+        }
+      ],
+      "text": "Bearer has Lethal.",
+      "_implementation_notes": "Bearer gains Lethal keyword."
+    },
+    {
+      "card_id": 1139,
+      "name": "Wings of Invention",
+      "type": "Artifact",
+      "sub_types": [
+        "Device"
+      ],
+      "elements": [],
+      "rarity": "Exceptional",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "keyword_grant",
+          "keyword": "airborne"
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "movement_plus"
+        }
+      ],
+      "text": "Bearer has Airborne and Movement +1, if it’s a minion.",
+      "_implementation_notes": "Bearer gains Airborne and Movement + keywords."
+    },
+    {
+      "card_id": 1140,
+      "name": "Seven-League Boots",
+      "type": "Artifact",
+      "sub_types": [
+        "Armor"
+      ],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "keyword_grant",
+          "keyword": "movement_plus"
+        }
+      ],
+      "text": "Bearer has Movement +7.",
+      "_implementation_notes": "Bearer gains Movement + keyword. The +7 value is extreme but correct per card text."
+    },
+    {
+      "card_id": 9102,
+      "name": "Skeleton",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 0,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "is_token": true,
+      "static_effects": [
+        "cannot_move_to_defend"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Can't move to defend.",
+      "_implementation_notes": "Token minion: 1/1 Undead with cannot_move_to_defend. Created by Open Grave and other earth/air cards."
+    },
+    {
+      "card_id": 1142,
+      "name": "Open Grave",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "open_grave_genesis_skeleton",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Skeleton",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis -> You may pay (1) to summon a Skeleton token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Skeleton at this site."
+    },
+    {
+      "card_id": 1143,
+      "name": "Open Mausoleum",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "open_mausoleum_genesis_skeleton",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Skeleton",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis -> You may pay (1) to summon a Skeleton token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Skeleton at this site. Air element variant of Open Grave."
+    },
+    {
+      "card_id": 1144,
+      "name": "Field Laborers",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Tap \u2192 Gain (2) this turn.",
+      "activated_abilities": [
+        {
+          "id": "gain_mana",
+          "cost": {
+            "tap": true
+          },
+          "effects": [
+            {
+              "type": "gain_mana",
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "_implementation_notes": "Activated ability: tap to gain 2 mana. Codex canonical example of activated abilities."
+    },
+    {
+      "card_id": 1145,
+      "name": "Noisome Twosome",
+      "type": "Minion",
+      "sub_types": [
+        "Undead"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_destroy",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Skeleton",
+              "target": "self",
+              "count": 1,
+              "carry_to_source": false
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Deathrite \u2192 Summon a Skeleton token here.",
+      "_implementation_notes": "on_destroy: create_token Skeleton at source location (self). carry_to_source false since Skeleton is a minion token."
+    },
+    {
+      "card_id": 1146,
+      "name": "Novice Necromancer",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "spellcaster"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Skeleton",
+              "target": "self",
+              "count": 1,
+              "carry_to_source": false
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Spellcaster\n\nGenesis \u2192 Summon a Skeleton token here.",
+      "_implementation_notes": "Spellcaster keyword. on_enter: create_token Skeleton at source location (mandatory, no mana cost)."
+    },
+    {
+      "card_id": 1147,
+      "name": "Croaking Swamp",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "croaking_swamp_genesis_frog",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Frog",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 You may pay (1) to summon a Frog token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Frog at this site."
+    },
+    {
+      "card_id": 1148,
+      "name": "Sir Gaheris",
+      "type": "Minion",
+      "sub_types": [
+        "Knight",
+        "Mortal"
+      ],
+      "elements": [
+        "fire",
+        "water"
+      ],
+      "rarity": "Unique",
+      "cost": 4,
+      "fire_threshold": 1,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 5,
+      "life": null,
+      "static_effects": [
+        "lance"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self"
+            }
+          ]
+        },
+        {
+          "trigger": "on_end_of_turn",
+          "effects": [
+            {
+              "type": "untap_card",
+              "target": "self"
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Lance\n\nUntaps at the end of your turn.",
+      "_implementation_notes": "Lance keyword: on_enter create_token Lance (auto-attaches). End of turn: untaps self (vigilance-like ability)."
+    },
+    {
+      "card_id": 1149,
+      "name": "Thankless Squire",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 5,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [
+        "lance",
+        "immobile"
+      ],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "create_token",
+              "token_name": "Lance",
+              "target": "self",
+              "count": 3
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Lance, Lance, Lance, Immobile"
+    },
+    {
+      "card_id": 1150,
+      "name": "All-terrain Vestments",
+      "type": "Artifact",
+      "sub_types": [
+        "Armor"
+      ],
+      "elements": [],
+      "rarity": "Elite",
+      "cost": 3,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "bearer_effects": [
+        {
+          "type": "keyword_grant",
+          "keyword": "burrowing"
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "submerge"
+        },
+        {
+          "type": "keyword_grant",
+          "keyword": "voidwalk"
+        }
+      ],
+      "text": "Bearer has Burrowing, Submerge, and Voidwalk, if it's a minion.",
+      "_implementation_notes": "Bearer gains Burrowing, Submerge, and Voidwalk keywords via keyword_grant bearer_effects."
+    },
+    {
+      "card_id": 9103,
+      "name": "Foot Soldier",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 0,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "is_token": true,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "",
+      "_implementation_notes": "Token minion: 1/1 Earth Mortal. Created by Village sites."
+    },
+    {
+      "card_id": 1151,
+      "name": "Humble Village",
+      "type": "Site",
+      "sub_types": [
+        "Village"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "humble_village_genesis_foot_soldier",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Foot Soldier",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 You may pay \u2460 to summon a Foot Soldier token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Foot Soldier at this site."
+    },
+    {
+      "card_id": 1152,
+      "name": "Simple Village",
+      "type": "Site",
+      "sub_types": [
+        "Village"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "simple_village_genesis_foot_soldier",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Foot Soldier",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 You may pay \u2460 to summon a Foot Soldier token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Foot Soldier at this site."
+    },
+    {
+      "card_id": 1153,
+      "name": "Rustic Village",
+      "type": "Site",
+      "sub_types": [
+        "Village"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "rustic_village_genesis_foot_soldier",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Foot Soldier",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 You may pay \u2460 to summon a Foot Soldier token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Foot Soldier at this site."
+    },
+    {
+      "card_id": 1154,
+      "name": "Common Village",
+      "type": "Site",
+      "sub_types": [
+        "Village"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "id": "common_village_genesis_foot_soldier",
+              "type": "optional_pay_mana",
+              "optional": true,
+              "mana": 1,
+              "effects": [
+                {
+                  "type": "create_token",
+                  "token_name": "Foot Soldier",
+                  "target": "self",
+                  "carry_to_source": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 You may pay \u2460 to summon a Foot Soldier token here.",
+      "_implementation_notes": "Genesis wrapper: optional_pay_mana(1) then create_token Foot Soldier at this site."
+    },
+    {
+      "card_id": 1155,
+      "name": "Arid Desert",
+      "type": "Site",
+      "sub_types": [
+        "Desert"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "target_site",
+              "target": "chosen_site",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Deal 1 damage to each minion atop target nearby site.",
+      "_implementation_notes": "Targeted genesis: player chooses a nearby site, deals 1 damage to each minion there."
+    },
+    {
+      "card_id": 1156,
+      "name": "Red Desert",
+      "type": "Site",
+      "sub_types": [
+        "Desert"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "target_site",
+              "target": "chosen_site",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Deal 1 damage to each minion atop target nearby site.",
+      "_implementation_notes": "Targeted genesis: player chooses a nearby site, deals 1 damage to each minion there."
+    },
+    {
+      "card_id": 1157,
+      "name": "Remote Desert",
+      "type": "Site",
+      "sub_types": [
+        "Desert"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "target_site",
+              "target": "chosen_site",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Deal 1 damage to each minion atop target nearby site.",
+      "_implementation_notes": "Targeted genesis: player chooses a nearby site, deals 1 damage to each minion there."
+    },
+    {
+      "card_id": 1158,
+      "name": "Vast Desert",
+      "type": "Site",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": null,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 1,
+              "scope": "target_site",
+              "target": "chosen_site",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Deal 1 damage to each minion atop target nearby site.",
+      "_implementation_notes": "Targeted genesis: player chooses a nearby site, deals 1 damage to each minion there."
+    },
+    {
+      "card_id": 1159,
+      "name": "Vikings",
+      "type": "Minion",
+      "sub_types": [
+        "Mortal"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 5,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Tap \u2192 Deal 2 damage to each unit at target adjacent location.",
+      "activated_abilities": [
+        {
+          "id": "vikings_aoe",
+          "cost": {
+            "tap": true
+          },
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 2,
+              "scope": "target_site",
+              "target": "chosen_adjacent_location",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "_implementation_notes": "Activated ability: tap to deal 2 damage to each unit at target adjacent location. Uses DEAL_DAMAGE_EACH with scope target_site and chosen_adjacent_location targeting."
+    },
+    {
+      "card_id": 1160,
+      "name": "Ancient Dragon",
+      "type": "Minion",
+      "sub_types": [
+        "Dragon"
+      ],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Elite",
+      "cost": 7,
+      "fire_threshold": 3,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 6,
+      "defence": 6,
+      "life": null,
+      "static_effects": [
+        "airborne"
+      ],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Airborne\n\nTap \u2192 Deal 4 damage to each other unit at target location nearby.",
+      "activated_abilities": [
+        {
+          "id": "ancient_dragon_aoe",
+          "cost": {
+            "tap": true
+          },
+          "effects": [
+            {
+              "type": "deal_damage_each",
+              "amount": 4,
+              "scope": "target_site",
+              "target": "chosen_nearby_location",
+              "exclude_self": true
+            }
+          ]
+        }
+      ],
+      "_implementation_notes": "Static: airborne. Activated ability: tap to deal 4 damage to each other unit at target nearby location. Uses DEAL_DAMAGE_EACH with scope target_site, chosen_nearby_location targeting, exclude_self=true."
+    },
+    {
+      "card_id": 11308,
+      "name": "Power of Flight",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "air"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "grant_keyword",
+              "keyword": "airborne",
+              "target": "chosen_unit",
+              "duration": "until_next_turn"
+            },
+            {
+              "type": "draw_spell"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "minion",
+        "range": "any",
+        "target_filter": "allied"
+      },
+      "ranged_value": 0,
+      "text": "Give an allied minion Airborne until your next turn. Draw a spell.",
+      "_implementation_notes": "Uses grant_keyword with duration until_next_turn for temporary Airborne, plus draw_spell."
+    },
+    {
+      "card_id": 11309,
+      "name": "Gift of the Serpent",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "fire"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "grant_keyword",
+              "keyword": "lethal",
+              "target": "chosen_unit",
+              "duration": "end_of_turn"
+            },
+            {
+              "type": "draw_spell"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "minion",
+        "range": "any",
+        "target_filter": "allied"
+      },
+      "ranged_value": 0,
+      "text": "Give an allied minion Lethal this turn. Draw a spell.",
+      "_implementation_notes": "Uses grant_keyword with duration end_of_turn for temporary Lethal, plus draw_spell."
+    },
+    {
+      "card_id": 11310,
+      "name": "Overpower",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 1,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "modify_power",
+              "amount": 2,
+              "target": "chosen_unit",
+              "duration": "end_of_turn"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "unit",
+        "range": "any",
+        "target_filter": "allied"
+      },
+      "ranged_value": 0,
+      "text": "Give an ally +2 power this turn.",
+      "_implementation_notes": "Uses modify_power with duration end_of_turn for temporary +2 attack. Targets any allied unit including avatar."
+    },
+    {
+      "card_id": 11311,
+      "name": "Gift of the Wolf",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "modify_power",
+              "amount": 2,
+              "target": "chosen_unit",
+              "duration": "end_of_turn"
+            },
+            {
+              "type": "draw_spell"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "minion",
+        "range": "any",
+        "target_filter": "allied"
+      },
+      "ranged_value": 0,
+      "text": "Give an allied minion +2 power this turn. Draw a spell.",
+      "_implementation_notes": "Uses modify_power with duration end_of_turn for temporary +2 attack, plus draw_spell. Targets allied minions only."
+    },
+    {
+      "card_id": 11312,
+      "name": "Riptide",
+      "type": "Magic",
+      "sub_types": [],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 1,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_cast",
+          "effects": [
+            {
+              "type": "move_card_location",
+              "target": "chosen_adjacent_unit"
+            },
+            {
+              "type": "draw_card"
+            }
+          ]
+        }
+      ],
+      "targeting_info": {
+        "requires_target": true,
+        "target_type": "site",
+        "site_filter": "water",
+        "effect_target_type": "adjacent_surface_unit"
+      },
+      "ranged_value": 0,
+      "text": "Target water site pulls in an aboveground unit it's adjacent to. Draw a card.",
+      "_implementation_notes": "Compound site+unit targeting: enumerates (water_site, adjacent_surface_unit) pairs. move_card_location pulls unit to site position, then draw_card."
+    },
+    {
+      "card_id": 1161,
+      "name": "Blood Ravens",
+      "type": "Minion",
+      "sub_types": ["Beast"],
+      "elements": ["air"],
+      "rarity": "Ordinary",
+      "cost": 1,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": ["airborne"],
+      "triggered_effects": [
+        {
+          "trigger": "on_after_strike_unit",
+          "effects": [
+            {
+              "type": "gain_life",
+              "target": "controller",
+              "amount": "strike_damage"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Airborne\n\nBlood Ravens' strike damage against units heals you.",
+      "_implementation_notes": "Lifelink via on_after_strike_unit trigger: gain life equal to strike damage dealt to units. Dynamic amount resolved from effect_context."
+    },
+    {
+      "card_id": 1162,
+      "name": "Vampire Bats",
+      "type": "Minion",
+      "sub_types": ["Beast"],
+      "elements": ["air"],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": ["airborne"],
+      "triggered_effects": [
+        {
+          "trigger": "on_after_strike_unit",
+          "effects": [
+            {
+              "type": "gain_life",
+              "target": "controller",
+              "amount": "strike_damage"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Airborne\n\nVampire Bats' strike damage against units heals you.",
+      "_implementation_notes": "Lifelink via on_after_strike_unit trigger: gain life equal to strike damage dealt to units. Dynamic amount resolved from effect_context."
+    },
+    {
+      "card_id": 1163,
+      "name": "Daperyll Vampire",
+      "type": "Minion",
+      "sub_types": ["Undead"],
+      "elements": ["air"],
+      "rarity": "Exceptional",
+      "cost": 5,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 1,
+      "earth_threshold": 0,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "static_effects": ["airborne"],
+      "triggered_effects": [
+        {
+          "trigger": "on_after_strike_unit",
+          "effects": [
+            {
+              "type": "gain_life",
+              "target": "controller",
+              "amount": "strike_damage"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Airborne\n\nDaperyll Vampire's strike damage against units heals you.",
+      "_implementation_notes": "Lifelink via on_after_strike_unit trigger: gain life equal to strike damage dealt to units. Dynamic amount resolved from effect_context."
+    },
+    {
+      "card_id": 1164,
+      "name": "Renatus Trueblood",
+      "type": "Minion",
+      "sub_types": ["Undead"],
+      "elements": ["air"],
+      "rarity": "Elite",
+      "cost": 5,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 2,
+      "earth_threshold": 0,
+      "attack": 4,
+      "defence": 4,
+      "life": null,
+      "static_effects": ["airborne"],
+      "triggered_effects": [
+        {
+          "trigger": "on_after_strike_unit",
+          "effects": [
+            {
+              "type": "gain_life",
+              "target": "controller",
+              "amount": "strike_damage"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Airborne\n\nRenatus Trueblood's strike damage against units heals you.",
+      "_implementation_notes": "Lifelink via on_after_strike_unit trigger: gain life equal to strike damage dealt to units. Dynamic amount resolved from effect_context."
+    },
+    {
+      "card_id": 1165,
+      "name": "Vile Imp",
+      "type": "Minion",
+      "sub_types": ["Demon"],
+      "elements": ["fire"],
+      "rarity": "Ordinary",
+      "cost": 2,
+      "fire_threshold": 1,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 2,
+      "defence": 2,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "deal_damage",
+              "amount": 2,
+              "target": "chosen_adjacent_unit",
+              "check_destruction": true
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Genesis → May deal 2 damage to target adjacent unit.",
+      "_implementation_notes": "Targeted unit genesis via chosen_adjacent_unit. Enumeration creates one action per adjacent unit + one decline action. Effect context provides target_card_id."
+    },
+    {
+      "card_id": 1166,
+      "name": "Bane Widow",
+      "type": "Minion",
+      "sub_types": ["Beast"],
+      "elements": ["fire"],
+      "rarity": "Exceptional",
+      "cost": 4,
+      "fire_threshold": 2,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "destroy_card",
+              "target": "chosen_here_minion"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Genesis → May kill target minion here.",
+      "_implementation_notes": "Targeted minion genesis via chosen_here_minion. Enumeration creates one action per minion at the same location + one decline action. Effect resolves as destroy_card."
+    },
+    {
+      "card_id": 1167,
+      "name": "Wraetannis Titan",
+      "type": "Minion",
+      "sub_types": [
+        "Giant"
+      ],
+      "elements": [
+        "earth"
+      ],
+      "rarity": "Elite",
+      "cost": 7,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 2,
+      "attack": 6,
+      "defence": 6,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "strike_each",
+              "scope": "here",
+              "exclude_self": true,
+              "target_filter": "enemy"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Genesis → Strike each enemy here.",
+      "_implementation_notes": "Genesis: strike_each scope=here target_filter=enemy. Uses source attack power, fires strike events."
+    },
+    {
+      "card_id": 1168,
+      "name": "Helpful Hob",
+      "type": "Minion",
+      "sub_types": [
+        "Faerie"
+      ],
+      "elements": [
+        "water"
+      ],
+      "rarity": "Ordinary",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 1,
+      "defence": 1,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [
+        {
+          "trigger": "on_enter",
+          "effects": [
+            {
+              "type": "untap_card",
+              "target": "chosen_adjacent_allied_unit"
+            }
+          ]
+        }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Genesis \u2192 Untap an adjacent ally.",
+      "_implementation_notes": "Genesis: untap_card targeting chosen_adjacent_allied_unit. Enumerates allied units adjacent to summon location."
+    },
+    {
+      "card_id": 1169,
+      "name": "Fail-not Bow",
+      "type": "Artifact",
+      "sub_types": ["Weapon"],
+      "elements": [],
+      "rarity": "Unique",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 0,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": null,
+      "defence": null,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "bearer_effects": [
+        { "type": "ranged_grant", "amount": 3 }
+      ],
+      "activated_abilities": [],
+      "ranged_value": 0,
+      "text": "Bearer has Ranged 3.",
+      "_implementation_notes": "Weapon artifact. Bearer gains Ranged 3 via ranged_grant bearer_effect."
+    },
+    {
+      "card_id": 1170,
+      "name": "Abaddon Succubus",
+      "type": "Minion",
+      "sub_types": ["Demon"],
+      "elements": ["water"],
+      "rarity": "Elite",
+      "cost": 4,
+      "fire_threshold": 0,
+      "water_threshold": 2,
+      "air_threshold": 0,
+      "earth_threshold": 0,
+      "attack": 3,
+      "defence": 3,
+      "life": null,
+      "static_effects": [],
+      "triggered_effects": [],
+      "ranged_value": 0,
+      "text": "Once on your turn, may lure target adjacent enemy minion to take a step closer. When it arrives, it takes 2 damage and you heal 2.",
+      "activated_abilities": [
+        {
+          "id": "lure_adjacent_enemy",
+          "cost": {
+            "once_per_turn": true
+          },
+          "effects": [
+            {
+              "type": "move_card_location",
+              "target": "chosen_adjacent_enemy_minion"
+            },
+            {
+              "type": "deal_damage",
+              "target": "chosen_adjacent_enemy_minion",
+              "amount": 2
+            },
+            {
+              "type": "gain_life",
+              "amount": 2,
+              "target": "controller"
+            }
+          ]
+        }
+      ],
+      "_implementation_notes": "Activated ability: once per turn, may lure target adjacent enemy minion to source position, deal 2 damage, heal 2. Uses chosen_adjacent_enemy_minion target type with move_card_location destination resolved to source card position."
     }
   ]
 }

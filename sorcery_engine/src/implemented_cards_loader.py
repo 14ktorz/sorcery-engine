@@ -81,6 +81,7 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         'moves_freely': Keyword.MOVES_FREELY,
         'landbound':   Keyword.LANDBOUND,
         'waterbound':  Keyword.WATERBOUND,
+        'cannot_move_to_defend': Keyword.CANNOT_MOVE_TO_DEFEND,
     }
     keywords = set()
     for s in card_data.get('static_effects', []):
@@ -151,24 +152,36 @@ def create_token_card(token_name: str, owner: str, instance_id: str) -> Card:
 def create_implemented_deck(
     element: Literal['air', 'earth', 'fire', 'water'],
     owner: Literal['p1', 'p2'],
-    seed: int = None
+    seed: int = None,
+    avatar_name: str | None = None,
 ) -> Tuple[Card, int, List[Card], List[Card]]:
     """
     Create deck using ONLY implemented cards.
-    
+
+    Args:
+        avatar_name: Optional avatar name (e.g. "Necromancer"). Defaults to first found.
+
     Returns:
         (avatar, starting_life, atlas, spellbook)
     """
     if seed is not None:
         random.seed(seed)
-    
+
     data = load_implemented_cards()
     all_cards = data['cards']
-    
+
     # === AVATAR ===
-    avatar_data = next((c for c in all_cards if c['type'] == 'Avatar'), None)
-    if avatar_data is None:
-        raise ValueError("No Avatar found in implemented_cards.json")
+    if avatar_name:
+        avatar_data = next(
+            (c for c in all_cards if c['type'] == 'Avatar' and c['name'] == avatar_name),
+            None,
+        )
+        if avatar_data is None:
+            raise ValueError(f"Avatar '{avatar_name}' not found in implemented_cards.json")
+    else:
+        avatar_data = next((c for c in all_cards if c['type'] == 'Avatar'), None)
+        if avatar_data is None:
+            raise ValueError("No Avatar found in implemented_cards.json")
     avatar = _convert_card_data_to_instance(avatar_data, owner, f"{owner}_avatar_0")
     starting_life = avatar_data.get('life', 20)
 
@@ -228,14 +241,21 @@ def create_implemented_deck(
         instance_counter += 1
         atlas.append(site)
         site_counts[site_name] += 1
-    # Fallback: fill remaining if not enough variety
-    while len(atlas) < 30:
+    # Fallback: fill remaining if not enough variety (still respect Unique limit)
+    fallback_attempts = 0
+    while len(atlas) < 30 and fallback_attempts < 2000:
+        fallback_attempts += 1
         site_data = random.choice(site_pool)
+        site_name = site_data['name']
+        site_rarity = site_data.get('rarity', 'Ordinary')
+        if site_rarity == 'Unique' and site_counts[site_name] >= 1:
+            continue
         site = _convert_card_data_to_instance(
             site_data, owner, f"{owner}_site_{instance_counter}"
         )
         instance_counter += 1
         atlas.append(site)
+        site_counts[site_name] += 1
     
     # === SPELLBOOK (Minions + Magic Spells + Artifacts) ===
     # Get minions for this element

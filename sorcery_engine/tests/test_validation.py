@@ -131,8 +131,11 @@ def test_all_spells_have_targeting_info():
 def test_cast_effects_schema():
     """Each on_cast triggered effect must have a 'type' key with a known value."""
     known_types = {"deal_damage", "deal_damage_each", "destroy_card", "draw_spell",
-                   "draw_site", "gain_life", "gain_mana", "gain_threshold", "lose_life",
-                   "remove_summoning_sickness", "create_token"}
+                   "draw_site", "draw_card", "gain_life", "gain_mana", "gain_threshold", "lose_life",
+                   "remove_summoning_sickness", "create_token", "modify_strike_damage",
+                   "move_card_location", "burrow_card", "unburrow_card", "tap_card", "untap_card",
+                   "optional_pay_mana", "grant_keyword", "modify_power",
+                   "strike_each"}
     implemented = _load_implemented_cards()
     if not implemented:
         pytest.skip("implemented_cards.json not found")

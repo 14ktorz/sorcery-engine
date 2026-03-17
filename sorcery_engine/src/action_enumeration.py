@@ -132,6 +132,81 @@ def _enumerate_choose_draw_source_actions(
 # ENUMERATION: STRUCTURAL ACTIONS
 # ============================================================================
 
+def _enumerate_on_enter_optional_choices(
+    card: Card,
+    available_mana: int,
+) -> List[dict[str, bool]]:
+    """
+    Enumerate feasible optional on_enter choices for a card.
+
+    Current supported optional wrapper:
+      {"id": "...", "type": "optional_pay_mana", "optional": true, "mana": N}
+
+    Returns:
+      - [] when the card has no optional wrappers (caller emits base action)
+      - list of choice maps {spec_id: bool} for explicit action branching
+    """
+    on_enter_specs = card.effects_for_trigger("on_enter")
+    optional_specs: list[tuple[str, int]] = []
+    for spec in on_enter_specs:
+        if spec.get("type") != "optional_pay_mana":
+            continue
+        if not bool(spec.get("optional", True)):
+            continue
+        spec_id = spec.get("id")
+        if not isinstance(spec_id, str) or not spec_id:
+            continue
+        mana_cost = max(0, int(spec.get("mana", 0) or 0))
+        optional_specs.append((spec_id, mana_cost))
+
+    if not optional_specs:
+        return []
+
+    branches: list[tuple[dict[str, bool], int]] = [({}, available_mana)]
+    for spec_id, mana_cost in optional_specs:
+        next_branches: list[tuple[dict[str, bool], int]] = []
+        for choice_map, mana_left in branches:
+            decline = dict(choice_map)
+            decline[spec_id] = False
+            next_branches.append((decline, mana_left))
+
+            if mana_left >= mana_cost:
+                pay = dict(choice_map)
+                pay[spec_id] = True
+                next_branches.append((pay, mana_left - mana_cost))
+        branches = next_branches
+
+    return [choice_map for choice_map, _ in branches]
+
+def _has_targeted_genesis(card: Card) -> bool:
+    """True if this card has an on_enter effect that requires choosing a target site."""
+    for spec in card.effects_for_trigger("on_enter"):
+        if spec.get("target") in {"chosen_site", "chosen_position"}:
+            return True
+    return False
+
+
+def _has_targeted_unit_genesis(card: Card) -> Optional[str]:
+    """Return the target type if card has on_enter that targets a unit, else None."""
+    for spec in card.effects_for_trigger("on_enter"):
+        t = spec.get("target")
+        if t in {"chosen_adjacent_unit", "chosen_nearby_unit", "chosen_here_minion",
+                 "chosen_adjacent_allied_unit"}:
+            return t
+    return None
+
+
+def _enumerate_nearby_site_positions(state: GameState, position: Position) -> List[Position]:
+    """Return positions of all sites nearby to `position` (not including `position` itself)."""
+    result = []
+    for pos, square in state.board.squares.items():
+        if square is None or pos == position:
+            continue
+        if position.is_nearby(pos):
+            result.append(pos)
+    return result
+
+
 def _enumerate_play_site_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
     Enumerate all legal play_site actions.
@@ -174,91 +249,210 @@ def _enumerate_play_site_actions(state: GameState, player: Literal["p1", "p2"]) 
                     candidate_positions.append(pos)
                     break
     
-    # Enumerate: site × position
+    # Enumerate: site × position (× optional choices × target site)
+    available_mana = state.p1_mana if player == "p1" else state.p2_mana
     for site_card in sites_in_hand:
+        choice_maps = _enumerate_on_enter_optional_choices(site_card, available_mana)
+        has_target = _has_targeted_genesis(site_card)
         for position in candidate_positions:
-            if validate_avatar_play_site(state, site_card, position, player).valid:
-                actions.append(make_play_site_action(player, site_card, position))
-    
+            if not validate_avatar_play_site(state, site_card, position, player).valid:
+                continue
+
+            # Build base metadata from optional choices
+            base_metadatas: list[dict] = []
+            if choice_maps:
+                for choice_map in choice_maps:
+                    base_metadatas.append({"on_enter_optional_choices": choice_map})
+            else:
+                base_metadatas.append({})
+
+            if has_target:
+                # Targeted genesis: one action per nearby site target.
+                # We use the FUTURE board state — after this site is placed at `position`,
+                # there will be a site at `position` itself, plus existing sites nearby.
+                # The target can be any site nearby to `position` (including pre-existing ones).
+                nearby_targets = _enumerate_nearby_site_positions(state, position)
+                # The newly placed site is at `position`; it's nearby to itself? No — exclude self.
+                # But other existing sites nearby to `position` are valid targets.
+                # If no nearby sites exist, the genesis has no valid targets, but the site can
+                # still be played (genesis just won't deal any damage).
+                if nearby_targets:
+                    for base_meta in base_metadatas:
+                        for target_pos in nearby_targets:
+                            meta = dict(base_meta)
+                            meta["on_enter_target_position"] = [target_pos.x, target_pos.y]
+                            actions.append(make_play_site_action(player, site_card, position, metadata=meta))
+                else:
+                    # No nearby sites — play site without target (genesis does nothing)
+                    for base_meta in base_metadatas:
+                        actions.append(make_play_site_action(
+                            player, site_card, position,
+                            metadata=base_meta if base_meta else None,
+                        ))
+            else:
+                for base_meta in base_metadatas:
+                    actions.append(make_play_site_action(
+                        player, site_card, position,
+                        metadata=base_meta if base_meta else None,
+                    ))
+
     return actions
+
+def _enumerate_adjacent_units(state: GameState, position: Position, region: Region) -> List[str]:
+    """Return instance IDs of all units (minions/artifacts/avatars) adjacent to position in the same region."""
+    result = []
+    for pos, square in state.board.squares.items():
+        if square is None or not position.is_adjacent(pos):
+            continue
+        if region == Region.SURFACE:
+            result.extend(square.units_on_surface)
+        elif region == Region.UNDERGROUND:
+            result.extend(square.units_underground)
+        elif region == Region.UNDERWATER:
+            result.extend(square.units_underwater)
+    # Also check avatars (surface only)
+    if region == Region.SURFACE:
+        for avatar in (state.p1_avatar, state.p2_avatar):
+            if avatar is not None and avatar.position is not None and position.is_adjacent(avatar.position):
+                result.append(avatar.card.instance_id)
+    return result
+
+
+def _enumerate_adjacent_allied_units(state: GameState, position: Position, region: Region, controller: str) -> List[str]:
+    """Return instance IDs of allied units (minions/artifacts/avatars) adjacent to position."""
+    all_adjacent = _enumerate_adjacent_units(state, position, region)
+    result = []
+    for uid in all_adjacent:
+        card = state.get_card(uid)
+        if card is not None and card.owner == controller:
+            result.append(uid)
+    return result
+
+
+def _enumerate_nearby_units(state: GameState, position: Position, region: Region) -> List[str]:
+    """Return instance IDs of all units nearby to position in the same region."""
+    result = []
+    for pos, square in state.board.squares.items():
+        if square is None or not position.is_nearby(pos):
+            continue
+        if region == Region.SURFACE:
+            result.extend(square.units_on_surface)
+        elif region == Region.UNDERGROUND:
+            result.extend(square.units_underground)
+        elif region == Region.UNDERWATER:
+            result.extend(square.units_underwater)
+    # Also check avatars (surface only)
+    if region == Region.SURFACE:
+        for avatar in (state.p1_avatar, state.p2_avatar):
+            if avatar is not None and avatar.position is not None and position.is_nearby(avatar.position):
+                result.append(avatar.card.instance_id)
+    return result
+
+
+def _enumerate_here_minions(state: GameState, position: Position, region: Region, exclude_id: Optional[str] = None) -> List[str]:
+    """Return instance IDs of all minions at the given position in the same region, excluding exclude_id."""
+    square = state.board.squares.get(position)
+    if square is None:
+        return []
+    if region == Region.SURFACE:
+        unit_ids = square.units_on_surface
+    elif region == Region.UNDERGROUND:
+        unit_ids = square.units_underground
+    elif region == Region.UNDERWATER:
+        unit_ids = square.units_underwater
+    else:
+        return []
+    result = []
+    for uid in unit_ids:
+        if uid == exclude_id:
+            continue
+        card = state.get_card(uid)
+        if card is not None and card.type == CardType.MINION:
+            result.append(uid)
+    return result
+
+
+def _enumerate_adjacent_enemy_minions(state: GameState, position: Position, region: Region, controller: str) -> List[str]:
+    """Return instance IDs of enemy minions adjacent to position (excludes avatars and artifacts)."""
+    all_adjacent = _enumerate_adjacent_units(state, position, region)
+    result = []
+    for uid in all_adjacent:
+        card = state.get_card(uid)
+        if card is not None and card.owner != controller and card.type == CardType.MINION:
+            result.append(uid)
+    return result
+
 
 def _enumerate_cast_minion_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
     """
     Enumerate all legal cast_minion actions.
-    
+
     Uses engine validation: validate_minion_summon()
+    Supports targeted unit genesis (e.g. "May deal 2 damage to target adjacent unit").
     """
     actions = []
-    
+
     # Get minions in hand
     zones = state.p1_zones if player == "p1" else state.p2_zones
     minions_in_hand = [card for card in zones.hand if card.type == CardType.MINION]
-    
+
     if not minions_in_hand:
         return actions
-    
+
     # Get controlled sites
     controlled_sites = [
         sq for sq in state.board.squares.values()
         if sq is not None and sq.owner == player
     ]
-    
+
     if not controlled_sites:
         return actions
-    
-    # Enumerate: minion × site
+
+    # Enumerate: minion × site (× region × genesis target)
     for minion_card in minions_in_hand:
         # Quick check: can afford?
         if not can_afford_spell(state, minion_card, player):
             continue
-        
+
+        target_type = _has_targeted_unit_genesis(minion_card)
+
         for site_square in controlled_sites:
-            if validate_minion_summon(
-                state,
-                minion_card,
-                site_square.position,
-                player,
-                target_region=Region.SURFACE,
-            ).valid:
-                actions.append(
-                    make_cast_minion_action(
-                        player,
-                        minion_card,
-                        site_square.position,
-                        target_region=Region.SURFACE,
-                    )
-                )
-            if validate_minion_summon(
-                state,
-                minion_card,
-                site_square.position,
-                player,
-                target_region=Region.UNDERGROUND,
-            ).valid:
-                actions.append(
-                    make_cast_minion_action(
-                        player,
-                        minion_card,
-                        site_square.position,
-                        target_region=Region.UNDERGROUND,
-                    )
-                )
-            if validate_minion_summon(
-                state,
-                minion_card,
-                site_square.position,
-                player,
-                target_region=Region.UNDERWATER,
-            ).valid:
-                actions.append(
-                    make_cast_minion_action(
-                        player,
-                        minion_card,
-                        site_square.position,
-                        target_region=Region.UNDERWATER,
-                    )
-                )
-    
+            for target_region in (Region.SURFACE, Region.UNDERGROUND, Region.UNDERWATER):
+                if not validate_minion_summon(
+                    state, minion_card, site_square.position, player,
+                    target_region=target_region,
+                ).valid:
+                    continue
+
+                if target_type is not None:
+                    # Targeted unit genesis: enumerate valid unit targets
+                    if target_type == "chosen_adjacent_unit":
+                        unit_ids = _enumerate_adjacent_units(state, site_square.position, target_region)
+                    elif target_type == "chosen_adjacent_allied_unit":
+                        unit_ids = _enumerate_adjacent_allied_units(state, site_square.position, target_region, player)
+                    elif target_type == "chosen_here_minion":
+                        unit_ids = _enumerate_here_minions(state, site_square.position, target_region)
+                    else:  # chosen_nearby_unit
+                        unit_ids = _enumerate_nearby_units(state, site_square.position, target_region)
+
+                    # One action per valid target
+                    for uid in unit_ids:
+                        actions.append(make_cast_minion_action(
+                            player, minion_card, site_square.position,
+                            target_region=target_region,
+                            metadata={"on_enter_target_card_id": uid},
+                        ))
+                    # "May" — always include a decline action (no target)
+                    actions.append(make_cast_minion_action(
+                        player, minion_card, site_square.position,
+                        target_region=target_region,
+                    ))
+                else:
+                    actions.append(make_cast_minion_action(
+                        player, minion_card, site_square.position,
+                        target_region=target_region,
+                    ))
+
     return actions
 
 def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
@@ -304,23 +498,40 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
                 target_type = targeting_info.get("target_type", "")
 
                 if target_type == "site":
-                    # Site-targeting spell (e.g. Four Fat Frogs)
+                    # Site-targeting spell (e.g. Four Fat Frogs, Riptide)
                     valid_positions = get_valid_spell_target_sites(
                         state,
                         magic_card,
                         player,
                         caster_id=caster_id,
                     )
-                    for pos in valid_positions:
-                        actions.append(
-                            make_cast_magic_action(
-                                player,
-                                magic_card,
-                                caster_id=caster_id,
-                                casting_region=caster_location.region,
-                                target_position=pos,
+                    effect_target_type = targeting_info.get("effect_target_type")
+                    if effect_target_type == "adjacent_surface_unit":
+                        # Compound target: site + adjacent surface unit (e.g. Riptide)
+                        for pos in valid_positions:
+                            adj_units = _enumerate_adjacent_units(state, pos, Region.SURFACE)
+                            for unit_id in adj_units:
+                                actions.append(
+                                    make_cast_magic_action(
+                                        player,
+                                        magic_card,
+                                        target_id=unit_id,
+                                        caster_id=caster_id,
+                                        casting_region=caster_location.region,
+                                        target_position=pos,
+                                    )
+                                )
+                    else:
+                        for pos in valid_positions:
+                            actions.append(
+                                make_cast_magic_action(
+                                    player,
+                                    magic_card,
+                                    caster_id=caster_id,
+                                    casting_region=caster_location.region,
+                                    target_position=pos,
+                                )
                             )
-                        )
                 else:
                     # Card-targeting spell (unit, minion, artifact, etc.)
                     valid_targets = get_valid_spell_targets(
@@ -827,7 +1038,59 @@ def _enumerate_activate_ability_actions(state: GameState, player: Literal["p1", 
                 continue
             if cost.get("once_per_turn") and ability["id"] in card.abilities_used_this_turn:
                 continue
-            actions.append(make_activate_ability_action(player, card.instance_id, ability["id"]))
+
+            # Check if any effect in this ability requires a target
+            target_type = None
+            for eff_spec in ability.get("effects", []):
+                t = eff_spec.get("target")
+                if t in ("chosen_adjacent_location", "chosen_nearby_location",
+                         "chosen_adjacent_enemy_minion", "chosen_adjacent_unit",
+                         "chosen_adjacent_allied_unit", "chosen_nearby_unit"):
+                    target_type = t
+                    break
+
+            if target_type in ("chosen_adjacent_location", "chosen_nearby_location"):
+                # Location-targeted ability: enumerate one action per valid target position
+                card_loc = get_card_location(state, card.instance_id)
+                if card_loc is None:
+                    continue
+                card_pos = card_loc.position
+                for pos in state.board.squares:
+                    if pos == card_pos:
+                        continue
+                    if target_type == "chosen_adjacent_location" and not card_pos.is_adjacent(pos):
+                        continue
+                    if target_type == "chosen_nearby_location" and not card_pos.is_nearby(pos):
+                        continue
+                    actions.append(make_activate_ability_action(
+                        player, card.instance_id, ability["id"],
+                        target_position=pos,
+                    ))
+            elif target_type is not None:
+                # Unit-targeted ability: enumerate one action per valid target unit
+                card_loc = get_card_location(state, card.instance_id)
+                if card_loc is None:
+                    continue
+                card_pos = card_loc.position
+                region = card_loc.region
+                if target_type == "chosen_adjacent_enemy_minion":
+                    unit_ids = _enumerate_adjacent_enemy_minions(state, card_pos, region, player)
+                elif target_type == "chosen_adjacent_unit":
+                    unit_ids = _enumerate_adjacent_units(state, card_pos, region)
+                elif target_type == "chosen_adjacent_allied_unit":
+                    unit_ids = _enumerate_adjacent_allied_units(state, card_pos, region, player)
+                elif target_type == "chosen_nearby_unit":
+                    unit_ids = _enumerate_nearby_units(state, card_pos, region)
+                else:
+                    unit_ids = []
+                for uid in unit_ids:
+                    actions.append(make_activate_ability_action(
+                        player, card.instance_id, ability["id"],
+                        target_position=card_pos,
+                        target_card_id=uid,
+                    ))
+            else:
+                actions.append(make_activate_ability_action(player, card.instance_id, ability["id"]))
 
     return actions
 

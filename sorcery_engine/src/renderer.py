@@ -383,7 +383,7 @@ def _render_header(
     state: GameState,
     last_action: Optional["Action"],
 ) -> list[str]:
-    """Return 5 lines: separator, turn/phase/mana, life totals, last action, separator."""
+    """Return header lines: separator, turn, hand counts, life totals, last action, separator."""
     p1       = state.p1_avatar
     p2       = state.p2_avatar
     p1_door  = _c(" [DOOR]", BOLD_YELLOW) if p1.at_deaths_door else ""
@@ -392,7 +392,7 @@ def _render_header(
     grid_w   = ROW_LABEL_W + 5 * CELL_W   # matches grid line width
     sep      = _c("═" * grid_w, GRAY)
 
-    # ── line 1: turn / phase / mana / active player ──────────────────────────
+    # line 1: turn / phase / mana / active player
     active_label = (
         _c("P1", BOLD_CYAN)    if state.active_player == "p1"
         else _c("P2", BOLD_MAGENTA)
@@ -407,7 +407,15 @@ def _render_header(
         + "   Active: " + active_label
     )
 
-    # ── line 2: avatar life totals ───────────────────────────────────────────
+    # line 2: hand counts
+    hand_line = (
+        "  "
+        + _c(f"P1 hand:{len(state.p1_zones.hand)}", CYAN)
+        + "    "
+        + _c(f"P2 hand:{len(state.p2_zones.hand)}", MAGENTA)
+    )
+
+    # line 3: avatar life totals
     life_line = (
         "  "
         + _c(f"P1 {p1.card.name}  {p1.life}/{p1.max_life} hp", CYAN) + p1_door
@@ -415,7 +423,7 @@ def _render_header(
         + _c(f"P2 {p2.card.name}  {p2.life}/{p2.max_life} hp", MAGENTA) + p2_door
     )
 
-    # ── line 3: last action ───────────────────────────────────────────────────
+    # line 4: last action
     if last_action is not None:
         ap_str = (
             _c("P1", CYAN) if last_action.player == "p1"
@@ -425,8 +433,7 @@ def _render_header(
         ap_str = ""
     action_line = "  Last: " + ap_str + _c(_action_desc(state, last_action), WHITE)
 
-    return [sep, turn_line, life_line, action_line, sep]
-
+    return [sep, turn_line, hand_line, life_line, action_line, sep]
 
 # ─────────────────────────────── avatar bar ──────────────────────────────────
 

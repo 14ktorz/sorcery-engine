@@ -44,6 +44,7 @@ SUPPORTED_TRIGGERS = [
     "Deathrite",      # on_destroy
     "end of your turn",   # on_end_of_turn
     "start of your turn", # on_start_of_turn
+    "strikes a unit",     # on_strike_unit
 ]
 
 # (effect_name, regex_pattern) — add new rows as engine effects are implemented
@@ -56,16 +57,19 @@ SUPPORTED_EFFECTS_PATTERNS: list[tuple[str, str]] = [
     ("deal_damage_nearby",r"deal \d+ damage to each (other )?(unit|minion) (at |in )?nearby|deal \d+ damage to (each|all) adjacent"),
     ("destroy_self",      r"dies at the end|die at the end"),
     ("deal_damage_target",r"deal \d+ damage to (target|nearby) (unit|minion)"),
+    ("create_token",      r"(create|summon) \d+ .* tokens?|put \d+ .* tokens?"),
+    ("tap_ability",       r"tap →|taps? →"),
+    ("gain_mana",         r"gain \d+ mana|gains? \d+ mana"),
 ]
 
 # Features that block implementation — add/remove as engine evolves
+# NOTE: "tap" removed — tap-activated abilities are fully supported
+# NOTE: "token" removed — token creation (CREATE_TOKEN) is fully supported
 UNSUPPORTED_PATTERNS: list[tuple[str, str]] = [
-    ("tap",                   r"\btap\b|taps?\s+→|→.*tap"),
     ("banish",                r"\bbanish\b"),
     ("discard",               r"\bdiscard\b"),
     ("silence",               r"\bsilence\b"),
     ("transform",             r"transform|becomes?\s+a"),
-    ("token",                 r"\btoken\b"),
     ("sacrifice",             r"\bsacrifice\b"),
     ("ward",                  r"\bward\b"),
     ("disabled",              r"\bdisabled\b|\bdisable\b"),

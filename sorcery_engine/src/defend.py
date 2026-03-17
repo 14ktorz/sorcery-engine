@@ -22,7 +22,7 @@ from actions import ValidationResult
 from effects import Effect, EffectType, resolve_effect
 from execution_mode import ExecutionMode
 import movement
-from abilities import has_charge, can_be_targeted_by_attack
+from abilities import has_charge, has_cannot_move_to_defend, can_be_targeted_by_attack
 
 # ============================================================================
 # DEFEND VALIDATION
@@ -72,7 +72,7 @@ def can_defend(
     
     if defender.summoning_sick and not has_charge(defender):
         return ValidationResult.fail("Defender has summoning sickness")
-    
+
     # If attacker is known, defender must be targetable by that attacker.
     # (e.g. Airborne defenders cannot be targeted by non-Airborne attackers.)
     if attacker_id is not None:
@@ -92,6 +92,11 @@ def can_defend(
 
     if current_loc == attack_location:
         return ValidationResult.ok()
+
+    # Unit is at a different location — movement required.
+    # "Can't move to defend" blocks this.
+    if has_cannot_move_to_defend(defender):
+        return ValidationResult.fail("Unit can't move to defend")
 
     path_validation = movement.validate_movement_path(
         state,

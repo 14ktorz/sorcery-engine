@@ -18,7 +18,9 @@
       "Bash(del:*)",
       "Bash(findstr:*)",
       "Bash(python3:*)",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Bash(PYTHONIOENCODING=utf-8 python:*)",
+      "Bash(PYTHONPATH=src PYTHONIOENCODING=utf-8 python:*)"
     ]
   }
 }

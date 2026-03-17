@@ -110,11 +110,17 @@ def resolve_storyline_events(
             specs = source_card.effects_for_trigger(trigger_name)
             if specs:
                 logs.append(f"{source_card.name} {trigger_name} trigger")
+                event_effect_context = None
+                if isinstance(event.metadata, dict):
+                    ctx = event.metadata.get("effect_context")
+                    if isinstance(ctx, dict):
+                        event_effect_context = ctx
                 current_state, effect_logs = execute_effect_specs(
                     current_state,
                     specs,
                     event.controller,
                     source_card_id=event.source_card_id,
+                    effect_context=event_effect_context,
                 )
                 logs.extend(effect_logs)
                 # TODO [INTERRUPT]: if execute_effect_specs returns new events,

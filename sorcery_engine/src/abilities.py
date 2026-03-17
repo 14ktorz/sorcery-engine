@@ -60,6 +60,10 @@ def has_immobile(card: Card) -> bool:
     """Check if card has Immobile"""
     return Keyword.IMMOBILE in card.keywords
 
+def has_cannot_move_to_defend(card: Card) -> bool:
+    """Check if card has Can't move to defend"""
+    return Keyword.CANNOT_MOVE_TO_DEFEND in card.keywords
+
 def has_landbound(card: Card) -> bool:
     """Check if card has Landbound (can only occupy land/non-water sites)"""
     return Keyword.LANDBOUND in card.keywords

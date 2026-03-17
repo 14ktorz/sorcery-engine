@@ -45,7 +45,7 @@ tests/             pytest test suite
 ```
 python game_runner.py
 ```
-Current demo: Fire vs Earth with batch-2 cards (Ignited, Flaming Skull, Infernal Legion, Kettletop Leprechaun).
+Current demo: Necromancer (air) vs Water, with forced cards (Novice Necromancer, Croaking Swamp, Sir Gaheris).
 
 ## Card analysis cache (`docs/card_analysis_cache.json`)
 
@@ -80,6 +80,12 @@ The cache uses regex pattern matching. Always cross-check candidate cards agains
 | Immolation | Fire | Deal 7 damage to nearby minion |
 | Divine Healing | Earth | Gain 7 life |
 | Fatality | Air+Fire | Kill target wounded minion |
+| Four Fat Frogs | Water | Summon 4 Frog tokens to an allied site |
+| Charge | Fire | Remove summoning sickness from target allied minion |
+| Power of Flight | Air | Give allied minion Airborne until next turn, draw a spell |
+| Gift of the Serpent | Fire | Give allied minion Lethal this turn, draw a spell |
+| Overpower | Earth | Give an ally +2 power this turn |
+| Gift of the Wolf | Earth | Give an allied minion +2 power this turn, draw a spell |
 
 ## Bot architecture invariant
 The bot **never constructs actions**. It only selects from the canonical list produced by `enumerate_legal_actions` / `enumerate_legal_actions_with_pass`. Any action the bot picks must already exist in that list — this is enforced by `_ensure_action_in_legal_list`.

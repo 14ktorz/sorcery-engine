@@ -45,6 +45,11 @@ class EffectType(Enum):
     GAIN_THRESHOLD = "gain_threshold"    # Temporary elemental threshold bonus (until end of turn)
     PROVIDE_THRESHOLD = "provide_threshold"  # Permanent elemental threshold (while source exists)
     CREATE_TOKEN = "create_token"  # Summon token card(s) to a target site position
+    MODIFY_STRIKE_DAMAGE = "modify_strike_damage"  # Generic strike-damage modifier in combat context
+    GRANT_KEYWORD = "grant_keyword"  # Temporarily grant a keyword to a unit
+    MODIFY_POWER = "modify_power"  # Temporarily modify a unit's attack power
+    STRIKE_EACH = "strike_each"  # Strike (attack-power damage + strike events) each unit at scope
+    DRAW_CARD = "draw_card"  # Player's choice: spell or site (bot defaults to spell)
 
 
 @dataclass(frozen=True)
@@ -75,6 +80,17 @@ def _resolve_target_player(
     if target_player == "opponent":
         return "p2" if controller == "p1" else "p1"
     return target_player
+
+
+def _get_player_mana(state: GameState, player: Literal["p1", "p2"]) -> int:
+    return state.p1_mana if player == "p1" else state.p2_mana
+
+
+def _set_player_mana(state: GameState, player: Literal["p1", "p2"], mana: int) -> None:
+    if player == "p1":
+        state.p1_mana = mana
+    else:
+        state.p2_mana = mana
 
 
 def _draw_from_deck(
@@ -279,6 +295,13 @@ def _handle_draw_spell(
     return state, [f"  Effect DRAW_SPELL: drew {len(drawn)} spell card(s)."]
 
 
+def _handle_draw_card(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    """'Draw a card' = player's choice of spell or site. Bot defaults to spell."""
+    return _handle_draw_spell(state, effect, controller, target_player)
+
+
 def _handle_gain_life(
     state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
 ) -> tuple[GameState, list[str]]:
@@ -399,7 +422,7 @@ def _handle_deal_damage(
 def _handle_deal_damage_each(
     state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
 ) -> tuple[GameState, list[str]]:
-    """Deal X damage to every unit at scope location (here or nearby)."""
+    """Deal X damage to every unit at scope location (here, nearby, or target_site)."""
     amount = max(0, effect.amount if effect.amount is not None else 0)
     source_id = effect.source_card_id
     scope = effect.metadata.get("scope", "here")
@@ -408,25 +431,38 @@ def _handle_deal_damage_each(
     if source_id is None:
         return state, ["  Effect DEAL_DAMAGE_EACH: missing source_card_id."]
 
-    source_location = get_card_location(state, source_id)
-    if source_location is None:
-        return state, ["  Effect DEAL_DAMAGE_EACH: source not on board."]
+    # For target_site scope, use the provided target_position instead of source location
+    if scope == "target_site":
+        target_pos = effect.target_position
+        if target_pos is None:
+            return state, ["  Effect DEAL_DAMAGE_EACH (target_site): missing target_position."]
+        target_ids: list[str] = []
+        square = state.board.squares.get(target_pos)
+        if square is not None:
+            for uid in square.units_on_surface:
+                if exclude_self and uid == source_id:
+                    continue
+                target_ids.append(uid)
+    else:
+        source_location = get_card_location(state, source_id)
+        if source_location is None:
+            return state, ["  Effect DEAL_DAMAGE_EACH: source not on board."]
 
-    source_pos = source_location.position
+        source_pos = source_location.position
 
-    # Collect all unit IDs in scope, snapshotted before any damage resolves
-    target_ids: list[str] = []
-    for pos, square in state.board.squares.items():
-        if square is None:
-            continue
-        if scope == "here" and pos != source_pos:
-            continue
-        if scope == "nearby" and not source_pos.is_nearby(pos):
-            continue
-        for uid in square.units_on_surface:
-            if exclude_self and uid == source_id:
+        # Collect all unit IDs in scope, snapshotted before any damage resolves
+        target_ids = []
+        for pos, square in state.board.squares.items():
+            if square is None:
                 continue
-            target_ids.append(uid)
+            if scope == "here" and pos != source_pos:
+                continue
+            if scope == "nearby" and not source_pos.is_nearby(pos):
+                continue
+            for uid in square.units_on_surface:
+                if exclude_self and uid == source_id:
+                    continue
+                target_ids.append(uid)
 
     logs: list[str] = [f"  Effect DEAL_DAMAGE_EACH ({scope}): dealing {amount} dmg to {len(target_ids)} units."]
     for uid in target_ids:
@@ -439,6 +475,83 @@ def _handle_deal_damage_each(
         )
         state, sub_logs = resolve_effect(state, sub_effect, controller)
         logs.extend(sub_logs)
+    return state, logs
+
+
+def _handle_strike_each(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    """Strike each unit at scope location using the source card's attack power.
+
+    Supports metadata:
+      - scope: "here" (default), "nearby", "adjacent"
+      - exclude_self: bool (default True)
+      - target_filter: "enemy" / "allied" / None (default None = all)
+    Each strike fires on_strike_unit / on_after_strike_unit events via combat.apply_strike.
+    """
+    # Lazy import to avoid circular dependency (combat imports from effects)
+    from combat import apply_strike
+
+    source_id = effect.source_card_id
+    scope = effect.metadata.get("scope", "here")
+    exclude_self = effect.metadata.get("exclude_self", True)
+    target_filter = effect.metadata.get("target_filter")
+
+    if source_id is None:
+        return state, ["  Effect STRIKE_EACH: missing source_card_id."]
+
+    source = state.get_card(source_id)
+    if source is None:
+        return state, ["  Effect STRIKE_EACH: source card not found."]
+
+    source_location = get_card_location(state, source_id)
+    if source_location is None:
+        return state, ["  Effect STRIKE_EACH: source not on board."]
+
+    source_pos = source_location.position
+
+    # Collect target unit IDs (snapshotted before any damage resolves)
+    target_ids: list[str] = []
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+        if scope == "here" and pos != source_pos:
+            continue
+        if scope == "nearby" and not source_pos.is_nearby(pos):
+            continue
+        if scope == "adjacent" and not source_pos.is_adjacent(pos):
+            continue
+        for uid in square.units_on_surface:
+            if exclude_self and uid == source_id:
+                continue
+            unit = state.get_card(uid)
+            if unit is None:
+                continue
+            if target_filter == "enemy" and unit.owner == source.owner:
+                continue
+            if target_filter == "allied" and unit.owner != source.owner:
+                continue
+            target_ids.append(uid)
+
+    logs: list[str] = [f"  Effect STRIKE_EACH ({scope}): striking {len(target_ids)} units."]
+    for uid in target_ids:
+        target = state.get_card(uid)
+        if target is None:
+            continue
+        # Re-fetch source in case its state changed from prior strikes
+        source = state.get_card(source_id)
+        if source is None:
+            break
+        state = apply_strike(state, source, target, logs)
+        # Check for destruction after each strike
+        target = state.get_card(uid)
+        if target is not None and _is_destroyed(target):
+            destroy_effect = Effect(
+                effect_type=EffectType.DESTROY_CARD,
+                target_card_id=uid,
+            )
+            state, destroy_logs = resolve_effect(state, destroy_effect, controller)
+            logs.extend(destroy_logs)
     return state, logs
 
 
@@ -479,6 +592,61 @@ def _handle_remove_summoning_sickness(
         return state, [f"  Effect REMOVE_SUMMONING_SICKNESS: target not found ({target_card_id})."]
     card.summoning_sick = False
     return state, ["  Effect REMOVE_SUMMONING_SICKNESS: cleared."]
+
+
+def _handle_grant_keyword(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    target_card_id = effect.target_card_id
+    if target_card_id is None:
+        return state, ["  Effect GRANT_KEYWORD: missing target_card_id."]
+    card = state.get_card(target_card_id)
+    if card is None:
+        return state, [f"  Effect GRANT_KEYWORD: target not found ({target_card_id})."]
+    kw_map = {kw.value: kw for kw in Keyword}
+    kw = kw_map.get(effect.metadata.get("keyword", ""))
+    if kw is None:
+        return state, [f"  Effect GRANT_KEYWORD: unknown keyword '{effect.metadata.get('keyword')}'."]
+    already_had = kw in card.keywords
+    card.keywords.add(kw)
+    if not already_had:
+        card.active_effects.append(
+            ActiveEffect(
+                effect_type="keyword_grant",
+                keyword=kw,
+                source_id=effect.source_card_id or "",
+                expires_turn=effect.metadata.get("expires_turn"),
+                metadata={"controller": controller},
+            )
+        )
+    return state, [f"  Effect GRANT_KEYWORD: granted {kw.value} to {card.name}."]
+
+
+def _handle_modify_power(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    target_card_id = effect.target_card_id
+    if target_card_id is None:
+        return state, ["  Effect MODIFY_POWER: missing target_card_id."]
+    card = state.get_card(target_card_id)
+    if card is None:
+        return state, [f"  Effect MODIFY_POWER: target not found ({target_card_id})."]
+
+    amount = int(effect.amount or 0)
+    if amount == 0:
+        return state, ["  Effect MODIFY_POWER: amount is 0; no-op."]
+
+    card.attack = (card.attack or 0) + amount
+    card.active_effects.append(
+        ActiveEffect(
+            effect_type="modify_power",
+            metadata={"amount": amount, "controller": controller},
+            source_id=effect.source_card_id or "",
+            expires_turn=effect.metadata.get("expires_turn"),
+        )
+    )
+    sign = "+" if amount > 0 else ""
+    return state, [f"  Effect MODIFY_POWER: {card.name} gets {sign}{amount} power (now {card.attack})."]
 
 
 def _handle_move_card_location(
@@ -577,6 +745,12 @@ def _handle_pick_up_artifact(
 
     if artifact_id in square.artifacts_on_surface:
         square.artifacts_on_surface.remove(artifact_id)
+    # Clean up old bearer if artifact was already carried by another unit.
+    old_bearer_id = artifact.bearer_id
+    if old_bearer_id and old_bearer_id != unit_id:
+        old_bearer = state.get_card(old_bearer_id)
+        if old_bearer and artifact_id in old_bearer.carried_artifact_ids:
+            old_bearer.carried_artifact_ids.remove(artifact_id)
     artifact.bearer_id = unit_id
     if artifact_id not in unit.carried_artifact_ids:
         unit.carried_artifact_ids.append(artifact_id)
@@ -598,6 +772,13 @@ def _handle_pick_up_artifact(
                     unit.active_effects.append(
                         ActiveEffect(effect_type="keyword_grant", keyword=kw, source_id=artifact_id)
                     )
+        elif spec_type == "ranged_grant":
+            bonus = spec.get("amount", 0)
+            if bonus > 0:
+                unit.ranged_value += bonus
+                unit.active_effects.append(
+                    ActiveEffect(effect_type="ranged_grant", amount=bonus, source_id=artifact_id)
+                )
     if bool(effect.metadata.get("track_turn", True)):
         state.units_picked_up_this_turn.add(unit_id)
 
@@ -633,6 +814,8 @@ def _handle_drop_artifact(
     for e in unit.active_effects:
         if e.source_id == artifact_id and e.effect_type == "keyword_grant" and e.keyword is not None:
             unit.keywords.discard(e.keyword)
+        elif e.source_id == artifact_id and e.effect_type == "ranged_grant" and e.amount:
+            unit.ranged_value = max(0, unit.ranged_value - e.amount)
     # Remove all active effects on the unit that were applied by this artifact.
     unit.active_effects = [e for e in unit.active_effects if e.source_id != artifact_id]
     if artifact_id not in square.artifacts_on_surface:
@@ -831,6 +1014,23 @@ def _handle_set_card_damage(
     return state, ["  Effect SET_CARD_DAMAGE: damage updated."]
 
 
+def _handle_modify_strike_damage(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    """Adjust in-flight strike damage via a combat-provided context dict.
+
+    The combat layer passes a mutable dict in metadata["effect_context"] with
+    key "strike_damage_mod". This effect increments that key.
+    """
+    context = effect.metadata.get("effect_context")
+    if not isinstance(context, dict):
+        return state, ["  Effect MODIFY_STRIKE_DAMAGE: missing effect_context; no-op."]
+
+    amount = int(effect.amount or 0)
+    context["strike_damage_mod"] = int(context.get("strike_damage_mod", 0)) + amount
+    return state, [f"  Effect MODIFY_STRIKE_DAMAGE: strike damage {'+' if amount >= 0 else ''}{amount}."]
+
+
 def _handle_create_token(
     state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
 ) -> tuple[GameState, list[str]]:
@@ -838,6 +1038,8 @@ def _handle_create_token(
 
     Required metadata:
         token_name (str): Name of the token template in implemented_cards.json
+        carry_to_source (bool): If true, auto-carry created artifact token(s)
+            to source_card_id.
     Effect fields:
         count: Number of tokens to create (default 1)
         target_position: Board position of the target site
@@ -858,22 +1060,45 @@ def _handle_create_token(
         return state, [f"  Effect CREATE_TOKEN: no site at position {target_pos}."]
 
     count = effect.count or 1
+    carry_to_source = bool(effect.metadata.get("carry_to_source", False))
+    source_id = effect.source_card_id
     logs: list[str] = []
 
-    # Find a unique counter for token instance_ids
-    existing_token_count = sum(
-        1 for cid in state.all_cards if f"_{token_name.lower().replace(' ', '_')}_token_" in cid
-    )
-
     for i in range(count):
-        token_idx = existing_token_count + i + 1
-        instance_id = f"{controller}_{token_name.lower().replace(' ', '_')}_token_{token_idx}"
+        state._next_token_seq += 1
+        instance_id = f"{controller}_{token_name.lower().replace(' ', '_')}_token_{state._next_token_seq}"
         token_card = create_token_card(token_name, controller, instance_id)
-        token_card.summoning_sick = True
+        token_card.summoning_sick = token_card.type == CardType.MINION
 
         state.register_card(token_card)
-        square.units_on_surface.append(instance_id)
+        if token_card.type == CardType.MINION:
+            square.units_on_surface.append(instance_id)
+        elif token_card.type == CardType.ARTIFACT:
+            square.artifacts_on_surface.append(instance_id)
+        else:
+            logs.append(
+                f"  Effect CREATE_TOKEN: unsupported token type for {token_name} ({token_card.type.value})."
+            )
+            continue
         logs.append(f"  Effect CREATE_TOKEN: created {token_name} token ({instance_id}) at {target_pos}.")
+
+        if carry_to_source:
+            if source_id is None:
+                logs.append("  Effect CREATE_TOKEN: carry_to_source requested but source_card_id missing.")
+            elif token_card.type != CardType.ARTIFACT:
+                logs.append("  Effect CREATE_TOKEN: carry_to_source only supports artifact tokens.")
+            else:
+                state, pickup_logs = resolve_effect(
+                    state,
+                    Effect(
+                        effect_type=EffectType.PICK_UP_ARTIFACT,
+                        target_card_id=instance_id,
+                        source_card_id=source_id,
+                        metadata={"track_turn": False},
+                    ),
+                    controller,
+                )
+                logs.extend(pickup_logs)
 
         state, enter_logs = check_and_trigger_on_enter(state, instance_id, controller)
         logs.extend(enter_logs)
@@ -884,6 +1109,7 @@ def _handle_create_token(
 _EFFECT_DISPATCH: dict[EffectType, Any] = {
     EffectType.DRAW_SITE:                 _handle_draw_site,
     EffectType.DRAW_SPELL:                _handle_draw_spell,
+    EffectType.DRAW_CARD:                 _handle_draw_card,
     EffectType.GAIN_LIFE:                 _handle_gain_life,
     EffectType.LOSE_LIFE:                 _handle_lose_life,
     EffectType.LIFE_LOSS:                 _handle_lose_life,
@@ -903,10 +1129,14 @@ _EFFECT_DISPATCH: dict[EffectType, Any] = {
     EffectType.UNBURROW_SITE:             _handle_unburrow_site,
     EffectType.DESTROY_CARD:              _handle_destroy_card,
     EffectType.SET_CARD_DAMAGE:           _handle_set_card_damage,
+    EffectType.MODIFY_STRIKE_DAMAGE:      _handle_modify_strike_damage,
     EffectType.GAIN_MANA:                 _handle_gain_mana,
     EffectType.GAIN_THRESHOLD:            _handle_gain_threshold,
     EffectType.PROVIDE_THRESHOLD:         _handle_provide_threshold,
     EffectType.CREATE_TOKEN:              _handle_create_token,
+    EffectType.GRANT_KEYWORD:             _handle_grant_keyword,
+    EffectType.MODIFY_POWER:              _handle_modify_power,
+    EffectType.STRIKE_EACH:               _handle_strike_each,
 }
 
 
@@ -961,12 +1191,40 @@ _SPEC_TYPE_MAP: dict[str, EffectType] = {
     "gain_mana":                 EffectType.GAIN_MANA,
     "gain_threshold":            EffectType.GAIN_THRESHOLD,
     "provide_threshold":         EffectType.PROVIDE_THRESHOLD,
+    "modify_strike_damage":      EffectType.MODIFY_STRIKE_DAMAGE,
     "lose_life":                 EffectType.LOSE_LIFE,
     "remove_summoning_sickness": EffectType.REMOVE_SUMMONING_SICKNESS,
+    "tap_card":                 EffectType.TAP_CARD,
+    "untap_card":               EffectType.UNTAP_CARD,
     "unburrow_card":            EffectType.UNBURROW_CARD,
     "unburrow_site":            EffectType.UNBURROW_SITE,
     "create_token":             EffectType.CREATE_TOKEN,
+    "grant_keyword":            EffectType.GRANT_KEYWORD,
+    "modify_power":             EffectType.MODIFY_POWER,
+    "strike_each":              EffectType.STRIKE_EACH,
+    "draw_card":                EffectType.DRAW_CARD,
+    "move_card_location":       EffectType.MOVE_CARD_LOCATION,
 }
+
+
+def _resolve_optional_spec_decision(
+    spec: dict,
+    effect_context: Optional[dict[str, Any]],
+) -> bool:
+    """Resolve optional activation decision for a spec.
+
+    Decision order:
+      1) effect_context["optional_choices"][spec["id"]] when present
+      2) spec["auto_activate"] when present
+      3) default True (auto-activate)
+    """
+    choices = effect_context.get("optional_choices") if isinstance(effect_context, dict) else None
+    spec_id = spec.get("id")
+    if isinstance(choices, dict) and isinstance(spec_id, str) and spec_id in choices:
+        return bool(choices[spec_id])
+    if "auto_activate" in spec:
+        return bool(spec.get("auto_activate"))
+    return True
 
 
 def execute_effect_specs(
@@ -976,6 +1234,7 @@ def execute_effect_specs(
     target_card_id: Optional[str] = None,
     source_card_id: Optional[str] = None,
     target_position: Optional[Position] = None,
+    effect_context: Optional[dict[str, Any]] = None,
 ) -> tuple[GameState, list[str]]:
     """
     Execute a list of effect spec dicts from card data.
@@ -983,9 +1242,70 @@ def execute_effect_specs(
     Each spec is a plain dict with at minimum a "type" key.  The "target"
     key resolves to either a card id ("chosen_unit") or a player
     ("controller" / "opponent").  Unknown types are logged as TODOs.
+
+    Special wrapper spec:
+      - optional_pay_mana:
+          {
+            "id": "optional_key",
+            "type": "optional_pay_mana",
+            "optional": true,
+            "mana": 1,
+            "effects": [ ... nested specs ... ]
+          }
+        If optional is true, the resolver checks effect_context["optional_choices"]
+        for the spec id; absent explicit choice it auto-activates by default.
     """
+    # Allow effect_context to provide a target_position (e.g. targeted genesis)
+    if target_position is None and isinstance(effect_context, dict):
+        ctx_tp = effect_context.get("target_position")
+        if isinstance(ctx_tp, Position):
+            target_position = ctx_tp
+
+    # Allow effect_context to provide a target_card_id (e.g. targeted unit genesis)
+    if target_card_id is None and isinstance(effect_context, dict):
+        ctx_tcid = effect_context.get("target_card_id")
+        if isinstance(ctx_tcid, str):
+            target_card_id = ctx_tcid
+
     logs: list[str] = []
     for spec in specs:
+        spec_type_name = spec.get("type", "")
+
+        if spec_type_name == "optional_pay_mana":
+            optional = bool(spec.get("optional", True))
+            if optional and not _resolve_optional_spec_decision(spec, effect_context):
+                logs.append("  Optional effect declined.")
+                continue
+
+            mana_cost = max(0, int(spec.get("mana", 0) or 0))
+            current_mana = _get_player_mana(state, controller)
+            if current_mana < mana_cost:
+                logs.append(
+                    f"  Optional effect skipped: insufficient mana (need {mana_cost}, have {current_mana})."
+                )
+                continue
+
+            if mana_cost > 0:
+                _set_player_mana(state, controller, current_mana - mana_cost)
+                logs.append(f"  Optional effect paid {mana_cost} mana.")
+
+            nested_specs = spec.get("effects", [])
+            if not isinstance(nested_specs, list):
+                logs.append("  Optional effect skipped: nested effects must be a list.")
+                continue
+
+            state, nested_logs = execute_effect_specs(
+                state,
+                nested_specs,
+                controller,
+                target_card_id=target_card_id,
+                source_card_id=source_card_id,
+                target_position=target_position,
+                effect_context=effect_context,
+            )
+            logs.extend(nested_logs)
+            continue
+
         effect_type = _SPEC_TYPE_MAP.get(spec.get("type", ""))
         if effect_type is None:
             logs.append(f"  TODO: unknown effect type '{spec.get('type')}'")
@@ -996,16 +1316,25 @@ def execute_effect_specs(
         # "chosen_unit" → externally provided target_card_id (e.g. spell targeting a unit)
         if target == "self":
             resolved_target_card_id: Optional[str] = source_card_id
-        elif target in {"chosen_unit", "chosen_card", "chosen_artifact"}:
+        elif target in {"chosen_unit", "chosen_card", "chosen_artifact", "chosen_adjacent_unit", "chosen_adjacent_allied_unit", "chosen_adjacent_enemy_minion", "chosen_nearby_unit", "chosen_here_minion"}:
             resolved_target_card_id = target_card_id
         else:
             resolved_target_card_id = None
         resolved_target_player: Optional[str] = (
             target if target in {"controller", "opponent"} else None
         )
-        resolved_target_position: Optional[Position] = (
-            target_position if target in {"chosen_site", "chosen_position"} else None
-        )
+        resolved_target_position: Optional[Position] = None
+        if target in {"chosen_site", "chosen_position", "chosen_adjacent_location", "chosen_nearby_location"}:
+            resolved_target_position = target_position
+        elif effect_type == EffectType.CREATE_TOKEN and target == "self" and source_card_id is not None:
+            source_location = get_card_location(state, source_card_id)
+            if source_location is not None:
+                resolved_target_position = source_location.position
+        # Fallback: move_card_location targets a card but also needs a destination position
+        # (e.g. Riptide: spell targets a site, effect moves a unit there).
+        if resolved_target_position is None and target_position is not None:
+            if effect_type == EffectType.MOVE_CARD_LOCATION:
+                resolved_target_position = target_position
 
         meta: dict = {}
         if effect_type == EffectType.GAIN_THRESHOLD:
@@ -1018,11 +1347,35 @@ def execute_effect_specs(
             meta["scope"] = spec.get("scope", "here")
             meta["exclude_self"] = spec.get("exclude_self", True)
             meta["check_destruction"] = True
+        if effect_type == EffectType.STRIKE_EACH:
+            meta["scope"] = spec.get("scope", "here")
+            meta["exclude_self"] = spec.get("exclude_self", True)
+            meta["target_filter"] = spec.get("target_filter")
         if effect_type == EffectType.CREATE_TOKEN:
             meta["token_name"] = spec.get("token_name", "")
+            if "carry_to_source" in spec:
+                meta["carry_to_source"] = bool(spec.get("carry_to_source"))
+            elif target == "self":
+                meta["carry_to_source"] = True
+        if effect_type in (EffectType.GRANT_KEYWORD, EffectType.MODIFY_POWER):
+            if effect_type == EffectType.GRANT_KEYWORD:
+                meta["keyword"] = spec.get("keyword", "")
+            duration = spec.get("duration", "")
+            if duration == "until_next_turn":
+                meta["expires_turn"] = state.turn + 1
+            elif duration == "end_of_turn":
+                meta["expires_turn"] = state.turn
+        if effect_type == EffectType.MODIFY_STRIKE_DAMAGE:
+            meta["effect_context"] = effect_context
+        # Resolve dynamic amount: if spec["amount"] is a string, look it up from effect_context.
+        # E.g. amount: "strike_damage" → effect_context["strike_damage"]
+        raw_amount = spec.get("amount")
+        if isinstance(raw_amount, str) and isinstance(effect_context, dict):
+            raw_amount = int(effect_context.get(raw_amount, 0))
+
         effect = Effect(
             effect_type=effect_type,
-            amount=spec.get("amount"),
+            amount=raw_amount,
             count=spec.get("count", 1),
             target_card_id=resolved_target_card_id,
             target_player=resolved_target_player,  # type: ignore[arg-type]

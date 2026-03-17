@@ -14,7 +14,7 @@ NO ADVANCED HEURISTICS - uses simple evaluation
 
 from typing import Literal, Tuple, Optional
 
-from models import GameState, Phase, Region
+from models import GameState, Phase, Position, Region
 from action_types import Action, ActionType
 from effects import execute_effect_specs
 from action_enumeration import enumerate_legal_actions_with_pass
@@ -96,7 +96,18 @@ def execute_action(
                 return state, ValidationResult.fail("Action not present in canonical enumeration")
 
     action_type = action.type.value if hasattr(action.type, "value") else action.type
-    source_card = getattr(action, "card", None) or getattr(action, "source_card", None)
+    # Resolve source_card from the state, not the action, to avoid mutating
+    # the original card during bot simulation (deepcopy copies state but not actions).
+    _action_card = getattr(action, "card", None) or getattr(action, "source_card", None)
+    source_card = None
+    if _action_card is not None:
+        cid = _action_card.instance_id
+        # Check hand first (card hasn't been registered yet)
+        hand = state.p1_zones.hand if _action_card.owner == "p1" else state.p2_zones.hand
+        source_card = next((c for c in hand if c.instance_id == cid), None)
+        # Fallback to all_cards (already on board) or original action card
+        if source_card is None:
+            source_card = state.get_card(cid) or _action_card
     source_id = getattr(action, "minion_id", None) or getattr(action, "source_id", None)
     target_id = getattr(action, "defender_id", None) or getattr(action, "target_id", None)
     target_position = getattr(action, "target_position", None)
@@ -106,11 +117,22 @@ def execute_action(
     )
 
     if action_type == "play_site":
+        optional_choices = None
+        on_enter_target_position = None
+        if isinstance(action.metadata, dict):
+            parsed = action.metadata.get("on_enter_optional_choices")
+            if isinstance(parsed, dict):
+                optional_choices = {k: bool(v) for k, v in parsed.items()}
+            tp = action.metadata.get("on_enter_target_position")
+            if isinstance(tp, (list, tuple)) and len(tp) == 2:
+                on_enter_target_position = Position(int(tp[0]), int(tp[1]))
         return play_site(
             state,
             source_card,
             target_position,
-            action.player
+            action.player,
+            on_enter_optional_choices=optional_choices,
+            on_enter_target_position=on_enter_target_position,
         )
     
     elif action_type == "cast_minion":
@@ -119,6 +141,9 @@ def execute_action(
             target_region = Region(target_region_value)
         except ValueError:
             return state, ValidationResult.fail(f"Invalid target region: {target_region_value}")
+        on_enter_target_card_id = None
+        if isinstance(action.metadata, dict):
+            on_enter_target_card_id = action.metadata.get("on_enter_target_card_id")
         return cast_minion(
             state,
             source_card,
@@ -126,6 +151,7 @@ def execute_action(
             action.player,
             target_region=target_region,
             mode=mode,
+            on_enter_target_card_id=on_enter_target_card_id,
         )
     
     elif action_type == "cast_magic":
@@ -136,22 +162,18 @@ def execute_action(
                 casting_region_enum = Region(casting_region)
             except ValueError:
                 return state, ValidationResult.fail(f"Invalid casting region: {casting_region}")
+        kwargs = {}
         if target_id is not None:
-            return cast_magic(
-                state,
-                source_card,
-                action.player,
-                caster_id=source_id,
-                casting_region=casting_region_enum,
-                target_unit_id=target_id
-            )
+            kwargs["target_unit_id"] = target_id
+        if target_position is not None:
+            kwargs["target_position"] = target_position
         return cast_magic(
             state,
             source_card,
             action.player,
             caster_id=source_id,
             casting_region=casting_region_enum,
-            target_position=target_position,
+            **kwargs,
         )
 
     elif action_type == "cast_artifact":
@@ -275,8 +297,24 @@ def execute_action(
         if cost.get("once_per_turn"):
             source.abilities_used_this_turn.add(ability_id)
 
+        # Resolve optional target_position from action metadata
+        ability_target_position = None
+        tp = action.metadata.get("target_position") if isinstance(action.metadata, dict) else None
+        if isinstance(tp, (list, tuple)) and len(tp) == 2:
+            ability_target_position = Position(int(tp[0]), int(tp[1]))
+
+        # Resolve optional target_card_id from action metadata
+        ability_target_card_id = None
+        if isinstance(action.metadata, dict):
+            ability_target_card_id = action.metadata.get("target_card_id")
+
         # Fire effects through the existing effect engine — no ability logic here
-        state, _ = execute_effect_specs(state, ability.get("effects", []), action.player)
+        state, _ = execute_effect_specs(
+            state, ability.get("effects", []), action.player,
+            source_card_id=action.source_id,
+            target_position=ability_target_position,
+            target_card_id=ability_target_card_id,
+        )
         return state, ValidationResult.ok()
 
     elif action_type == "pass":

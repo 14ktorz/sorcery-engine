@@ -44,12 +44,12 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
 def load_canonical_db():
-    with open(DATA_DIR / "cards_database.json") as f:
+    with open(DATA_DIR / "cards_database.json", encoding="utf-8") as f:
         return json.load(f)["cards"]
 
 
 def load_implemented_cards():
-    with open(DATA_DIR / "implemented_cards.json") as f:
+    with open(DATA_DIR / "implemented_cards.json", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -371,9 +371,22 @@ class TestSites(unittest.TestCase):
         ("Autumn Bloom", ["earth"], Thresholds(earth=1)),
         ("Desert Bloom", ["fire"], Thresholds(fire=1)),
         ("Twilight Bloom", ["air"], Thresholds(air=1)),
+        ("River of Flame", ["fire"], Thresholds(fire=1)),
+        ("Forge", ["fire"], Thresholds(fire=1)),
+        ("Open Grave", ["earth"], Thresholds(earth=1)),
+        ("Open Mausoleum", ["air"], Thresholds(air=1)),
+        ("Croaking Swamp", ["water"], Thresholds(water=1)),
+        ("Humble Village", ["earth"], Thresholds(earth=1)),
+        ("Simple Village", ["earth"], Thresholds(earth=1)),
+        ("Rustic Village", ["earth"], Thresholds(earth=1)),
+        ("Common Village", ["earth"], Thresholds(earth=1)),
+        ("Arid Desert", ["fire"], Thresholds(fire=1)),
+        ("Red Desert", ["fire"], Thresholds(fire=1)),
+        ("Remote Desert", ["fire"], Thresholds(fire=1)),
+        ("Vast Desert", ["fire"], Thresholds(fire=1)),
     ]
 
-    def test_all_15_sites_in_impl(self):
+    def test_all_28_sites_in_impl(self):
         impl = load_implemented_cards()
         site_names = set(c["name"] for c in impl["cards"] if c["type"] == "Site")
         expected_names = set(n for n, _, _ in self.EXPECTED_SITES)
@@ -486,11 +499,14 @@ class TestKeywordMinions(unittest.TestCase):
     """Test minions with supported keywords."""
 
     def test_airborne_minion_has_keyword(self):
-        """Plumed Pegasus and Wyvern should have Airborne keyword."""
-        _, _, _, spellbook = create_implemented_deck("air", "p1", seed=42)
-        pegasus = [c for c in spellbook if c.name == "Plumed Pegasus"]
-        self.assertGreater(len(pegasus), 0, "Plumed Pegasus should be in air deck")
-        self.assertIn(Keyword.AIRBORNE, pegasus[0].keywords)
+        """Plumed Pegasus should have Airborne keyword when loaded."""
+        impl = load_implemented_cards()
+        pegasus_data = next(
+            (c for c in impl["cards"] if c["name"] == "Plumed Pegasus"), None
+        )
+        self.assertIsNotNone(pegasus_data, "Plumed Pegasus should be in implemented cards")
+        pegasus = _convert_card_data_to_instance(pegasus_data, "p1", "p1_pegasus_1")
+        self.assertIn(Keyword.AIRBORNE, pegasus.keywords)
 
     def test_charge_minion_not_summoning_sick(self):
         """Minions with Charge can tap the turn they're summoned (pg 32)."""
@@ -571,7 +587,9 @@ class TestMagicSpells(unittest.TestCase):
     def test_all_spells_registered(self):
         expected = {"Zap!", "Trial by Fire", "Immolation",
                     "Arc Lightning", "Divine Healing", "Fatality",
-                    "Four Fat Frogs"}
+                    "Four Fat Frogs", "Charge", "Power of Flight",
+                    "Gift of the Serpent", "Overpower", "Gift of the Wolf",
+                    "Riptide"}
         registered = {
             c["name"] for c in load_implemented_cards()["cards"]
             if c["type"] == "Magic"

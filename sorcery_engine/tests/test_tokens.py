@@ -9,11 +9,18 @@ from models import (
     Region, SiteSquare, Thresholds, ActiveEffect, Location,
 )
 from effects import Effect, EffectType, resolve_effect, execute_effect_specs
-from implemented_cards_loader import create_token_card, create_implemented_deck
+from implemented_cards_loader import (
+    create_token_card,
+    create_implemented_deck,
+    load_implemented_cards,
+    _convert_card_data_to_instance,
+)
 from setup import create_initial_game_state
 from action_enumeration import enumerate_legal_actions
+from action_types import ActionType
 from magic_spells import get_valid_spell_target_sites
 from location_helpers import get_card_location
+from triggers import check_and_trigger_on_enter
 
 
 # ---------------------------------------------------------------------------
@@ -366,3 +373,440 @@ class TestEffectSpecsCreateToken:
         square = state.board.get_square(pos)
         frog_ids = [uid for uid in square.units_on_surface if "frog" in uid]
         assert len(frog_ids) == 2
+
+
+class TestOptionalPayManaEffects:
+    def test_forge_play_site_enumerates_pay_and_decline(self):
+        state = _setup_main_phase_state()
+        state.p1_mana = 1
+
+        forge_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Forge")
+        forge = _convert_card_data_to_instance(forge_data, "p1", "p1_site_forge_enum_1")
+        state.p1_zones.hand.append(forge)
+        state.register_card(forge)
+
+        actions = enumerate_legal_actions(state, "p1")
+        forge_actions = [
+            a for a in actions
+            if a.type == ActionType.PLAY_SITE
+            and a.source_card is not None
+            and a.source_card.instance_id == forge.instance_id
+        ]
+        assert len(forge_actions) > 0
+
+        by_pos: dict[Position, list] = {}
+        for action in forge_actions:
+            by_pos.setdefault(action.target_position, []).append(action)
+
+        for pos, pos_actions in by_pos.items():
+            _ = pos
+            choice_values = [
+                bool((a.metadata or {}).get("on_enter_optional_choices", {}).get("forge_genesis_lance"))
+                for a in pos_actions
+            ]
+            assert sorted(choice_values) == [False, True]
+
+    def test_forge_play_site_enumerates_only_decline_without_mana(self):
+        state = _setup_main_phase_state()
+        state.p1_mana = 0
+
+        forge_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Forge")
+        forge = _convert_card_data_to_instance(forge_data, "p1", "p1_site_forge_enum_2")
+        state.p1_zones.hand.append(forge)
+        state.register_card(forge)
+
+        actions = enumerate_legal_actions(state, "p1")
+        forge_actions = [
+            a for a in actions
+            if a.type == ActionType.PLAY_SITE
+            and a.source_card is not None
+            and a.source_card.instance_id == forge.instance_id
+        ]
+        assert len(forge_actions) > 0
+        for action in forge_actions:
+            choices = (action.metadata or {}).get("on_enter_optional_choices", {})
+            assert choices.get("forge_genesis_lance") is False
+
+    def test_optional_pay_mana_declined_via_context(self):
+        state = _setup_main_phase_state()
+        pos = Position(2, 1)
+        site = _place_site(state, pos, "p1", Thresholds(fire=1), idx=501)
+        state.p1_mana = 2
+
+        specs = [
+            {
+                "id": "forge_genesis_lance",
+                "type": "optional_pay_mana",
+                "optional": True,
+                "mana": 1,
+                "effects": [
+                    {
+                        "type": "create_token",
+                        "token_name": "Lance",
+                        "target": "self",
+                        "carry_to_source": False,
+                    }
+                ],
+            }
+        ]
+
+        state, logs = execute_effect_specs(
+            state,
+            specs,
+            "p1",
+            source_card_id=site.instance_id,
+            effect_context={"optional_choices": {"forge_genesis_lance": False}},
+        )
+
+        square = state.board.get_square(pos)
+        assert state.p1_mana == 2
+        assert len(square.artifacts_on_surface) == 0
+        assert any("declined" in entry.lower() for entry in logs)
+
+    def test_optional_pay_mana_insufficient_mana(self):
+        state = _setup_main_phase_state()
+        pos = Position(2, 1)
+        site = _place_site(state, pos, "p1", Thresholds(fire=1), idx=502)
+        state.p1_mana = 0
+
+        specs = [
+            {
+                "id": "forge_genesis_lance",
+                "type": "optional_pay_mana",
+                "optional": True,
+                "mana": 1,
+                "effects": [
+                    {
+                        "type": "create_token",
+                        "token_name": "Lance",
+                        "target": "self",
+                        "carry_to_source": False,
+                    }
+                ],
+            }
+        ]
+
+        state, logs = execute_effect_specs(state, specs, "p1", source_card_id=site.instance_id)
+
+        square = state.board.get_square(pos)
+        assert state.p1_mana == 0
+        assert len(square.artifacts_on_surface) == 0
+        assert any("insufficient mana" in entry.lower() for entry in logs)
+
+    def test_forge_on_enter_pays_mana_and_conjures_lance(self):
+        state = _setup_main_phase_state()
+        pos = Position(2, 1)
+
+        forge_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Forge")
+        forge = _convert_card_data_to_instance(forge_data, "p1", "p1_site_forge_1")
+        state.register_card(forge)
+        state.board.place_site(pos, SiteSquare(position=pos, site=forge, owner="p1"))
+        state.p1_mana = 1
+
+        state, _ = check_and_trigger_on_enter(state, forge.instance_id, "p1")
+
+        square = state.board.get_square(pos)
+        lance_ids = [aid for aid in square.artifacts_on_surface if "lance" in aid]
+        assert state.p1_mana == 0
+        assert len(lance_ids) == 1
+        lance = state.get_card(lance_ids[0])
+        assert lance is not None
+        assert lance.name == "Lance"
+        assert lance.bearer_id is None
+
+    def test_create_token_card_skeleton(self):
+        """create_token_card produces a Skeleton with correct attributes."""
+        skeleton = create_token_card("Skeleton", "p1", "p1_skeleton_token_1")
+        assert skeleton.is_token is True
+        assert skeleton.name == "Skeleton"
+        assert skeleton.type == CardType.MINION
+        assert skeleton.owner == "p1"
+        assert skeleton.attack == 1
+        assert skeleton.defence == 1
+        assert skeleton.cost == 0
+
+    def test_open_grave_play_site_enumerates_pay_and_decline(self):
+        """Open Grave genesis creates two action branches: pay mana or decline."""
+        state = _setup_main_phase_state()
+        state.p1_mana = 1
+
+        og_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Open Grave")
+        og = _convert_card_data_to_instance(og_data, "p1", "p1_site_open_grave_enum_1")
+        state.p1_zones.hand.append(og)
+        state.register_card(og)
+
+        actions = enumerate_legal_actions(state, "p1")
+        og_actions = [
+            a for a in actions
+            if a.type == ActionType.PLAY_SITE
+            and a.source_card is not None
+            and a.source_card.instance_id == og.instance_id
+        ]
+        assert len(og_actions) > 0
+
+        by_pos: dict[Position, list] = {}
+        for action in og_actions:
+            by_pos.setdefault(action.target_position, []).append(action)
+
+        for pos, pos_actions in by_pos.items():
+            _ = pos
+            choice_values = [
+                bool((a.metadata or {}).get("on_enter_optional_choices", {}).get("open_grave_genesis_skeleton"))
+                for a in pos_actions
+            ]
+            assert sorted(choice_values) == [False, True]
+
+    def test_open_grave_play_site_enumerates_only_decline_without_mana(self):
+        """Open Grave with 0 mana only has the decline option."""
+        state = _setup_main_phase_state()
+        state.p1_mana = 0
+
+        og_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Open Grave")
+        og = _convert_card_data_to_instance(og_data, "p1", "p1_site_open_grave_enum_2")
+        state.p1_zones.hand.append(og)
+        state.register_card(og)
+
+        actions = enumerate_legal_actions(state, "p1")
+        og_actions = [
+            a for a in actions
+            if a.type == ActionType.PLAY_SITE
+            and a.source_card is not None
+            and a.source_card.instance_id == og.instance_id
+        ]
+        assert len(og_actions) > 0
+        for action in og_actions:
+            choices = (action.metadata or {}).get("on_enter_optional_choices", {})
+            assert choices.get("open_grave_genesis_skeleton") is False
+
+    def test_open_grave_on_enter_pays_mana_and_summons_skeleton(self):
+        """Open Grave genesis pays 1 mana and creates a Skeleton token at its position."""
+        state = _setup_main_phase_state()
+        pos = Position(2, 1)
+
+        og_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Open Grave")
+        og = _convert_card_data_to_instance(og_data, "p1", "p1_site_open_grave_1")
+        state.register_card(og)
+        state.board.place_site(pos, SiteSquare(position=pos, site=og, owner="p1"))
+        state.p1_mana = 1
+
+        state, _ = check_and_trigger_on_enter(state, og.instance_id, "p1")
+
+        square = state.board.get_square(pos)
+        skeleton_ids = [uid for uid in square.units_on_surface if "skeleton" in uid]
+        assert state.p1_mana == 0
+        assert len(skeleton_ids) == 1
+        skeleton = state.get_card(skeleton_ids[0])
+        assert skeleton is not None
+        assert skeleton.name == "Skeleton"
+        assert skeleton.is_token is True
+        assert skeleton.attack == 1
+        assert skeleton.defence == 1
+
+    def test_skeleton_has_cannot_move_to_defend_keyword(self):
+        """Skeleton token has the CANNOT_MOVE_TO_DEFEND keyword."""
+        skeleton = create_token_card("Skeleton", "p1", "p1_skeleton_kw_1")
+        assert Keyword.CANNOT_MOVE_TO_DEFEND in skeleton.keywords
+
+    def test_skeleton_cannot_move_to_defend_at_other_site(self):
+        """Skeleton at site A cannot move to site B to defend."""
+        from defend import can_defend
+
+        state = _setup_main_phase_state()
+        pos_a = Position(2, 1)
+        pos_b = Position(3, 1)
+
+        _place_site(state, pos_a, "p1", Thresholds())
+        _place_site(state, pos_b, "p1", Thresholds())
+
+        skeleton = create_token_card("Skeleton", "p1", "p1_skeleton_def_1")
+        skeleton.summoning_sick = False
+        state.register_card(skeleton)
+        state.board.squares[pos_a].units_on_surface.append(skeleton.instance_id)
+
+        attack_loc = Location(position=pos_b, region=Region.SURFACE)
+        result = can_defend(state, skeleton.instance_id, attack_loc, "p1")
+        assert not result.valid
+        assert "can't move to defend" in result.error.lower()
+
+    def test_open_mausoleum_on_enter_pays_mana_and_summons_skeleton(self):
+        """Open Mausoleum genesis pays 1 mana and creates a Skeleton token at its position."""
+        state = _setup_main_phase_state()
+        pos = Position(2, 1)
+
+        om_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Open Mausoleum")
+        om = _convert_card_data_to_instance(om_data, "p1", "p1_site_open_mausoleum_1")
+        state.register_card(om)
+        state.board.place_site(pos, SiteSquare(position=pos, site=om, owner="p1"))
+        state.p1_mana = 1
+
+        state, _ = check_and_trigger_on_enter(state, om.instance_id, "p1")
+
+        square = state.board.get_square(pos)
+        skeleton_ids = [uid for uid in square.units_on_surface if "skeleton" in uid]
+        assert state.p1_mana == 0
+        assert len(skeleton_ids) == 1
+        skeleton = state.get_card(skeleton_ids[0])
+        assert skeleton is not None
+        assert skeleton.name == "Skeleton"
+        assert skeleton.is_token is True
+
+    def test_open_mausoleum_has_air_threshold(self):
+        """Open Mausoleum provides air threshold."""
+        om_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Open Mausoleum")
+        assert om_data["air_threshold"] == 1
+        assert om_data["elements"] == ["air"]
+
+    def test_skeleton_can_defend_at_own_site(self):
+        """Skeleton can defend attacks happening at its own location."""
+        from defend import can_defend
+
+        state = _setup_main_phase_state()
+        pos = Position(2, 1)
+        _place_site(state, pos, "p1", Thresholds())
+
+        skeleton = create_token_card("Skeleton", "p1", "p1_skeleton_def_2")
+        skeleton.summoning_sick = False
+        state.register_card(skeleton)
+        state.board.squares[pos].units_on_surface.append(skeleton.instance_id)
+
+        attack_loc = Location(position=pos, region=Region.SURFACE)
+        result = can_defend(state, skeleton.instance_id, attack_loc, "p1")
+        assert result.valid
+
+
+# ---------------------------------------------------------------------------
+# Necromancer Avatar — activated ability: summon_skeleton
+# ---------------------------------------------------------------------------
+
+def _create_necromancer_avatar(owner):
+    """Create a Necromancer avatar card with the summon_skeleton activated ability."""
+    necro_data = next(c for c in load_implemented_cards()["cards"] if c["name"] == "Necromancer")
+    return _convert_card_data_to_instance(necro_data, owner, f"{owner}_avatar_necro")
+
+
+def _setup_necromancer_state():
+    """Set up a game state with Necromancer as p1 avatar and a site at the avatar position."""
+    p1_atlas, p1_spellbook = _create_test_decks("p1")
+    p2_atlas, p2_spellbook = _create_test_decks("p2")
+    state = create_initial_game_state(
+        p1_id="p1", p2_id="p2",
+        p1_avatar_card=_create_necromancer_avatar("p1"),
+        p2_avatar_card=_create_test_avatar("p2"),
+        p1_atlas=p1_atlas, p1_spellbook=p1_spellbook,
+        p2_atlas=p2_atlas, p2_spellbook=p2_spellbook,
+    )
+    state.phase = Phase.MAIN
+    state.active_player = "p1"
+
+    # Place a site at the avatar position so tokens can be summoned there
+    avatar_pos = state.p1_avatar.position
+    _place_site(state, avatar_pos, "p1", Thresholds())
+    return state
+
+
+class TestNecromancerActivatedAbility:
+    def test_summon_skeleton_enumerated_with_mana(self):
+        """Necromancer's summon_skeleton ability appears when player has mana."""
+        state = _setup_necromancer_state()
+        state.p1_mana = 1
+
+        actions = enumerate_legal_actions(state, "p1")
+        ability_actions = [
+            a for a in actions
+            if a.type == ActionType.ACTIVATE_ABILITY
+            and (a.metadata or {}).get("ability_id") == "summon_skeleton"
+        ]
+        assert len(ability_actions) == 1
+
+    def test_summon_skeleton_not_enumerated_without_mana(self):
+        """Necromancer's summon_skeleton ability is NOT available with 0 mana."""
+        state = _setup_necromancer_state()
+        state.p1_mana = 0
+
+        actions = enumerate_legal_actions(state, "p1")
+        ability_actions = [
+            a for a in actions
+            if a.type == ActionType.ACTIVATE_ABILITY
+            and (a.metadata or {}).get("ability_id") == "summon_skeleton"
+        ]
+        assert len(ability_actions) == 0
+
+    def test_summon_skeleton_not_enumerated_if_used_this_turn(self):
+        """Once-per-turn: summon_skeleton not available after being used."""
+        state = _setup_necromancer_state()
+        state.p1_mana = 2
+        state.p1_avatar.card.abilities_used_this_turn.add("summon_skeleton")
+
+        actions = enumerate_legal_actions(state, "p1")
+        ability_actions = [
+            a for a in actions
+            if a.type == ActionType.ACTIVATE_ABILITY
+            and (a.metadata or {}).get("ability_id") == "summon_skeleton"
+        ]
+        assert len(ability_actions) == 0
+
+    def test_summon_skeleton_execution_creates_token(self):
+        """Executing summon_skeleton creates a Skeleton token at the avatar's site."""
+        from decision_engine import execute_action
+
+        state = _setup_necromancer_state()
+        state.p1_mana = 2
+        avatar_pos = state.p1_avatar.position
+
+        actions = enumerate_legal_actions(state, "p1")
+        ability_action = next(
+            a for a in actions
+            if a.type == ActionType.ACTIVATE_ABILITY
+            and (a.metadata or {}).get("ability_id") == "summon_skeleton"
+        )
+
+        state, result = execute_action(state, ability_action)
+        assert result.valid
+
+        # Mana deducted
+        assert state.p1_mana == 1
+
+        # Skeleton token created at avatar position
+        square = state.board.get_square(avatar_pos)
+        skeleton_ids = [uid for uid in square.units_on_surface if "skeleton" in uid.lower()]
+        assert len(skeleton_ids) == 1
+        skeleton = state.get_card(skeleton_ids[0])
+        assert skeleton.name == "Skeleton"
+        assert skeleton.is_token is True
+        assert skeleton.attack == 1
+        assert skeleton.defence == 1
+
+    def test_summon_skeleton_does_not_tap_avatar(self):
+        """Necromancer's skeleton ability does NOT require tapping."""
+        from decision_engine import execute_action
+
+        state = _setup_necromancer_state()
+        state.p1_mana = 1
+
+        actions = enumerate_legal_actions(state, "p1")
+        ability_action = next(
+            a for a in actions
+            if a.type == ActionType.ACTIVATE_ABILITY
+            and (a.metadata or {}).get("ability_id") == "summon_skeleton"
+        )
+
+        state, result = execute_action(state, ability_action)
+        assert result.valid
+        assert not state.p1_avatar.card.tapped
+
+    def test_summon_skeleton_marks_ability_as_used(self):
+        """After execution, the ability is recorded in abilities_used_this_turn."""
+        from decision_engine import execute_action
+
+        state = _setup_necromancer_state()
+        state.p1_mana = 1
+
+        actions = enumerate_legal_actions(state, "p1")
+        ability_action = next(
+            a for a in actions
+            if a.type == ActionType.ACTIVATE_ABILITY
+            and (a.metadata or {}).get("ability_id") == "summon_skeleton"
+        )
+
+        state, _ = execute_action(state, ability_action)
+        assert "summon_skeleton" in state.p1_avatar.card.abilities_used_this_turn

@@ -93,6 +93,7 @@ class Keyword(Enum):
     # Status Keywords (Rulebook pg 33-35)
     STEALTH = "stealth"
     IMMOBILE = "immobile"
+    CANNOT_MOVE_TO_DEFEND = "cannot_move_to_defend"
 
 
 # ============================================================================
@@ -168,6 +169,7 @@ class Card:
     #   "on_cast"    — fires when a Magic card is cast
     #   "on_enter"   — fires when a Minion enters the board (Genesis / Charge)
     #   "on_destroy" — fires when a card is destroyed (Deathrite)
+    #   "on_strike_unit" — fires on source + carried artifacts when striking a unit
     triggered_effects: List[dict] = field(default_factory=list)
     targeting_info: dict = field(default_factory=dict)         # spell targeting metadata
     # activated_abilities: list of {id, cost, effects} dicts.
@@ -447,6 +449,9 @@ class GameState:
     units_picked_up_this_turn: set[str] = field(default_factory=set)
     units_dropped_this_turn: set[str] = field(default_factory=set)
     units_that_moved_this_turn: set[str] = field(default_factory=set)
+
+    # Monotonically increasing counter for token instance IDs (never resets).
+    _next_token_seq: int = 0
 
     def get_active_avatar(self) -> Avatar:
         """Get the avatar of the active player"""

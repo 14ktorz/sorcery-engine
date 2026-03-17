@@ -1036,7 +1036,9 @@ def play_site(
     state: GameState,
     site_card: Card,
     target_position: Position,
-    player: str
+    player: str,
+    on_enter_optional_choices: Optional[dict[str, bool]] = None,
+    on_enter_target_position: Optional[Position] = None,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute playing a site using Avatar's ability
@@ -1086,7 +1088,19 @@ def play_site(
 
     # Fire on_enter trigger (Genesis + mana, pg 17)
     from triggers import check_and_trigger_on_enter
-    state, on_enter_log = check_and_trigger_on_enter(state, site_card.instance_id, player)
+    effect_context = None
+    if on_enter_optional_choices or on_enter_target_position is not None:
+        effect_context = {}
+        if on_enter_optional_choices:
+            effect_context["optional_choices"] = on_enter_optional_choices
+        if on_enter_target_position is not None:
+            effect_context["target_position"] = on_enter_target_position
+    state, on_enter_log = check_and_trigger_on_enter(
+        state,
+        site_card.instance_id,
+        player,
+        effect_context=effect_context,
+    )
     for line in on_enter_log:
         print(f"[on_enter] {line}")
 
@@ -1100,6 +1114,7 @@ def cast_minion(
     caster_id: Optional[str] = None,  # Which spellcaster casts it (default: avatar)
     target_region: Region = Region.SURFACE,
     mode: ExecutionMode = None,
+    on_enter_target_card_id: Optional[str] = None,
 ) -> Tuple[GameState, ValidationResult]:
     """
     Execute casting a minion spell.
@@ -1163,8 +1178,12 @@ def cast_minion(
 
     # Fire on_enter trigger (handles both Charge and Genesis effects)
     from triggers import check_and_trigger_on_enter
+    effect_context = None
+    if on_enter_target_card_id is not None:
+        effect_context = {"target_card_id": on_enter_target_card_id}
     state, on_enter_log = check_and_trigger_on_enter(
-        state, minion_card.instance_id, player
+        state, minion_card.instance_id, player,
+        effect_context=effect_context,
     )
     if mode is None or mode == ExecutionMode.REAL:
         for line in on_enter_log:
@@ -2201,6 +2220,46 @@ def start_phase(state: GameState, draw_from: Literal["atlas", "spellbook", "none
     zones = state.get_active_zones()
     avatar = state.get_active_avatar()
 
+    # Step 0: Remove expired temporary effects for the active player
+    for square in state.board.squares.values():
+        if square is not None:
+            # Clean up expired effects on sites owned by the active player
+            if square.owner == player:
+                site = square.site
+                expired_site = [
+                    e for e in site.active_effects
+                    if e.expires_turn is not None
+                    and state.turn >= e.expires_turn
+                ]
+                site.active_effects = [
+                    e for e in site.active_effects if e not in expired_site
+                ]
+
+            # Clean up expired effects on units
+            for unit_id in (
+                square.units_on_surface
+                + square.units_underground
+                + square.units_underwater
+            ):
+                unit = state.get_card(unit_id)
+                if unit is None:
+                    continue
+                expired = [
+                    e for e in unit.active_effects
+                    if e.expires_turn is not None
+                    and state.turn >= e.expires_turn
+                    and e.metadata.get("controller") == player
+                ]
+                for e in expired:
+                    if e.effect_type == "keyword_grant" and e.keyword is not None:
+                        unit.keywords.discard(e.keyword)
+                    elif e.effect_type == "modify_power":
+                        amt = e.metadata.get("amount", 0)
+                        unit.attack = (unit.attack or 0) - amt
+                unit.active_effects = [
+                    e for e in unit.active_effects if e not in expired
+                ]
+
     # Step 1: Untap all cards and reset once-per-turn ability tracking
     state, _ = resolve_effect(
         state,
@@ -2324,7 +2383,46 @@ def end_phase(state: GameState) -> GameState:
                         card.owner,
                     )
 
-    # Step 3: TODO - End turn effects
+    # Step 3: Remove all expired "this turn" effects for the active player
+    player = state.active_player
+    for square in state.board.squares.values():
+        if square is not None:
+            # Clean up expired effects on sites owned by the active player
+            if square.owner == player:
+                site = square.site
+                expired_site = [
+                    e for e in site.active_effects
+                    if e.expires_turn is not None
+                    and state.turn >= e.expires_turn
+                ]
+                site.active_effects = [
+                    e for e in site.active_effects if e not in expired_site
+                ]
+
+            # Clean up expired effects on units (keyword grants, etc.)
+            for unit_id in (
+                square.units_on_surface
+                + square.units_underground
+                + square.units_underwater
+            ):
+                unit = state.get_card(unit_id)
+                if unit is None:
+                    continue
+                expired = [
+                    e for e in unit.active_effects
+                    if e.expires_turn is not None
+                    and state.turn >= e.expires_turn
+                    and e.metadata.get("controller") == player
+                ]
+                for e in expired:
+                    if e.effect_type == "keyword_grant" and e.keyword is not None:
+                        unit.keywords.discard(e.keyword)
+                    elif e.effect_type == "modify_power":
+                        amt = e.metadata.get("amount", 0)
+                        unit.attack = (unit.attack or 0) - amt
+                unit.active_effects = [
+                    e for e in unit.active_effects if e not in expired
+                ]
 
     # Reset both players' mana before passing turn
     state.p1_mana = 0
