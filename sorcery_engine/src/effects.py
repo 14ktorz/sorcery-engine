@@ -36,9 +36,17 @@ class EffectType(Enum):
     DROP_ARTIFACT = "drop_artifact"
     BURROW_CARD = "burrow_card"
     UNBURROW_CARD = "unburrow_card"
-    BURROW_SITE = "burrow_site"
-    UNBURROW_SITE = "unburrow_site"
+    BURROW_ALL_IN_SITE = "BURROW_ALL_IN_SITE"
+    UNBURROW_ALL_IN_SITE = "unBURROW_ALL_IN_SITE"
+    SUBMERGE_CARD = "submerge_card"
+    UNSUBMERGE_CARD = "unsubmerge_card"
+    SUBMERGE_ALL_IN_SITE = "SUBMERGE_ALL_IN_SITE"
+    UNSUBMERGE_ALL_IN_SITE = "unSUBMERGE_ALL_IN_SITE"
     DESTROY_CARD = "destroy_card"
+    BANISH_CARD = "banish_card"
+    DESTROY_EACH = "destroy_each"  # Destroy all cards matching scope/types
+    REVEAL_HAND = "reveal_hand"
+    REVEAL_TOP_CARDS = "reveal_top_cards"
     SET_CARD_DAMAGE = "set_card_damage"
     DEAL_DAMAGE_EACH = "deal_damage_each"  # AoE: all units at scope location
     GAIN_MANA = "gain_mana"
@@ -50,6 +58,7 @@ class EffectType(Enum):
     MODIFY_POWER = "modify_power"  # Temporarily modify a unit's attack power
     STRIKE_EACH = "strike_each"  # Strike (attack-power damage + strike events) each unit at scope
     DRAW_CARD = "draw_card"  # Player's choice: spell or site (bot defaults to spell)
+    FORCE_STEP = "force_step"  # Force unit to step closer/away from source
 
 
 @dataclass(frozen=True)
@@ -206,47 +215,6 @@ def _clear_artifact_bearer_link(state: GameState, artifact: Card) -> None:
     artifact.bearer_id = None
 
 
-def _force_move_card_to_region(
-    state: GameState,
-    card_id: str,
-    target_position: Position,
-    target_region: Region,
-) -> tuple[bool, str]:
-    card = state.get_card(card_id)
-    if card is None:
-        return False, f"card not found ({card_id})"
-    if card.type not in {CardType.MINION, CardType.ARTIFACT}:
-        return False, "only minions/artifacts can be force-moved"
-
-    square = state.board.get_square(target_position)
-    if square is None:
-        return False, "destination site not found"
-
-    if target_region == Region.UNDERGROUND and not square.is_land_site():
-        return False, "can only burrow at land sites"
-    if target_region == Region.UNDERWATER and not square.is_water_site():
-        return False, "can only submerge at water sites"
-    if target_region not in {Region.SURFACE, Region.UNDERGROUND, Region.UNDERWATER}:
-        return False, "unsupported target region"
-
-    if card.type == CardType.ARTIFACT:
-        _clear_artifact_bearer_link(state, card)
-
-    _remove_card_from_board(state, card_id)
-
-    if card.type == CardType.ARTIFACT and target_region == Region.SURFACE and not _is_automaton_artifact(card):
-        if card_id not in square.artifacts_on_surface:
-            square.artifacts_on_surface.append(card_id)
-        return True, "moved"
-
-    target_container = _get_region_container(square, target_region)
-    if target_container is None:
-        return False, "target region container not found"
-    if card_id not in target_container:
-        target_container.append(card_id)
-    return True, "moved"
-
-
 def _remove_card_from_board(state: GameState, card_id: str):
     for square in state.board.squares.values():
         if square is None:
@@ -259,6 +227,8 @@ def _remove_card_from_board(state: GameState, card_id: str):
             square.units_underwater.remove(card_id)
         while card_id in square.artifacts_on_surface:
             square.artifacts_on_surface.remove(card_id)
+        while card_id in square.auras_on_surface:
+            square.auras_on_surface.remove(card_id)
     for unit_ids in state.void_units.values():
         while card_id in unit_ids:
             unit_ids.remove(card_id)
@@ -399,11 +369,23 @@ def _handle_deal_damage(
     if target is None:
         return state, [f"  Effect DEAL_DAMAGE: target not found ({target_card_id})."]
 
+    from abilities import has_ward, apply_damage_reduction, is_lethal_damage
+    if has_ward(target) and amount > 0:
+        from models import Keyword
+        target.keywords.discard(Keyword.WARD)
+        return state, [f"  Effect DEAL_DAMAGE: Ward prevented {amount} damage to {target.name}."]
+
+    source = state.get_card(effect.source_card_id) if effect.source_card_id else None
+    amount, is_immune = apply_damage_reduction(target, amount, source)
+
+    if is_immune:
+        return state, [f"  Effect DEAL_DAMAGE: {target.name} is immune to damage."]
+    if amount <= 0:
+        return state, [f"  Effect DEAL_DAMAGE: damage reduced to 0."]
+
     is_lethal = False
-    if effect.source_card_id is not None:
-        source = state.get_card(effect.source_card_id)
-        if source is not None:
-            is_lethal = is_lethal_damage(source, amount)
+    if source is not None:
+        is_lethal = is_lethal_damage(source, amount)
 
     if is_lethal:
         target.damage = target.defence if target.defence is not None else 999
@@ -559,6 +541,47 @@ def _handle_tap_untap(
     state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
 ) -> tuple[GameState, list[str]]:
     target_card_id = effect.target_card_id
+    scope = effect.metadata.get("scope")
+    
+    if scope:
+        source_id = effect.source_card_id
+        if not source_id:
+            return state, [f"  Effect {effect.effect_type.name}: missing source_card_id for scoped effect."]
+        source_loc = get_card_location(state, source_id)
+        if not source_loc:
+            return state, [f"  Effect {effect.effect_type.name}: source not on board."]
+
+        target_positions: list[Position] = []
+        if scope in {"here", "allies_here"}:
+            target_positions.append(source_loc.position)
+        elif scope in {"nearby", "allies_nearby"}:
+            for pos in state.board.squares.keys():
+                if source_loc.position.is_nearby(pos):
+                    target_positions.append(pos)
+        else:
+            return state, [f"  Effect {effect.effect_type.name}: unsupported scope {scope}."]
+
+        filter_ally = "allies" in scope
+        target_ids = []
+        for pos in target_positions:
+            sq = state.board.get_square(pos)
+            if not sq:
+                continue
+            for uid in sq.units_on_surface:
+                if filter_ally:
+                    c = state.get_card(uid)
+                    if c and c.owner != controller:
+                        continue
+                target_ids.append(uid)
+        
+        logs = [f"  Effect {effect.effect_type.name} ({scope}): applying to {len(target_ids)} units."]
+        for uid in target_ids:
+            card = state.get_card(uid)
+            if card:
+                card.tapped = effect.effect_type == EffectType.TAP_CARD
+        return state, logs
+
+    # Default to single target
     if target_card_id is None:
         return state, [f"  Effect {effect.effect_type.name}: missing target_card_id."]
     card = state.get_card(target_card_id)
@@ -666,6 +689,15 @@ def _handle_move_card_location(
 
     target_region = Region(target_region_name)
     moving_card = state.get_card(card_id)
+    
+    # Intercept Ward for hostile effects
+    if moving_card and moving_card.owner != controller:
+        from abilities import has_ward
+        from models import Keyword
+        if has_ward(moving_card):
+            moving_card.keywords.discard(Keyword.WARD)
+            return state, [f"  Effect MOVE_CARD_LOCATION: Ward prevented movement of {moving_card.name}."]
+            
     if moving_card is not None and moving_card.type == CardType.ARTIFACT:
         _clear_artifact_bearer_link(state, moving_card)
     square = state.board.get_square(target_position)
@@ -673,24 +705,17 @@ def _handle_move_card_location(
         return state, ["  Effect MOVE_CARD_LOCATION: destination site not found."]
 
     current_pos, current_region = _find_card_location(state, card_id)
-    if current_pos is not None and current_region is not None:
-        if current_region == Region.VOID:
-            void_units = state.void_units.setdefault(current_pos, [])
-            if card_id in void_units:
-                void_units.remove(card_id)
-        else:
-            current_square = state.board.get_square(current_pos)
-            if current_square is not None:
-                container = _get_region_container(current_square, current_region)
-                if container is not None and card_id in container:
-                    container.remove(card_id)
+    _remove_card_from_board(state, card_id)
 
     if target_region == Region.VOID:
         void_units = state.void_units.setdefault(target_position, [])
         if card_id not in void_units:
             void_units.append(card_id)
     else:
-        if bool(effect.metadata.get("use_artifact_surface", False)):
+        if moving_card is not None and moving_card.type == CardType.AURA:
+            if card_id not in square.auras_on_surface:
+                square.auras_on_surface.append(card_id)
+        elif bool(effect.metadata.get("use_artifact_surface", False)):
             if card_id not in square.artifacts_on_surface:
                 square.artifacts_on_surface.append(card_id)
         else:
@@ -698,7 +723,15 @@ def _handle_move_card_location(
             if target_container is not None and card_id not in target_container:
                 target_container.append(card_id)
 
-    return state, ["  Effect MOVE_CARD_LOCATION: moved card."]
+    logs = ["  Effect MOVE_CARD_LOCATION: moved card."]
+    
+    # If the card was moved from the void to the board, it enters the realm.
+    if current_region == Region.VOID and target_region != Region.VOID:
+        from triggers import check_and_trigger_on_enter
+        state, enter_logs = check_and_trigger_on_enter(state, card_id, controller)
+        logs.extend(enter_logs)
+
+    return state, logs
 
 
 def _handle_reset_artifact_state(
@@ -839,15 +872,14 @@ def _handle_burrow_card(
     if current_location.region == Region.UNDERGROUND:
         return state, ["  Effect BURROW_CARD: already underground."]
 
-    ok, detail = _force_move_card_to_region(
-        state,
-        card_id,
-        current_location.position,
-        Region.UNDERGROUND,
+    sub_effect = Effect(
+        effect_type=EffectType.MOVE_CARD_LOCATION,
+        target_card_id=card_id,
+        target_position=current_location.position,
+        metadata={"target_region": Region.UNDERGROUND.value},
     )
-    if not ok:
-        return state, [f"  Effect BURROW_CARD: {detail}."]
-    return state, ["  Effect BURROW_CARD: moved to underground."]
+    state, sub_logs = resolve_effect(state, sub_effect, controller)
+    return state, ["  Effect BURROW_CARD: moved to underground."] + sub_logs
 
 
 def _handle_unburrow_card(
@@ -863,15 +895,18 @@ def _handle_unburrow_card(
     if current_location.region != Region.UNDERGROUND:
         return state, ["  Effect UNBURROW_CARD: target is not underground."]
 
-    ok, detail = _force_move_card_to_region(
-        state,
-        card_id,
-        current_location.position,
-        Region.SURFACE,
+    card = state.get_card(card_id)
+    sub_effect = Effect(
+        effect_type=EffectType.MOVE_CARD_LOCATION,
+        target_card_id=card_id,
+        target_position=current_location.position,
+        metadata={
+            "target_region": Region.SURFACE.value,
+            "use_artifact_surface": card is not None and card.type == CardType.ARTIFACT
+        },
     )
-    if not ok:
-        return state, [f"  Effect UNBURROW_CARD: {detail}."]
-    return state, ["  Effect UNBURROW_CARD: moved to surface."]
+    state, sub_logs = resolve_effect(state, sub_effect, controller)
+    return state, ["  Effect UNBURROW_CARD: moved to surface."] + sub_logs
 
 
 def _iter_carried_artifacts_at_location(
@@ -891,63 +926,188 @@ def _iter_carried_artifacts_at_location(
     return ids
 
 
-def _handle_burrow_site(
+def _handle_BURROW_ALL_IN_SITE(
     state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
 ) -> tuple[GameState, list[str]]:
     position = effect.target_position
     if position is None:
-        return state, ["  Effect BURROW_SITE: missing target_position."]
+        return state, ["  Effect BURROW_ALL_IN_SITE: missing target_position."]
     square = state.board.get_square(position)
     if square is None:
-        return state, ["  Effect BURROW_SITE: site not found."]
+        return state, ["  Effect BURROW_ALL_IN_SITE: site not found."]
     if not square.is_land_site():
-        return state, ["  Effect BURROW_SITE: target must be a land site."]
+        return state, ["  Effect BURROW_ALL_IN_SITE: target must be a land site."]
 
     target_ids = list(square.units_on_surface)
     target_ids.extend(square.artifacts_on_surface)
     target_ids.extend(_iter_carried_artifacts_at_location(state, position, Region.SURFACE))
 
     moved = 0
+    sub_logs = []
     for card_id in list(dict.fromkeys(target_ids)):
-        ok, _ = _force_move_card_to_region(
-            state,
-            card_id,
-            position,
-            Region.UNDERGROUND,
+        sub_effect = Effect(
+            effect_type=EffectType.MOVE_CARD_LOCATION,
+            target_card_id=card_id,
+            target_position=position,
+            metadata={"target_region": Region.UNDERGROUND.value},
         )
-        if ok:
-            moved += 1
+        state, logs = resolve_effect(state, sub_effect, controller)
+        sub_logs.extend(logs)
+        moved += 1
 
-    return state, [f"  Effect BURROW_SITE: moved {moved} card(s) underground."]
+    return state, [f"  Effect BURROW_ALL_IN_SITE: moved {moved} card(s) underground."] + sub_logs
 
 
-def _handle_unburrow_site(
+def _handle_unBURROW_ALL_IN_SITE(
     state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
 ) -> tuple[GameState, list[str]]:
     position = effect.target_position
     if position is None:
-        return state, ["  Effect UNBURROW_SITE: missing target_position."]
+        return state, ["  Effect UNBURROW_ALL_IN_SITE: missing target_position."]
     square = state.board.get_square(position)
     if square is None:
-        return state, ["  Effect UNBURROW_SITE: site not found."]
+        return state, ["  Effect UNBURROW_ALL_IN_SITE: site not found."]
     if not square.is_land_site():
-        return state, ["  Effect UNBURROW_SITE: target must be a land site."]
+        return state, ["  Effect UNBURROW_ALL_IN_SITE: target must be a land site."]
 
     target_ids = list(square.units_underground)
     target_ids.extend(_iter_carried_artifacts_at_location(state, position, Region.UNDERGROUND))
 
     moved = 0
+    sub_logs = []
     for card_id in list(dict.fromkeys(target_ids)):
-        ok, _ = _force_move_card_to_region(
-            state,
-            card_id,
-            position,
-            Region.SURFACE,
+        card = state.get_card(card_id)
+        sub_effect = Effect(
+            effect_type=EffectType.MOVE_CARD_LOCATION,
+            target_card_id=card_id,
+            target_position=position,
+            metadata={
+                "target_region": Region.SURFACE.value,
+                "use_artifact_surface": card is not None and card.type == CardType.ARTIFACT
+            },
         )
-        if ok:
-            moved += 1
+        state, logs = resolve_effect(state, sub_effect, controller)
+        sub_logs.extend(logs)
+        moved += 1
 
-    return state, [f"  Effect UNBURROW_SITE: moved {moved} card(s) to surface."]
+    return state, [f"  Effect UNBURROW_ALL_IN_SITE: moved {moved} card(s) to surface."] + sub_logs
+
+
+def _handle_submerge_card(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    card_id = effect.target_card_id
+    if card_id is None:
+        return state, ["  Effect SUBMERGE_CARD: missing target_card_id."]
+
+    current_location = get_card_location(state, card_id)
+    if current_location is None:
+        return state, [f"  Effect SUBMERGE_CARD: target not on board ({card_id})."]
+    if current_location.region == Region.UNDERWATER:
+        return state, ["  Effect SUBMERGE_CARD: already underwater."]
+
+    sub_effect = Effect(
+        effect_type=EffectType.MOVE_CARD_LOCATION,
+        target_card_id=card_id,
+        target_position=current_location.position,
+        metadata={"target_region": Region.UNDERWATER.value},
+    )
+    state, sub_logs = resolve_effect(state, sub_effect, controller)
+    return state, ["  Effect SUBMERGE_CARD: moved to underwater."] + sub_logs
+
+
+def _handle_unsubmerge_card(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    card_id = effect.target_card_id
+    if card_id is None:
+        return state, ["  Effect UNSUBMERGE_CARD: missing target_card_id."]
+
+    current_location = get_card_location(state, card_id)
+    if current_location is None:
+        return state, [f"  Effect UNSUBMERGE_CARD: target not on board ({card_id})."]
+    if current_location.region != Region.UNDERWATER:
+        return state, ["  Effect UNSUBMERGE_CARD: target is not underwater."]
+
+    card = state.get_card(card_id)
+    sub_effect = Effect(
+        effect_type=EffectType.MOVE_CARD_LOCATION,
+        target_card_id=card_id,
+        target_position=current_location.position,
+        metadata={
+            "target_region": Region.SURFACE.value,
+            "use_artifact_surface": card is not None and card.type == CardType.ARTIFACT
+        },
+    )
+    state, sub_logs = resolve_effect(state, sub_effect, controller)
+    return state, ["  Effect UNSUBMERGE_CARD: moved to surface."] + sub_logs
+
+
+def _handle_SUBMERGE_ALL_IN_SITE(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    position = effect.target_position
+    if position is None:
+        return state, ["  Effect SUBMERGE_ALL_IN_SITE: missing target_position."]
+    square = state.board.get_square(position)
+    if square is None:
+        return state, ["  Effect SUBMERGE_ALL_IN_SITE: site not found."]
+    if not square.is_water_site():
+        return state, ["  Effect SUBMERGE_ALL_IN_SITE: target must be a water site."]
+
+    target_ids = list(square.units_on_surface)
+    target_ids.extend(square.artifacts_on_surface)
+    target_ids.extend(_iter_carried_artifacts_at_location(state, position, Region.SURFACE))
+
+    moved = 0
+    sub_logs = []
+    for card_id in list(dict.fromkeys(target_ids)):
+        sub_effect = Effect(
+            effect_type=EffectType.MOVE_CARD_LOCATION,
+            target_card_id=card_id,
+            target_position=position,
+            metadata={"target_region": Region.UNDERWATER.value},
+        )
+        state, logs = resolve_effect(state, sub_effect, controller)
+        sub_logs.extend(logs)
+        moved += 1
+
+    return state, [f"  Effect SUBMERGE_ALL_IN_SITE: moved {moved} card(s) underwater."] + sub_logs
+
+
+def _handle_unSUBMERGE_ALL_IN_SITE(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    position = effect.target_position
+    if position is None:
+        return state, ["  Effect UNSUBMERGE_ALL_IN_SITE: missing target_position."]
+    square = state.board.get_square(position)
+    if square is None:
+        return state, ["  Effect UNSUBMERGE_ALL_IN_SITE: site not found."]
+    if not square.is_water_site():
+        return state, ["  Effect UNSUBMERGE_ALL_IN_SITE: target must be a water site."]
+
+    target_ids = list(square.units_underwater)
+    target_ids.extend(_iter_carried_artifacts_at_location(state, position, Region.UNDERWATER))
+
+    moved = 0
+    sub_logs = []
+    for card_id in list(dict.fromkeys(target_ids)):
+        card = state.get_card(card_id)
+        sub_effect = Effect(
+            effect_type=EffectType.MOVE_CARD_LOCATION,
+            target_card_id=card_id,
+            target_position=position,
+            metadata={
+                "target_region": Region.SURFACE.value,
+                "use_artifact_surface": card is not None and card.type == CardType.ARTIFACT
+            },
+        )
+        state, logs = resolve_effect(state, sub_effect, controller)
+        sub_logs.extend(logs)
+        moved += 1
+
+    return state, [f"  Effect UNSUBMERGE_ALL_IN_SITE: moved {moved} card(s) to surface."] + sub_logs
 
 
 def _handle_destroy_card(
@@ -960,6 +1120,14 @@ def _handle_destroy_card(
     card = state.get_card(card_id)
     if card is None:
         return state, [f"  Effect DESTROY_CARD: target not found ({card_id})."]
+
+    # Intercept Ward for hostile effects
+    if card.owner != controller:
+        from abilities import has_ward
+        from models import Keyword
+        if has_ward(card):
+            card.keywords.discard(Keyword.WARD)
+            return state, [f"  Effect DESTROY_CARD: Ward prevented destruction of {card.name}."]
 
     death_pos, _ = _find_card_location(state, card_id)
     death_square = state.board.get_square(death_pos) if death_pos is not None else None
@@ -999,6 +1167,165 @@ def _handle_destroy_card(
             state.p2_zones.graveyard.append(card)
 
     return state, ["  Effect DESTROY_CARD: moved card to graveyard."]
+
+
+def _handle_banish_card(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    card_id = effect.target_card_id
+    if card_id is None:
+        return state, ["  Effect BANISH_CARD: missing target_card_id."]
+
+    card = state.get_card(card_id)
+    if card is None:
+        return state, [f"  Effect BANISH_CARD: target not found ({card_id})."]
+
+    # Intercept Ward for hostile effects
+    if card.owner != controller:
+        from abilities import has_ward
+        from models import Keyword
+        if has_ward(card):
+            card.keywords.discard(Keyword.WARD)
+            return state, [f"  Effect BANISH_CARD: Ward prevented banishing of {card.name}."]
+
+    death_pos, _ = _find_card_location(state, card_id)
+    death_square = state.board.get_square(death_pos) if death_pos is not None else None
+
+    if death_square is not None and card.carried_artifact_ids:
+        for artifact_id in list(card.carried_artifact_ids):
+            artifact = state.get_card(artifact_id)
+            if artifact is None or artifact.type != CardType.ARTIFACT:
+                continue
+            artifact.bearer_id = None
+            if artifact_id not in death_square.artifacts_on_surface:
+                death_square.artifacts_on_surface.append(artifact_id)
+        card.carried_artifact_ids = []
+
+    if card.type == CardType.ARTIFACT and card.bearer_id is not None:
+        bearer = state.get_card(card.bearer_id)
+        if bearer is not None:
+            bearer.carried_artifact_ids = [
+                aid for aid in bearer.carried_artifact_ids if aid != card_id
+            ]
+        card.bearer_id = None
+
+    _remove_card_from_board(state, card_id)
+
+    if card.is_token:
+        state.all_cards.pop(card_id, None)
+        return state, ["  Effect BANISH_CARD: token banished (removed from game)."]
+
+    if card.owner == "p1":
+        state.p1_zones.hand = [c for c in state.p1_zones.hand if c.instance_id != card_id]
+        state.p1_zones.graveyard = [c for c in state.p1_zones.graveyard if c.instance_id != card_id]
+        if not any(c.instance_id == card_id for c in state.p1_zones.banished):
+            state.p1_zones.banished.append(card)
+    else:
+        state.p2_zones.hand = [c for c in state.p2_zones.hand if c.instance_id != card_id]
+        state.p2_zones.graveyard = [c for c in state.p2_zones.graveyard if c.instance_id != card_id]
+        if not any(c.instance_id == card_id for c in state.p2_zones.banished):
+            state.p2_zones.banished.append(card)
+
+    return state, ["  Effect BANISH_CARD: moved card to banished zone."]
+
+def _handle_reveal_hand(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    zones = state.p1_zones if target_player == "p1" else state.p2_zones
+    card_names = [c.name for c in zones.hand]
+    return state, [f"  Effect REVEAL_HAND: {target_player} reveals hand: {card_names}"]
+
+def _handle_reveal_top_cards(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    zones = state.p1_zones if target_player == "p1" else state.p2_zones
+    count = int(effect.metadata.get("count", 1))
+    deck_type = effect.metadata.get("deck", "spellbook")
+    deck = zones.spellbook if deck_type == "spellbook" else zones.atlas
+    revealed = [c.name for c in deck[-count:]] if deck else []
+    return state, [f"  Effect REVEAL_TOP_CARDS: {target_player} reveals top {count} of {deck_type}: {revealed}"]
+
+def _handle_destroy_each(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    """Destroy all cards matching scope and target types."""
+    source_id = effect.source_card_id
+    scope = effect.metadata.get("scope", "here")
+    target_types = effect.metadata.get("target_types", ["unit", "artifact", "aura"])
+    exclude_self = effect.metadata.get("exclude_self", True)
+
+    target_ids: list[str] = []
+    
+    # 1. Determine the relevant positions
+    target_positions: list[Position] = []
+    if scope == "target_site":
+        if effect.target_position is None:
+            return state, ["  Effect DESTROY_EACH (target_site): missing target_position."]
+        target_positions = [effect.target_position]
+    else:
+        if source_id is None:
+            return state, ["  Effect DESTROY_EACH: missing source_card_id."]
+        source_loc = get_card_location(state, source_id)
+        if source_loc is None:
+            return state, ["  Effect DESTROY_EACH: source not on board."]
+        
+        if scope == "here":
+            target_positions = [source_loc.position]
+        elif scope == "nearby":
+            for pos in state.board.squares.keys():
+                if source_loc.position.is_nearby(pos):
+                    target_positions.append(pos)
+        else:
+            return state, [f"  Effect DESTROY_EACH: unsupported scope '{scope}'."]
+
+    # 2. Collect targets
+    from models import CardType
+    valid_enum_types = set()
+    if "unit" in target_types or "minion" in target_types:
+        valid_enum_types.add(CardType.MINION)
+    if "unit" in target_types or "avatar" in target_types:
+        valid_enum_types.add(CardType.AVATAR)
+    if "artifact" in target_types:
+        valid_enum_types.add(CardType.ARTIFACT)
+    if "aura" in target_types:
+        valid_enum_types.add(CardType.AURA)
+    if "site" in target_types:
+        valid_enum_types.add(CardType.SITE)
+
+    for pos in target_positions:
+        sq = state.board.get_square(pos)
+        if not sq:
+            continue
+        
+        # Check units
+        if CardType.MINION in valid_enum_types or CardType.AVATAR in valid_enum_types:
+            for uid in sq.units_on_surface:
+                card = state.get_card(uid)
+                if card and card.type in valid_enum_types:
+                    if exclude_self and uid == source_id:
+                        continue
+                    target_ids.append(uid)
+        
+        # Check artifacts
+        if CardType.ARTIFACT in valid_enum_types:
+            for aid in sq.artifacts_on_surface:
+                if exclude_self and aid == source_id:
+                    continue
+                target_ids.append(aid)
+                
+        # (Auras and Sites could be checked here too, skipping for now since rules usually say "auras at site" meaning they target the site)
+
+    logs: list[str] = [f"  Effect DESTROY_EACH ({scope}): destroying {len(target_ids)} cards."]
+    for uid in target_ids:
+        sub_effect = Effect(
+            effect_type=EffectType.DESTROY_CARD,
+            target_card_id=uid,
+            source_card_id=source_id,
+        )
+        state, sub_logs = resolve_effect(state, sub_effect, controller)
+        logs.extend(sub_logs)
+
+    return state, logs
 
 
 def _handle_set_card_damage(
@@ -1046,64 +1373,149 @@ def _handle_create_token(
     """
     from implemented_cards_loader import create_token_card
     from triggers import check_and_trigger_on_enter
-
     token_name = effect.metadata.get("token_name")
     if not token_name:
         return state, ["  Effect CREATE_TOKEN: missing token_name in metadata."]
 
-    target_pos = effect.target_position
-    if target_pos is None:
-        return state, ["  Effect CREATE_TOKEN: missing target_position."]
-
-    square = state.board.get_square(target_pos)
-    if square is None:
-        return state, [f"  Effect CREATE_TOKEN: no site at position {target_pos}."]
+    target_positions: list[Position] = []
+    scope = effect.metadata.get("scope", "target")
+    if scope == "each_adjacent":
+        source_id = effect.source_card_id
+        if not source_id:
+            return state, ["  Effect CREATE_TOKEN: each_adjacent requires source_card_id."]
+        source_location = get_card_location(state, source_id)
+        if not source_location:
+            return state, ["  Effect CREATE_TOKEN: source not on board."]
+        target_positions = [sq.position for sq in state.board.get_adjacent_sites(source_location.position)]
+    else:
+        target_pos = effect.target_position
+        if target_pos is None:
+            return state, ["  Effect CREATE_TOKEN: missing target_position."]
+        target_positions = [target_pos]
 
     count = effect.count or 1
     carry_to_source = bool(effect.metadata.get("carry_to_source", False))
     source_id = effect.source_card_id
     logs: list[str] = []
 
-    for i in range(count):
-        state._next_token_seq += 1
-        instance_id = f"{controller}_{token_name.lower().replace(' ', '_')}_token_{state._next_token_seq}"
-        token_card = create_token_card(token_name, controller, instance_id)
-        token_card.summoning_sick = token_card.type == CardType.MINION
-
-        state.register_card(token_card)
-        if token_card.type == CardType.MINION:
-            square.units_on_surface.append(instance_id)
-        elif token_card.type == CardType.ARTIFACT:
-            square.artifacts_on_surface.append(instance_id)
-        else:
-            logs.append(
-                f"  Effect CREATE_TOKEN: unsupported token type for {token_name} ({token_card.type.value})."
-            )
+    for target_pos in target_positions:
+        square = state.board.get_square(target_pos)
+        if square is None:
+            logs.append(f"  Effect CREATE_TOKEN: no site at position {target_pos}.")
             continue
-        logs.append(f"  Effect CREATE_TOKEN: created {token_name} token ({instance_id}) at {target_pos}.")
 
-        if carry_to_source:
-            if source_id is None:
-                logs.append("  Effect CREATE_TOKEN: carry_to_source requested but source_card_id missing.")
-            elif token_card.type != CardType.ARTIFACT:
-                logs.append("  Effect CREATE_TOKEN: carry_to_source only supports artifact tokens.")
+        for i in range(count):
+            state._next_token_seq += 1
+            instance_id = f"{controller}_{token_name.lower().replace(' ', '_')}_token_{state._next_token_seq}"
+            token_card = create_token_card(token_name, controller, instance_id)
+            token_card.summoning_sick = token_card.type == CardType.MINION
+
+            state.register_card(token_card)
+            if token_card.type == CardType.MINION:
+                square.units_on_surface.append(instance_id)
+            elif token_card.type == CardType.ARTIFACT:
+                square.artifacts_on_surface.append(instance_id)
             else:
-                state, pickup_logs = resolve_effect(
-                    state,
-                    Effect(
-                        effect_type=EffectType.PICK_UP_ARTIFACT,
-                        target_card_id=instance_id,
-                        source_card_id=source_id,
-                        metadata={"track_turn": False},
-                    ),
-                    controller,
+                logs.append(
+                    f"  Effect CREATE_TOKEN: unsupported token type for {token_name} ({token_card.type.value})."
                 )
-                logs.extend(pickup_logs)
+                continue
+            logs.append(f"  Effect CREATE_TOKEN: created {token_name} token ({instance_id}) at {target_pos}.")
 
-        state, enter_logs = check_and_trigger_on_enter(state, instance_id, controller)
-        logs.extend(enter_logs)
+            if carry_to_source:
+                if source_id is None:
+                    logs.append("  Effect CREATE_TOKEN: carry_to_source requested but source_card_id missing.")
+                elif token_card.type != CardType.ARTIFACT:
+                    logs.append("  Effect CREATE_TOKEN: carry_to_source only supports artifact tokens.")
+                else:
+                    state, pickup_logs = resolve_effect(
+                        state,
+                        Effect(
+                            effect_type=EffectType.PICK_UP_ARTIFACT,
+                            target_card_id=instance_id,
+                            source_card_id=source_id,
+                            metadata={"track_turn": False},
+                        ),
+                        controller,
+                    )
+                    logs.extend(pickup_logs)
+
+            state, enter_logs = check_and_trigger_on_enter(state, instance_id, controller)
+            logs.extend(enter_logs)
 
     return state, logs
+
+
+def _handle_force_step(
+    state: GameState, effect: Effect, controller: Literal["p1", "p2"], target_player: Literal["p1", "p2"]
+) -> tuple[GameState, list[str]]:
+    card_id = effect.target_card_id
+    source_id = effect.source_card_id
+    if card_id is None or source_id is None:
+        return state, ["  Effect FORCE_STEP: missing target or source."]
+
+    from location_helpers import get_card_location
+    card_loc = get_card_location(state, card_id)
+    source_loc = get_card_location(state, source_id)
+
+    if card_loc is None or source_loc is None:
+        return state, ["  Effect FORCE_STEP: card or source not on board."]
+
+    direction = effect.metadata.get("direction", "closer")  # "closer" or "away"
+
+    card = state.get_card(card_id)
+    
+    from movement import validate_single_step
+    from models import Location, Region, Position
+    
+    valid_destinations = []
+    current_pos = card_loc.position
+    
+    # Try all adjacent positions and same position (vertical step)
+    dx_dy = [(0,0), (-1,-1), (-1,0), (-1,1), (0,-1), (0,1), (1,-1), (1,0), (1,1)]
+    for dx, dy in dx_dy:
+        try:
+            target_pos = Position(current_pos.x + dx, current_pos.y + dy)
+        except ValueError:
+            continue
+            
+        for target_region in [Region.SURFACE, Region.UNDERGROUND, Region.UNDERWATER, Region.VOID]:
+            target_loc = Location(target_pos, target_region)
+            if target_loc == card_loc:
+                continue
+            if validate_single_step(state, card, card_loc, target_loc).valid:
+                valid_destinations.append(target_loc)
+
+    if not valid_destinations:
+        return state, [f"  Effect FORCE_STEP: no valid destinations to step {direction}."]
+
+    current_dist = card_loc.position.manhattan_distance(source_loc.position)
+    
+    best_loc = None
+    best_dist = None
+    
+    for loc in valid_destinations:
+        dist = loc.position.manhattan_distance(source_loc.position)
+        if direction == "closer":
+            if dist < current_dist and (best_dist is None or dist < best_dist):
+                best_dist = dist
+                best_loc = loc
+        elif direction == "away":
+            if dist > current_dist and (best_dist is None or dist > best_dist):
+                best_dist = dist
+                best_loc = loc
+
+    if best_loc is None:
+        return state, [f"  Effect FORCE_STEP: could not step {direction}."]
+
+    sub_effect = Effect(
+        effect_type=EffectType.MOVE_CARD_LOCATION,
+        target_card_id=card_id,
+        target_position=best_loc.position,
+        metadata={"target_region": best_loc.region.value},
+    )
+    state, sub_logs = resolve_effect(state, sub_effect, controller)
+    return state, [f"  Effect FORCE_STEP: forced step {direction}."] + sub_logs
 
 
 _EFFECT_DISPATCH: dict[EffectType, Any] = {
@@ -1125,9 +1537,17 @@ _EFFECT_DISPATCH: dict[EffectType, Any] = {
     EffectType.DROP_ARTIFACT:             _handle_drop_artifact,
     EffectType.BURROW_CARD:               _handle_burrow_card,
     EffectType.UNBURROW_CARD:             _handle_unburrow_card,
-    EffectType.BURROW_SITE:               _handle_burrow_site,
-    EffectType.UNBURROW_SITE:             _handle_unburrow_site,
+    EffectType.BURROW_ALL_IN_SITE:               _handle_BURROW_ALL_IN_SITE,
+    EffectType.UNBURROW_ALL_IN_SITE:             _handle_unBURROW_ALL_IN_SITE,
+    EffectType.SUBMERGE_CARD:             _handle_submerge_card,
+    EffectType.UNSUBMERGE_CARD:           _handle_unsubmerge_card,
+    EffectType.SUBMERGE_ALL_IN_SITE:             _handle_SUBMERGE_ALL_IN_SITE,
+    EffectType.UNSUBMERGE_ALL_IN_SITE:           _handle_unSUBMERGE_ALL_IN_SITE,
     EffectType.DESTROY_CARD:              _handle_destroy_card,
+    EffectType.BANISH_CARD:               _handle_banish_card,
+    EffectType.DESTROY_EACH:              _handle_destroy_each,
+    EffectType.REVEAL_HAND:               _handle_reveal_hand,
+    EffectType.REVEAL_TOP_CARDS:          _handle_reveal_top_cards,
     EffectType.SET_CARD_DAMAGE:           _handle_set_card_damage,
     EffectType.MODIFY_STRIKE_DAMAGE:      _handle_modify_strike_damage,
     EffectType.GAIN_MANA:                 _handle_gain_mana,
@@ -1137,6 +1557,7 @@ _EFFECT_DISPATCH: dict[EffectType, Any] = {
     EffectType.GRANT_KEYWORD:             _handle_grant_keyword,
     EffectType.MODIFY_POWER:              _handle_modify_power,
     EffectType.STRIKE_EACH:               _handle_strike_each,
+    EffectType.FORCE_STEP:                _handle_force_step,
 }
 
 
@@ -1181,10 +1602,14 @@ def resolve_effects(
 
 _SPEC_TYPE_MAP: dict[str, EffectType] = {
     "burrow_card":              EffectType.BURROW_CARD,
-    "burrow_site":              EffectType.BURROW_SITE,
+    "BURROW_ALL_IN_SITE":              EffectType.BURROW_ALL_IN_SITE,
     "deal_damage":               EffectType.DEAL_DAMAGE,
     "deal_damage_each":          EffectType.DEAL_DAMAGE_EACH,
     "destroy_card":              EffectType.DESTROY_CARD,
+    "banish_card":               EffectType.BANISH_CARD,
+    "destroy_each":              EffectType.DESTROY_EACH,
+    "reveal_hand":               EffectType.REVEAL_HAND,
+    "reveal_top_cards":          EffectType.REVEAL_TOP_CARDS,
     "draw_spell":                EffectType.DRAW_SPELL,
     "draw_site":                 EffectType.DRAW_SITE,
     "gain_life":                 EffectType.GAIN_LIFE,
@@ -1193,11 +1618,16 @@ _SPEC_TYPE_MAP: dict[str, EffectType] = {
     "provide_threshold":         EffectType.PROVIDE_THRESHOLD,
     "modify_strike_damage":      EffectType.MODIFY_STRIKE_DAMAGE,
     "lose_life":                 EffectType.LOSE_LIFE,
+    "force_step":                EffectType.FORCE_STEP,
     "remove_summoning_sickness": EffectType.REMOVE_SUMMONING_SICKNESS,
     "tap_card":                 EffectType.TAP_CARD,
     "untap_card":               EffectType.UNTAP_CARD,
     "unburrow_card":            EffectType.UNBURROW_CARD,
-    "unburrow_site":            EffectType.UNBURROW_SITE,
+    "unBURROW_ALL_IN_SITE":            EffectType.UNBURROW_ALL_IN_SITE,
+    "submerge_card":            EffectType.SUBMERGE_CARD,
+    "unsubmerge_card":          EffectType.UNSUBMERGE_CARD,
+    "SUBMERGE_ALL_IN_SITE":            EffectType.SUBMERGE_ALL_IN_SITE,
+    "unSUBMERGE_ALL_IN_SITE":          EffectType.UNSUBMERGE_ALL_IN_SITE,
     "create_token":             EffectType.CREATE_TOKEN,
     "grant_keyword":            EffectType.GRANT_KEYWORD,
     "modify_power":             EffectType.MODIFY_POWER,
@@ -1267,6 +1697,26 @@ def execute_effect_specs(
         if isinstance(ctx_tcid, str):
             target_card_id = ctx_tcid
 
+    # --- WARD TARGETING INTERCEPTION ---
+    from abilities import has_ward
+    from models import Keyword
+    
+    if target_card_id is not None:
+        target_card = state.get_card(target_card_id)
+        if target_card is not None and target_card.owner != controller:
+            if has_ward(target_card):
+                target_card.keywords.discard(Keyword.WARD)
+                return state, [f"  Ward on {target_card.name} nullified targeting effect."]
+                
+    if target_position is not None:
+        square = state.board.get_square(target_position)
+        if square is not None and square.site is not None and square.owner != controller:
+            site_card = state.get_card(square.site.instance_id)
+            if site_card is not None and has_ward(site_card):
+                site_card.keywords.discard(Keyword.WARD)
+                return state, [f"  Ward on {site_card.name} nullified targeting effect."]
+    # -----------------------------------
+
     logs: list[str] = []
     for spec in specs:
         spec_type_name = spec.get("type", "")
@@ -1318,6 +1768,37 @@ def execute_effect_specs(
             resolved_target_card_id: Optional[str] = source_card_id
         elif target in {"chosen_unit", "chosen_card", "chosen_artifact", "chosen_adjacent_unit", "chosen_adjacent_allied_unit", "chosen_adjacent_enemy_minion", "chosen_nearby_unit", "chosen_here_minion"}:
             resolved_target_card_id = target_card_id
+        elif target.startswith("random_"):
+            import random
+            from models import CardType
+            target_type = target.replace("random_", "")
+            valid_ids = []
+            
+            if target_type == "card":
+                valid_types = {CardType.MINION, CardType.ARTIFACT, CardType.AURA, CardType.SITE, CardType.AVATAR}
+            elif target_type == "unit":
+                valid_types = {CardType.MINION, CardType.AVATAR}
+            elif target_type == "minion":
+                valid_types = {CardType.MINION}
+            elif target_type == "artifact":
+                valid_types = {CardType.ARTIFACT}
+            else:
+                valid_types = None
+                
+            for cid, card in state.all_cards.items():
+                loc = get_card_location(state, cid)
+                if loc is not None:
+                    # Optional location scoping (e.g., target_position constraint)
+                    if target_position is not None and loc.position != target_position:
+                        continue
+                    if valid_types and card.type in valid_types:
+                        valid_ids.append(cid)
+                        
+            if valid_ids:
+                resolved_target_card_id = random.choice(valid_ids)
+            else:
+                logs.append(f"  Effect execution failed: No valid {target_type} found for random targeting.")
+                continue
         else:
             resolved_target_card_id = None
         resolved_target_player: Optional[str] = (
@@ -1372,7 +1853,26 @@ def execute_effect_specs(
         raw_amount = spec.get("amount")
         if isinstance(raw_amount, str) and isinstance(effect_context, dict):
             raw_amount = int(effect_context.get(raw_amount, 0))
-
+        elif isinstance(raw_amount, dict) and "per" in raw_amount:
+            per_type = raw_amount["per"]
+            multiplier = int(raw_amount.get("multiplier", 1))
+            count = 0
+            if per_type == "allied_spellcaster":
+                from models import Keyword
+                for cid, card in state.all_cards.items():
+                    if card.owner == controller and Keyword.SPELLCASTER in card.keywords:
+                        # Ensure card is on the board
+                        if get_card_location(state, cid) is not None:
+                            count += 1
+            elif per_type == "enemy_minion":
+                from models import CardType
+                for cid, card in state.all_cards.items():
+                    if card.owner != controller and card.type == CardType.MINION:
+                        if get_card_location(state, cid) is not None:
+                            count += 1
+            # Can extend with more counter types as needed
+            raw_amount = count * multiplier
+            
         effect = Effect(
             effect_type=effect_type,
             amount=raw_amount,

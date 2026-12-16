@@ -37,6 +37,7 @@ class StorylineEventType(Enum):
     ON_START_OF_TURN = "on_start_of_turn"  # At the start of your turn
     ATTACK_UNIT = "attack_unit"
     ATTACK_SITE = "attack_site"
+    RESOURCE_GEN = "resource_gen"
 
 
 # Maps event type → card trigger name used in card.triggered_effects

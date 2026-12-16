@@ -1,73 +1,506 @@
 # Cartas Implementadas
 
-_Total: 43 cartas — atualizado manualmente conforme `data/implemented_cards.json`_
+_Total: 473 cartas — atualizado automaticamente via `generate_docs.py` usando `data/implemented_cards.json`_
 
 ---
 
-## Magic (6)
+## Avatar (2)
+
+- Necromancer
+- Sorcerer
+
+---
+
+## Magic (60)
 
 - Arc Lightning
+- Arcane Barrage
+- Attack by Night
+- Ball Lightning
+- Baptize
+- Blaze
+- Call of the Sea
+- Chain Lightning
+- Charge
+- Corpse Explosion
+- Critical Strike
+- Disintegrate
 - Divine Healing
+- Divine Lance
+- Enduring Faith
+- Exorcism
+- Extinguish
+- Fade
 - Fatality
+- Feign Death
+- Fire Harpoons!
+- Fireball
+- Firebolts
+- Four Fat Frogs
+- Geyser
+- Gift of the Frog
+- Gift of the Raven
+- Gift of the Serpent
+- Gift of the Wolf
+- Golden Dawn
+- Grapple Shot
+- Heat Ray
+- Holy Nova
+- Homecoming
+- Howl from Beyond
+- Ice Lance
+- Ice Shards
 - Immolation
+- Infiltrate
+- Into the Abyss
+- Landmass
+- Mad Dash
+- Magic Missiles
+- Occult Ritual
+- Overflow
+- Overpower
+- Poison Nova
+- Power of Flight
+- Return to Nature
+- Riptide
+- Sjaelström
+- Smite
+- Snowball
+- The Flood
 - Trial by Fire
+- Vanishment
+- Witching Hour
+- Wrath of the Sea
+- Wreathed in Righteousness
 - Zap!
 
 ---
 
-## Site (10)
+## Site (85)
 
+- Accursed Desert
+- Accursed Tower
 - Active Volcano
+- Algae Bloom
 - Aqueduct
+- Arid Desert
+- Autumn Bloom
+- Battlefield
+- Beacon
+- Boneyard
+- Bonfire
+- Bottomless Pit
+- Brocéliande
+- City of Traitors
+- Common Village
+- Croaking Swamp
+- Dark Alley
+- Dark Tower
+- Darkest Dungeon
 - Deep Sea
+- Defiler Spire
+- Den of Evil
+- Desert Bloom
+- Dozmary Pool
+- Fae City
 - Fertile Earth
+- Fields of Camlann
+- Forge
+- Funeral Pyre
+- Ghost Town
+- Gothic Tower
+- Hellmouth
+- Hillside Chapel
+- Holy Ground
+- Humble Village
+- Hunter's Lodge
+- Iceberg
+- Impenetrable Copse
+- Imperial Road
+- Kingdom of Agartha
+- Kor Crematory
+- Leyline Henge
 - Lighthouse
+- Lone Tower
+- Maelström
+- Merlin's Tower
+- Mount Ussar Sanctuary
 - Mountain Peaks
+- Mudflow
+- Mudslide
 - Oasis
+- Open Grave
+- Open Mausoleum
+- Orpheus' Crossing
+- Pebbled Paths
+- Pilgrim's Shrine
+- Pillar of Zeiros
+- Planar Gate
+- Poisoned Well
+- Pond
+- Red Desert
+- Remote Desert
+- River of Flame
+- Road to Perdition
 - Ruins
+- Rustic Village
+- Saintweald
+- Shifting Sands
+- Simple Village
+- Sphinx Sarcophagus
+- Spore Spouts
+- Standing Stones
 - Steppe
+- Stinging Kelp
+- Tadpole Pool
+- The Geistwood
+- Thin Ice
+- Treetop Hideout
+- Twilight Bloom
+- Undertow
+- Valley of Delight
+- Vantage Hills
+- Vast Desert
+- Watchtower
 - Windmill
 
 ---
 
-## Minion (27)
+## Minion (257)
 
+- Aaj-kegon Ghost Crabs
+- Abaddon Succubus
+- Accursed Albatross
+- Adtonitum
+- Aethermoeba
+- Aino
 - Amazon Warriors
+- Ancient Dragon
+- Apprentice Wizard
+- Archangel Gabriel
+- Archangel Michael
+- Archangel Raphael
+- Archangel Samael
+- Askelon Phoenix
+- Asmodeus
 - Autumn Unicorn
+- Band of Thieves
+- Bane Widow
+- Barging Barghest
 - Belmotte Longbowmen
+- Bitten
+- Bladderblimp
+- Blood Ravens
+- Blue Knight
+- Bluecap Knockers
+- Blunderbore
+- Book Burners
 - Bosk Troll
+- Broomstick Witch
 - Brown Bears
+- Bull Demons of Adum
+- Caelestis
+- Carrion Beetles
+- Cave Trolls
+- Cherubim
+- Cloud Spirit
+- Colicky Dragonettes
+- Coral-Reef Kelpie
+- Court Jester
+- Courtesan Thaïs
+- Coy Nixie
+- Crawler
+- Crawling Congregation
+- Croll Morlocks
+- Dalcean Phalanx
+- Daperyll Vampire
+- Dead of Night Demon
+- Death Dealer
+- Deep-Sea Mermaids
+- Diluvian Kraken
+- Dirium Fomorians
+- Doctor Demetrius
+- Dwarven Digging Team
+- Earl of the Ivory Towers
 - Eltham Townsfolk
+- Faith Incarnate
+- Far East Assassin
+- Fenvale Muse
+- Field Laborers
+- Finwife
+- Flagellant
+- Flaming Skull
+- Flayer
+- Foot Soldier *(token)*
+- Frisky Red Squirrel
+- Frog *(token)*
+- Gargantula
+- Ghost Ship
 - Ghoul
+- Giant Shark
+- Gibbous Nightgaunts
+- Gloam Toads
+- Gneissgnath Gnomes
+- Golgor
+- Grain Sparrow
+- Grandmaster Wizard
+- Great Old One
+- Greater Blood Demon
+- Guardian Angel
+- Guile Sirens
 - Gyre Hippogriffs
 - Hellhounds
+- Hellstar
+- Helpful Hob
+- Hemogoblin
+- Heretics of Seth
 - Highland Clansmen
+- Holy Warrior
 - Horrible Hybrids
+- Hotwheel
+- Hounds of Ondaros
+- Hunting Party
+- Hyter Sprites
+- Ignited
+- Infernal Legion
+- Instigator Imp
+- Intrepid Hero
+- Jack the Ripper
+- Kettletop Leprechaun
+- Khamaseen Mummy
+- Kissers of Wounds
+- Kite Archer
+- Lacuna Entity
+- Lake Afanc
+- Land Surveyor
+- Lava Salamander
+- Lesser Blood Demon
+- Lord of Greed
+- Lord of Unland
+- Lord of the Void
+- Lucid Dreamers
+- Malakhim
+- Martyrs of Tomorrow
+- Master Tracker
+- Mesmer Demon
+- Mester Stoor Worm
+- Midnight Rogue
+- Monastery Gargoyle
+- Monks of Kobalsa
+- Moonsong Talagelum
+- Mordric Druids
+- Morgana le Fay
+- Moss Troll
+- Mover of Mountains
+- Muck Lampreys
+- Muddy Pigs
+- Muirid Fomorians
+- Màzuj Ifrit
+- Nelly Longarms
+- Nightmare
+- Nightwatchmen
+- Noisome Twosome
+- Nommo Monitor
+- Nosferatu
+- Novice Necromancer
 - Noxious Corpse
 - Ogre Goons
+- Ominous Owl
+- One-shot Wizard
+- Ophanim
+- Order of the Pale Worm
+- Order of the Sacred Oak
+- Order of the White Wing
+- Ormund Harpooneers
+- Paladins of Bazia
+- Palliburrie Bats
+- Panorama Manticore
+- Peace Offering
 - Penitent Knight
+- Peregrine Apparition
 - Petrosian Cavalry
+- Phase Assassin
+- Pirate Ship
+- Pit Vipers
+- Pith Imp
 - Plague Rat
 - Plumed Pegasus
+- Pookas
+- Porcupine Pufferfish
+- Pudge Butcher
+- Purple Knight
+- Putrid Presence
+- Quarrelsome Kobolds
+- Questing Beast
 - Raal Dromedary
+- Rat King
+- Ravenous Werewolf
+- Rebecks
+- Reckless Squire
+- Redbreast Robin
+- Redcap Powries
+- Redmane Hyena
+- Regurgitator
+- Renatus Trueblood
+- Revered Revenant
+- Rimland Nomads
+- Ruler of Thul
+- Sacred Scarabs
+- Sacred Stag
+- Saint of Redemption
+- Salmon of Knowledge
+- Sand Worm
+- Saracen Raiders
+- Scavenging Fiend
+- Scent Hounds
+- Screamer
+- Sea Serpent
+- Sea Witch
+- Seraphim
 - Serava Townsfolk
+- Sewer Rats
+- Shellycoat
 - Sherwood Huntress
+- Shoggoth
+- Silver Valkyries
+- Sir Agravaine
+- Sir Bors the Younger
+- Sir Gaheris
+- Sir Morien
+- Sir Pellinore
+- Sir Perceval
+- Sir Priamus
 - Sirocco Scorpions
+- Sister Stefánia
+- Skeleton *(token)*
+- Skeleton Mage
+- Skirmishers of Mu
+- Sky Baron
+- Sling Pixies
+- Sly Fox
+- Snallygaster
+- Sneak Thief
 - Snow Leopard
+- Spectral Stalker
+- Spire Lich
+- Static Servant
+- Stitched Abomination
+- Sturmgeist
+- Stygian Archers
+- Sugarplum Pixies
+- Survivors of Serava
 - Swamp Buffalo
+- Swan Maidens
+- Swindler Troupe
+- Tax Collector
 - Ten-tonne Slug
+- Thankless Squire
+- The Doom of Dilmun
+- The Faerie Queene
+- The Green Knight
+- The Wild Hunt
+- Thieving Magpie
+- Tide Naiads
+- Tooth Faeries
+- Ultimate Horror
+- Undesirables
+- Unland Angler
+- Unland Eel
+- Vampire Bats
+- Vanguard Knights
+- Varistus the Evictor
+- Verdant Knight
+- Vesper Swarm
+- Vikings
+- Vile Imp
+- Virgin in Prayer
+- Vivien the Enchantress
+- Weightless Squire
 - Wild Boars
 - Wild Fanatic
+- Wind Sylph
+- Winter Nymph
+- Wraetannis Titan
 - Wyvern
+- Yellow Knight
+- Yourke Crossbowmen
+- Älvalinne Dryads
 
 ---
 
-## Aura (0)
+## Artifact (55)
 
-_(nenhuma implementada)_
+- Alabaster Box
+- Algor Omphalos
+- All-terrain Vestments
+- Amethyst Core
+- Angel's Egg
+- Aquamarine Core
+- Belfry
+- Black Obelisk
+- Book of Blessings
+- Book of the Dead
+- Char Omphalos
+- Clay Golem
+- Corpse Catapult
+- Crave Golem
+- Dank Omphalos
+- De Vermis Mysteriis
+- Devil's Egg
+- Driftwood Marrows
+- Drums of Doom
+- Eerie Coral
+- Fail-not Bow
+- Ferryman's Coin
+- Flame of the First Ones
+- Gilded Aegis
+- Hand of Glory
+- I Am Colossus!
+- Kairos the Archivist
+- Koschei's Egg
+- Lance *(token)*
+- Maddening Bells
+- Mandrake Jars
+- Meat Hook
+- Onyx Core
+- Peacemaker Arbalest
+- Pile of Skulls
+- Plate of the Whale
+- Poisonous Dagger
+- Purge Juggernaut
+- Red Rock of Ravannis
+- Rhongomyniad
+- Ring of Morrigan
+- Rolling Boulder
+- Ruby Core
+- Sensu of the Fang
+- Seven-League Boots
+- Siege Ballista
+- Sword and Shield
+- The Pallid Bust
+- The Rack
+- Tombstone Wardens
+- Torrid Omphalos
+- Truesight Crossbow
+- Undertaker Engine
+- Wicker Manikin
+- Wings of Invention
 
 ---
 
-## Artifact (0)
+## Aura (14)
 
-_(nenhum implementado)_
+- Atlantean Fate
+- Blizzard
+- Castle's Ablaze!
+- Entangle Terrain
+- Hamlet's Ablaze!
+- Invasion
+- Sandstorm
+- Sylvan Splendor
+- The Black Plague
+- The Great Drowning of Men
+- The Great Famine
+- Thunderstorm
+- Wall of Air
+- Year of the Blaze

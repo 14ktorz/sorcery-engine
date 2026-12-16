@@ -12,7 +12,8 @@ from enum import Enum
 from typing import Literal, Optional
 
 from location_helpers import get_card_location
-from models import Card, CardType, GameState, Position, Region
+from models import Card, CardType, GameState, Position, Region, Rarity
+from abilities import has_stealth
 
 
 class TargetKind(Enum):
@@ -31,6 +32,9 @@ class TargetSpec:
     kind: TargetKind
     allow_avatar: bool = False
     allowed_card_types: tuple[CardType, ...] = ()
+    allowed_subtypes: tuple[str, ...] = ()
+    allowed_rarities: tuple[Rarity, ...] = ()
+    max_range: Optional[int] = None
     owner_relation: Optional[Literal["ally", "enemy"]] = None
     require_same_surface_as_source: bool = False
     require_same_location_as_source: bool = False
@@ -97,10 +101,23 @@ def validate_target(
         if spec.allowed_card_types and resolved.type not in spec.allowed_card_types:
             return False, "Target has invalid card type", None, None
 
+        if spec.allowed_subtypes:
+            if not resolved.sub_types:
+                return False, "Target has no subtype", None, None
+            card_subtypes = [s.strip().lower() for s in resolved.sub_types.split(",")]
+            if not any(st.lower() in card_subtypes for st in spec.allowed_subtypes):
+                return False, "Target has invalid subtype", None, None
+
+        if spec.allowed_rarities and resolved.rarity not in spec.allowed_rarities:
+            return False, "Target has invalid rarity", None, None
+
         if spec.owner_relation == "ally" and resolved.owner != player:
             return False, "Target must be allied", None, None
         if spec.owner_relation == "enemy" and resolved.owner == player:
             return False, "Target must be enemy", None, None
+
+        if resolved.owner != player and has_stealth(resolved):
+            return False, "Cannot target enemy unit with Stealth", None, None
 
         if (
             spec.require_same_surface_as_source
@@ -130,6 +147,16 @@ def validate_target(
             if spec.require_same_region_as_source and source_location.region != target_location.region:
                 return False, "Target not in same region as source", None, None
 
+        if spec.max_range is not None:
+            if source_id is None:
+                return False, "Missing source for range validation", None, None
+            source_location = get_card_location(state, source_id)
+            target_location = get_card_location(state, target.card_id)
+            if source_location is None or target_location is None:
+                return False, "Source or target not on board for range validation", None, None
+            if source_location.position.manhattan_distance(target_location.position) > spec.max_range:
+                return False, f"Target out of range (max {spec.max_range})", None, None
+
         target_location = get_card_location(state, target.card_id)
         target_pos = target_location.position if target_location is not None else None
         return True, None, resolved, target_pos
@@ -146,6 +173,15 @@ def validate_target(
             return False, "You don't control that site", None, None
         if spec.site_owner_relation == "enemy" and square.owner == player:
             return False, "Cannot target your own site", None, None
+
+        if spec.max_range is not None:
+            if source_id is None:
+                return False, "Missing source for range validation", None, None
+            source_location = get_card_location(state, source_id)
+            if source_location is None:
+                return False, "Source not on board for range validation", None, None
+            if source_location.position.manhattan_distance(target.position) > spec.max_range:
+                return False, f"Target out of range (max {spec.max_range})", None, None
 
         return True, None, None, target.position
 

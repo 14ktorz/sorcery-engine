@@ -332,9 +332,17 @@ def remove_card_from_hand(state: GameState, card: Card):
     if card.owner == "p1":
         if card in state.p1_zones.hand:
             state.p1_zones.hand.remove(card)
+        if card in state.p1_zones.graveyard:
+            state.p1_zones.graveyard.remove(card)
+        if card in state.p1_zones.collection:
+            state.p1_zones.collection.remove(card)
     else:
         if card in state.p2_zones.hand:
             state.p2_zones.hand.remove(card)
+        if card in state.p2_zones.graveyard:
+            state.p2_zones.graveyard.remove(card)
+        if card in state.p2_zones.collection:
+            state.p2_zones.collection.remove(card)
 
 def move_card_from_board_to_graveyard(
     state: GameState,
@@ -405,11 +413,15 @@ def move_card_from_hand_to_board(
         card: Card to move
         square_units_list: Target list on board
     """
-    # Remove from hand FIRST
+    # Remove from hand, graveyard, OR collection FIRST
     if card.owner == "p1":
         state.p1_zones.hand = [c for c in state.p1_zones.hand if c.instance_id != card.instance_id]
+        state.p1_zones.graveyard = [c for c in state.p1_zones.graveyard if c.instance_id != card.instance_id]
+        state.p1_zones.collection = [c for c in state.p1_zones.collection if c.instance_id != card.instance_id]
     else:
         state.p2_zones.hand = [c for c in state.p2_zones.hand if c.instance_id != card.instance_id]
+        state.p2_zones.graveyard = [c for c in state.p2_zones.graveyard if c.instance_id != card.instance_id]
+        state.p2_zones.collection = [c for c in state.p2_zones.collection if c.instance_id != card.instance_id]
     
     # Add to board
     if card.instance_id not in square_units_list:
@@ -426,14 +438,16 @@ def move_card_from_hand_to_graveyard(
         state: Game state
         card: Card to move
     """
-    # Remove from hand FIRST
+    # Remove from hand, graveyard, OR collection FIRST
     if card.owner == "p1":
         state.p1_zones.hand = [c for c in state.p1_zones.hand if c.instance_id != card.instance_id]
+        state.p1_zones.collection = [c for c in state.p1_zones.collection if c.instance_id != card.instance_id]
         # Add to graveyard
         if not any(c.instance_id == card.instance_id for c in state.p1_zones.graveyard):
             state.p1_zones.graveyard.append(card)
     else:
         state.p2_zones.hand = [c for c in state.p2_zones.hand if c.instance_id != card.instance_id]
+        state.p2_zones.collection = [c for c in state.p2_zones.collection if c.instance_id != card.instance_id]
         # Add to graveyard
         if not any(c.instance_id == card.instance_id for c in state.p2_zones.graveyard):
             state.p2_zones.graveyard.append(card)
@@ -526,3 +540,60 @@ def verify_no_duplicates(state: GameState) -> bool:
     """
     is_consistent, _ = validate_state_consistency(state)
     return is_consistent
+# ============================================================================
+# PASSIVE ABILITIES / AURAS
+# ============================================================================
+
+def apply_passive_abilities(state: GameState):
+    """
+    Recalculate all static buffs (like Auras). 
+    Should be called after any action that might change board state.
+    """
+    # First, clear all active_effects from all cards to reset them
+    for card in state.all_cards.values():
+        card.active_effects.clear()
+        
+    # Iterate through all cards on the board to find Auras or passive buffs
+    for pos, square in state.board.squares.items():
+        if square is None:
+            continue
+            
+        # Check for auras
+        for aura_id in getattr(square, "auras_on_surface", []):
+            aura_card = state.get_card(aura_id)
+            if not aura_card:
+                continue
+            
+            for static_ability in aura_card.static_abilities:
+                if static_ability.get("type") == "power_bonus":
+                    amount = static_ability.get("amount", 0)
+                    scope = static_ability.get("scope", "here")
+                    target_filter = static_ability.get("target_filter", "allied")
+                    
+                    # Apply to units
+                    if scope == "here":
+                        targets = _get_units_matching_filter(state, square, aura_card.owner, target_filter)
+                        for t_id in targets:
+                            t_card = state.get_card(t_id)
+                            if t_card:
+                                t_card.active_effects.append({
+                                    "type": "power_bonus",
+                                    "amount": amount,
+                                    "source_id": aura_id
+                                })
+
+def _get_units_matching_filter(state: GameState, square, owner: str, target_filter: str) -> List[str]:
+    """Helper to find matching units on a square."""
+    targets = []
+    all_units = square.units_on_surface + square.units_underground + square.units_underwater
+    for u_id in all_units:
+        u_card = state.get_card(u_id)
+        if not u_card:
+            continue
+        if target_filter == "allied" and u_card.owner == owner:
+            targets.append(u_id)
+        elif target_filter == "enemy" and u_card.owner != owner:
+            targets.append(u_id)
+        elif target_filter == "any":
+            targets.append(u_id)
+    return targets

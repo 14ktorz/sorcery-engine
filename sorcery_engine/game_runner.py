@@ -474,6 +474,7 @@ def run_match(
     show_renderer: bool = False,
     p1_avatar: str | None = None,
     p2_avatar: str | None = None,
+    setup_hook = None,
 ) -> tuple[GameState, GameLogger]:
     """
     Run a complete match between two bots using real cards.
@@ -505,6 +506,9 @@ def run_match(
         first_player="p1",
         shuffle_seed=seed,
     )
+
+    if setup_hook:
+        setup_hook(state)
 
     if p1_force_hand:
         state = _force_cards_into_hand(state, "p1", p1_force_hand)
@@ -555,7 +559,7 @@ def run_match(
                 break
 
         elif state.phase == Phase.END:
-            if not show_renderer:
+            if not show_renderer and verbose:
                 print_board_snapshot(state)
             state = advance_phase(state)
             logger.log(state, "end_phase", "Turn complete", True)
@@ -603,241 +607,6 @@ def main():
 
     logger.print_summary()
 
-    # Match 2: Earth vs Fire: Thankless Squire (3 Lances, Immobile).
-    print("\n" + "=" * 80)
-    print("MATCH 2: Earth vs Fire — Thankless Squire")
-    print("=" * 80 + "\n")
-
-    final_state2, logger2 = run_match(
-        max_turns=50, seed=2, verbose=True,
-        p1_element="earth", p2_element="fire",
-        p1_force_hand=["Thankless Squire"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 2)")
-    print("=" * 80)
-    logger2.print_logs()
-
-    logger2.print_summary()
-
-    # Match 3: Air vs Earth — All-terrain Vestments (Burrowing/Submerge/Voidwalk bearer).
-    print("\n" + "=" * 80)
-    print("MATCH 3: Air vs Earth — All-terrain Vestments")
-    print("=" * 80 + "\n")
-
-    final_state3, logger3 = run_match(
-        max_turns=50, seed=3, verbose=True,
-        p1_element="air", p2_element="earth",
-        p1_force_hand=["All-terrain Vestments"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 3)")
-    print("=" * 80)
-    logger3.print_logs()
-
-    logger3.print_summary()
-
-    # Match 4: Earth vs Earth — Humble Village (Genesis -> Foot Soldier token).
-    print("\n" + "=" * 80)
-    print("MATCH 4: Earth vs Earth — Humble Village")
-    print("=" * 80 + "\n")
-
-    final_state4, logger4 = run_match(
-        max_turns=50, seed=4, verbose=True,
-        p1_element="earth", p2_element="earth",
-        p1_force_hand=["Humble Village"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 4)")
-    print("=" * 80)
-    logger4.print_logs()
-
-    logger4.print_summary()
-
-    # Match 5: Fire vs Water — Gift of the Serpent (Lethal this turn + draw spell).
-    print("\n" + "=" * 80)
-    print("MATCH 5: Fire vs Water — Gift of the Serpent")
-    print("=" * 80 + "\n")
-
-    final_state5, logger5 = run_match(
-        max_turns=50, seed=5, verbose=True,
-        p1_element="fire", p2_element="water",
-        p1_force_hand=["Gift of the Serpent"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 5)")
-    print("=" * 80)
-    logger5.print_logs()
-
-    logger5.print_summary()
-
-    # Match 6: Earth vs Fire — Overpower + Gift of the Wolf (+2 power this turn).
-    print("\n" + "=" * 80)
-    print("MATCH 6: Earth vs Fire — Overpower + Gift of the Wolf")
-    print("=" * 80 + "\n")
-
-    final_state6, logger6 = run_match(
-        max_turns=50, seed=6, verbose=True,
-        p1_element="earth", p2_element="fire",
-        p1_force_hand=["Overpower", "Gift of the Wolf"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 6)")
-    print("=" * 80)
-    logger6.print_logs()
-
-    logger6.print_summary()
-
-    # Match 7: Air vs Earth — Vampire cards (lifelink: strike damage heals you).
-    print("\n" + "=" * 80)
-    print("MATCH 7: Air vs Earth — Vampire Lifelink")
-    print("=" * 80 + "\n")
-
-    final_state7, logger7 = run_match(
-        max_turns=50, seed=1, verbose=True,
-        p1_element="air", p2_element="earth",
-        p1_force_hand=["Blood Ravens", "Daperyll Vampire"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 7)")
-    print("=" * 80)
-    logger7.print_logs()
-
-    logger7.print_summary()
-
-    # Match 8: Fire vs Earth — Vile Imp (Genesis → May deal 2 damage to target adjacent unit).
-    print("\n" + "=" * 80)
-    print("MATCH 8: Fire vs Earth — Vile Imp")
-    print("=" * 80 + "\n")
-
-    final_state8, logger8 = run_match(
-        max_turns=50, seed=8, verbose=True,
-        p1_element="fire", p2_element="earth",
-        p1_force_hand=["Vile Imp"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 8)")
-    print("=" * 80)
-    logger8.print_logs()
-
-    logger8.print_summary()
-
-    # Match 9: Fire vs Earth — Bane Widow (Genesis → May kill target minion here).
-    print("\n" + "=" * 80)
-    print("MATCH 9: Fire vs Earth — Bane Widow")
-    print("=" * 80 + "\n")
-
-    final_state9, logger9 = run_match(
-        max_turns=50, seed=9, verbose=True,
-        p1_element="fire", p2_element="earth",
-        p1_force_hand=["Bane Widow"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 9)")
-    print("=" * 80)
-    logger9.print_logs()
-
-    logger9.print_summary()
-
-    # Match 10: Earth vs Fire — Wraetannis Titan (Genesis → Strike each enemy here).
-    print("\n" + "=" * 80)
-    print("MATCH 10: Earth vs Fire — Wraetannis Titan")
-    print("=" * 80 + "\n")
-
-    final_state10, logger10 = run_match(
-        max_turns=50, seed=44, verbose=True,
-        p1_element="earth", p2_element="fire",
-        p1_force_hand=["Wraetannis Titan"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 10)")
-    print("=" * 80)
-    logger10.print_logs()
-
-    logger10.print_summary()
-
-    # Match 11: Water vs Fire — Helpful Hob (Genesis → Untap an adjacent ally).
-    print("\n" + "=" * 80)
-    print("MATCH 11: Water vs Fire — Helpful Hob")
-    print("=" * 80 + "\n")
-
-    final_state11, logger11 = run_match(
-        max_turns=50, seed=11, verbose=True,
-        p1_element="water", p2_element="fire",
-        p1_force_hand=["Helpful Hob"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 11)")
-    print("=" * 80)
-    logger11.print_logs()
-
-    logger11.print_summary()
-
-    # ── Match 12: Fail-not Bow (ranged artifact) ──
-    final_state12, logger12 = run_match(
-        max_turns=50, seed=12, verbose=True,
-        p1_element="air", p2_element="earth",
-        p1_force_hand=["Fail-not Bow"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 12)")
-    print("=" * 80)
-    logger12.print_logs()
-
-    logger12.print_summary()
-
-    # ── Match 13: Abaddon Succubus (lure adjacent enemy minion) ──
-    print("\n" + "=" * 80)
-    print("MATCH 13: Water vs Earth — Abaddon Succubus")
-    print("=" * 80 + "\n")
-
-    final_state13, logger13 = run_match(
-        max_turns=50, seed=1, verbose=True,
-        p1_element="water", p2_element="earth",
-        p1_force_hand=["Abaddon Succubus"],
-        debug_validate=True,
-        show_renderer=True,
-    )
-
-    print("\n" + "=" * 80)
-    print("GAME LOG (Match 13)")
-    print("=" * 80)
-    logger13.print_logs()
-
-    logger13.print_summary()
 
     print("\n" + "=" * 80)
     print("FINAL BOARD STATE")

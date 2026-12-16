@@ -227,10 +227,40 @@ def apply_strike(
 
     # Check if disabled (disabled units don't strike)
     # TODO: Check if disabled
-    if False:  # striker_keywords.disabled
+    if False:
         log.append(f"{striker.name} is disabled, cannot strike")
         return state
     
+    # Pre-Strike: allow defenders or modifiers to intercept/prevent damage
+    pre_strike_context = {"damage_prevented": 0}
+    if target.type in {CardType.MINION, CardType.ARTIFACT, CardType.AVATAR}:
+        state, pre_logs = fire_event(
+            state,
+            trigger="on_pre_strike",
+            source=target,
+            target=striker,
+            effect_context=pre_strike_context,
+        )
+        log.extend(pre_logs)
+
+    # Check for damage reduction and immunity
+    from abilities import apply_damage_reduction
+    reduced_damage, is_immune = apply_damage_reduction(target, damage, striker)
+    reduction = damage - reduced_damage
+
+    if is_immune:
+        log.append(f"{target.name} is immune to damage from {striker.name}")
+        return state
+
+    prevented = int(pre_strike_context.get("damage_prevented", 0)) + reduction
+    if prevented > 0:
+        damage = max(0, damage - prevented)
+        log.append(f"{prevented} damage from {striker.name} was prevented")
+        
+    if damage <= 0:
+        log.append(f"{striker.name} deals no damage (prevented or 0 power)")
+        return state
+
     # Check for lethal
     if is_lethal_damage(striker, damage):
         log.append(f"{striker.name} deals {damage} LETHAL damage to {target.name}")
@@ -334,6 +364,13 @@ def execute_attack_with_keywords(
             ),
             player,
         )
+
+    # Remove stealth on attack
+    from abilities import has_stealth
+    from models import Keyword
+    attacker = state.get_card(attacker_id)
+    if attacker and has_stealth(attacker):
+        attacker.keywords.discard(Keyword.STEALTH)
 
     # Resolve combat
     state, combat_log = resolve_combat(state, attacker_id, defender_id)
@@ -647,18 +684,65 @@ def execute_attack_with_defenders(
         all_logs.extend(combat_logs)
         return new_state, result, all_logs
     else:
-        # Multiple combatants - TODO: Implement proper multi-combat
+        # Multiple combatants
         all_logs.append(f"Multi-combat with {len(combatants)} units")
-        # For now, just do attacker vs first defender
-        if len(defender_ids) > 0:
-            new_state, result, combat_logs = execute_attack_with_keywords(
-                new_state,
-                attacker_id,
-                defender_ids[0],
-                player
-            )
-            all_logs.extend(combat_logs)
-            return new_state, result, all_logs
-        else:
-            return new_state, ValidationResult.ok(), all_logs
+        
+        # 1. Identify all units
+        attacker = new_state.get_card(attacker_id)
+        if not attacker:
+            return new_state, ValidationResult.fail("Attacker not found"), all_logs
+            
+        defenders = []
+        for d_id in combatants[1:]:
+            d_card = new_state.get_card(d_id)
+            if d_card:
+                defenders.append(d_card)
+
+        # 2. Strike First step
+        # Any unit with Strike First deals damage now.
+        from abilities import has_strike_first
+        strike_first_attackers = [attacker] if has_strike_first(attacker) else []
+        strike_first_defenders = [d for d in defenders if has_strike_first(d)]
+        
+        if strike_first_attackers or strike_first_defenders:
+            all_logs.append("Resolving Strike First step...")
+            # Attacker with Strike First damages ALL defenders (or distributed in the future)
+            # For now, attacker damages all defenders.
+            for sf_a in strike_first_attackers:
+                if _is_alive(new_state, sf_a):
+                    for d in defenders:
+                        if _is_alive(new_state, d):
+                            new_state = apply_strike(new_state, sf_a, d, all_logs)
+                            
+            # Defenders with Strike First damage the attacker
+            for sf_d in strike_first_defenders:
+                if _is_alive(new_state, sf_d) and _is_alive(new_state, attacker):
+                    new_state = apply_strike(new_state, sf_d, attacker, all_logs)
+                    
+            # Check deaths before normal combat
+            from actions import check_minion_deaths
+            new_state = check_minion_deaths(new_state)
+
+        # 3. Normal step
+        # Any unit without Strike First (or who survived) deals damage now.
+        normal_attackers = [attacker] if not has_strike_first(attacker) else []
+        normal_defenders = [d for d in defenders if not has_strike_first(d)]
+        
+        if normal_attackers or normal_defenders:
+            all_logs.append("Resolving Simultaneous damage step...")
+            for n_a in normal_attackers:
+                if _is_alive(new_state, n_a):
+                    for d in defenders:
+                        if _is_alive(new_state, d):
+                            new_state = apply_strike(new_state, n_a, d, all_logs)
+                            
+            for n_d in normal_defenders:
+                if _is_alive(new_state, n_d) and _is_alive(new_state, attacker):
+                    new_state = apply_strike(new_state, n_d, attacker, all_logs)
+                    
+            from actions import check_minion_deaths
+            new_state = check_minion_deaths(new_state)
+
+        new_state.check_win_conditions()
+        return new_state, ValidationResult.ok(), all_logs
 

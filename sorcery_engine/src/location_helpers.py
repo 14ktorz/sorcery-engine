@@ -51,6 +51,8 @@ def get_card_location(state: GameState, card_id: str) -> Optional[Location]:
             return Location(pos, Region.UNDERWATER)
         if card_id in square.artifacts_on_surface:
             return Location(pos, Region.SURFACE)
+        if card_id in square.auras_on_surface:
+            return Location(pos, Region.SURFACE)
         if square.site is not None and square.site.instance_id == card_id:
             return Location(pos, Region.SURFACE)
     return None
@@ -106,3 +108,102 @@ def are_locations_nearby(
     if require_same_region and source.region != target.region:
         return False
     return source.position.is_nearby(target.position)
+
+
+def are_cards_adjacent(
+    state: GameState,
+    source_id: str,
+    target_id: str,
+    *,
+    require_same_region: bool = True,
+) -> bool:
+    """
+    Region-aware adjacency check that respects multi-tile card footprints.
+    """
+    source_loc = get_card_location(state, source_id)
+    target_loc = get_card_location(state, target_id)
+    
+    if source_loc is None or target_loc is None:
+        return False
+        
+    if require_same_region and source_loc.region != target_loc.region:
+        return False
+        
+    source_card = state.get_card(source_id)
+    target_card = state.get_card(target_id)
+    
+    if source_card is None or target_card is None:
+        return False
+        
+    source_positions = source_card.occupied_positions(source_loc.position)
+    target_positions = target_card.occupied_positions(target_loc.position)
+    
+    for sp in source_positions:
+        for tp in target_positions:
+            if sp.is_adjacent(tp):
+                return True
+                
+    return False
+
+
+def are_cards_nearby(
+    state: GameState,
+    source_id: str,
+    target_id: str,
+    *,
+    require_same_region: bool = True,
+) -> bool:
+    """
+    Region-aware nearby check that respects multi-tile card footprints.
+    """
+    source_loc = get_card_location(state, source_id)
+    target_loc = get_card_location(state, target_id)
+    
+    if source_loc is None or target_loc is None:
+        return False
+        
+    if require_same_region and source_loc.region != target_loc.region:
+        return False
+        
+    source_card = state.get_card(source_id)
+    target_card = state.get_card(target_id)
+    
+    if source_card is None or target_card is None:
+        return False
+        
+    source_positions = source_card.occupied_positions(source_loc.position)
+    target_positions = target_card.occupied_positions(target_loc.position)
+    
+    for sp in source_positions:
+        for tp in target_positions:
+            if sp.is_nearby(tp):
+                return True
+                
+    return False
+
+def is_card_adjacent_to_location(
+    state: GameState,
+    card_id: str,
+    target_loc: Location,
+    *,
+    require_same_region: bool = True,
+) -> bool:
+    """
+    Check if a multi-tile card is adjacent to a specific location.
+    """
+    card_loc = get_card_location(state, card_id)
+    if card_loc is None:
+        return False
+        
+    if require_same_region and card_loc.region != target_loc.region:
+        return False
+        
+    card = state.get_card(card_id)
+    if card is None:
+        return False
+        
+    for pos in card.occupied_positions(card_loc.position):
+        if pos.is_adjacent(target_loc.position):
+            return True
+            
+    return False

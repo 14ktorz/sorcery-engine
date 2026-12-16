@@ -1,10 +1,10 @@
-﻿# Sorcery: Contested Realm — Game Engine
+# Sorcery: Contested Realm — Game Engine
 
 Engine de simulação para o jogo de cartas Sorcery: Contested Realm.
 
 **Fontes canônicas**: `data/SorceryRulebook_compressed.pdf` (Rulebook December 2025), `data/codex.csv`, `data/faq.csv`.
 **Base canônica de cartas**: `data/cards_database.json` (1474 cartas).
-**Cartas implementadas**: `data/implemented_cards.json` (151 cartas jogáveis pela engine, incluindo 4 tokens).
+**Cartas implementadas**: `data/implemented_cards.json` (473 cartas jogáveis pela engine, listadas em `CARDS.md`).
 
 ---
 
@@ -60,7 +60,7 @@ sorcery_engine/
 
 ---
 
-## Estado da Engine — Auditoria vs. Rulebook (Março 2026)
+## Estado da Engine — Auditoria vs. Rulebook (Junho 2026)
 
 ### Legenda
 - ✅ Implementado e funcional
@@ -98,9 +98,9 @@ sorcery_engine/
 | Avatar | ✅ | 2 avatars: Sorcerer (tap → draw spell) e Necromancer (pay 1 → Skeleton token, once/turn) |
 | Sites | ✅ | 20 sites únicos (10 vanilla + 10 especiais: Blooms, Ghost Town, River of Flame, Forge, Open Grave, Open Mausoleum, Croaking Swamp) |
 | Minions | ✅ | 82 minions (79 regulares + 3 tokens: Frog, Skeleton) |
-| Artifacts | ✅ | 16 artifacts (inclui bearer effects, cores, eggs e token Lance). Pick up/drop e keyword/power grants funcionais |
-| Auras | ⬜ | `CAST_AURA` no enum, sem handler nem cartas |
-| Magics | ⚠️ | 7 spells funcionais via sistema data-driven (inclui Four Fat Frogs com token summon). 4 spells desabilitados (Disintegrate, Gift of the Raven, Riptide, Begone!) |
+| Artifacts | ✅ | 55 artifacts implementados (pick up/drop, keyword/power grants funcionais) |
+| Auras | ✅ | 14 auras funcionais |
+| Magics | ✅ | 60 spells funcionais via sistema data-driven |
 
 ### 4. Basic Abilities (todas as units têm)
 
@@ -201,23 +201,10 @@ sorcery_engine/
 
 ---
 
-### Cartas Implementadas (128 total, incluindo 3 tokens)
+### Cartas Implementadas
 
-**Avatars (2):** Sorcerer, Necromancer
-
-**Sites (20 únicos):** Active Volcano, Algae Bloom, Aqueduct, Autumn Bloom, Croaking Swamp, Deep Sea, Desert Bloom, Fertile Earth, Forge, Ghost Town, Lighthouse, Mountain Peaks, Oasis, Open Grave, Open Mausoleum, River of Flame, Ruins, Steppe, Twilight Bloom, Windmill
-
-**Minions (82):** Amazon Warriors, Apprentice Wizard, Autumn Unicorn, Barging Barghest, Belmotte Longbowmen, Blue Knight, Bosk Troll, Broomstick Witch, Brown Bears, Cave Trolls, Cloud Spirit, Coral-Reef Kelpie, Croll Morlocks, Dirium Fomorians, Eltham Townsfolk, Älvalinne Dryads, Field Laborers, Flaming Skull, Flayer, Frog *(token)*, Ghoul, Gibbous Nightgaunts, Gneissgnath Gnomes, Grain Sparrow, Grandmaster Wizard, Greater Blood Demon, Gyre Hippogriffs, Hellhounds, Highland Clansmen, Horrible Hybrids, Ignited, Infernal Legion, Kettletop Leprechaun, Lake Afanc, Land Surveyor, Lesser Blood Demon, Mázuj Ifrit, Muck Lampreys, Muddy Pigs, Muirid Fomorians, Noisome Twosome, Nommo Monitor, Novice Necromancer, Noxious Corpse, Ogre Goons, Palliburrie Bats, Penitent Knight, Peregrine Apparition, Petrosian Cavalry, Pirate Ship, Pit Vipers, Plague Rat, Plumed Pegasus, Porcupine Pufferfish, Purple Knight, Raal Dromedary, Ravenous Werewolf, Reckless Squire, Redbreast Robin, Sacred Scarabs, Sand Worm, Sea Serpent, Sea Witch, Serava Townsfolk, Sherwood Huntress, Shoggoth, Sir Gaheris, Sirocco Scorpions, Skeleton *(token)*, Snallygaster, Snow Leopard, Spectral Stalker, Static Servant, Swamp Buffalo, Swan Maidens, Ten-tonne Slug, Verdant Knight, Weightless Squire, Wild Boars, Wild Fanatic, Wyvern, Yellow Knight
-
-**Artifacts (16):**
-- Relics/gear com bearer effects (9): All-terrain Vestments, Eerie Coral, Hand of Glory, Mandrake Jars, Poisonous Dagger, Sensu of the Fang, Seven-League Boots, Sword and Shield, Wings of Invention
-- Cores com `on_start_of_turn` (4): Amethyst Core, Aquamarine Core, Onyx Core, Ruby Core
-- Eggs com `on_end_of_turn` (2): Angel's Egg, Devil's Egg
-- Token weapon (1): Lance *(token — concede Strike First + on_strike_unit: +1 dano, auto-destrói)*
-
-**Magics (7):** Arc Lightning, Divine Healing, Fatality, Four Fat Frogs, Immolation, Trial by Fire, Zap!
-
-**Magics desabilitados (4, em `DISABLED_SPELLS_TODO`):** Begone!, Disintegrate, Gift of the Raven, Riptide
+Veja a lista completa no arquivo auto-gerado [CARDS.md](CARDS.md) (473 cartas: 2 Avatars, 85 Sites, 257 Minions, 55 Artifacts, 14 Auras, 60 Magics).
+O arquivo `CARDS.md` pode ser atualizado a qualquer momento executando `python generate_docs.py`.
 
 **Keywords usadas nas cartas implementadas:**
 - airborne: 15 cartas
@@ -312,4 +299,4 @@ tests/test_curated_cards.py (testava módulo removido), tests/test_thresholds.py
 
 ---
 
-*Última atualização: 2026-03-11*
+*Última atualização: 2026-06-10*

@@ -37,6 +37,10 @@ SUPPORTED_KEYWORDS = [
     "Waterbound",
     "Ranged",
     "Movement +",
+    "Ward",
+    "Stealth",
+    "Projectile",
+    "Force Step",
 ]
 
 SUPPORTED_TRIGGERS = [
@@ -60,27 +64,25 @@ SUPPORTED_EFFECTS_PATTERNS: list[tuple[str, str]] = [
     ("create_token",      r"(create|summon) \d+ .* tokens?|put \d+ .* tokens?"),
     ("tap_ability",       r"tap →|taps? →"),
     ("gain_mana",         r"gain \d+ mana|gains? \d+ mana"),
+    ("banish",            r"\bbanish\b"),
+    ("aura_buff",         r"(allied|other) (minions?|units?) (have|get) [+-]\d+ power"),
 ]
 
 # Features that block implementation — add/remove as engine evolves
 # NOTE: "tap" removed — tap-activated abilities are fully supported
 # NOTE: "token" removed — token creation (CREATE_TOKEN) is fully supported
 UNSUPPORTED_PATTERNS: list[tuple[str, str]] = [
-    ("banish",                r"\bbanish\b"),
     ("discard",               r"\bdiscard\b"),
     ("silence",               r"\bsilence\b"),
     ("transform",             r"transform|becomes?\s+a"),
     ("sacrifice",             r"\bsacrifice\b"),
-    ("ward",                  r"\bward\b"),
     ("disabled",              r"\bdisabled\b|\bdisable\b"),
-    ("stealth",               r"\bstealth\b"),
     ("search_deck",           r"from your (deck|collection|cemetery)"),
     ("gain_control",          r"gain control"),
     ("choose_target",         r"→ (kill|destroy|banish|deal) target"),
     ("conditional",           r"if (an ally|an enemy|there are|you control)"),
     ("conditional_keywords",  r"has (airborne|charge|lethal|ranged) if|while"),
     ("lure",                  r"must attack|can't retreat|forced"),
-    ("aura_buff",             r"(allied|other) (minions?|units?) (have|get) [+-]\d+ power"),
     ("copy",                  r"\bcopy\b"),
     ("return_hand",           r"return (to|.*) hand"),
     ("site_damage",           r"damage to this site|damage to (a|the) site"),

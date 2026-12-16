@@ -119,6 +119,7 @@ def _highlighted_positions(
                 or cid in sq.units_underground
                 or cid in sq.units_underwater
                 or cid in sq.artifacts_on_surface
+                or cid in getattr(sq, "auras_on_surface", [])
                 or cid == sq.site.instance_id
             ):
                 positions.add(pos)
@@ -231,6 +232,11 @@ def _build_cell(
         c = state.get_card(aid)
         if c and c.bearer_id is None:
             display_items.append((f"({_abbrev(c.name)})", GRAY))
+    # Auras on this square
+    for aid in getattr(sq, "auras_on_surface", []):
+        c = state.get_card(aid)
+        if c:
+            display_items.append((f"*{_abbrev(c.name)}*", BOLD_YELLOW))
 
     # Build colored segments, total visible length must equal W
     segs: list[tuple[str, str]] = []
@@ -262,7 +268,7 @@ def _build_cell(
         if avatar.at_deaths_door:
             _flag("DOOR")
 
-    all_uids = sq.units_on_surface + sq.units_underground + sq.units_underwater
+    all_uids = sq.units_on_surface + sq.units_underground + sq.units_underwater + getattr(sq, "auras_on_surface", [])
     for uid in all_uids:
         c = state.get_card(uid)
         if not c:

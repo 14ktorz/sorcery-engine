@@ -392,9 +392,12 @@ def _enumerate_cast_minion_actions(state: GameState, player: Literal["p1", "p2"]
     """
     actions = []
 
-    # Get minions in hand
+    # Get minions in hand (and castable from graveyard)
     zones = state.p1_zones if player == "p1" else state.p2_zones
     minions_in_hand = [card for card in zones.hand if card.type == CardType.MINION]
+    from models import Keyword
+    minions_in_hand.extend([card for card in zones.graveyard if card.type == CardType.MINION and Keyword.CAST_FROM_GRAVEYARD in card.keywords])
+    minions_in_hand.extend([card for card in zones.collection if card.type == CardType.MINION and Keyword.CAST_FROM_COLLECTION in card.keywords])
 
     if not minions_in_hand:
         return actions
@@ -469,9 +472,12 @@ def _enumerate_cast_magic_actions(state: GameState, player: Literal["p1", "p2"])
     """
     actions = []
     
-    # Get magic spells in hand
+    # Get magic spells in hand (and castable from graveyard)
     zones = state.p1_zones if player == "p1" else state.p2_zones
     magics_in_hand = [card for card in zones.hand if card.type == CardType.MAGIC]
+    from models import Keyword
+    magics_in_hand.extend([card for card in zones.graveyard if card.type == CardType.MAGIC and Keyword.CAST_FROM_GRAVEYARD in card.keywords])
+    magics_in_hand.extend([card for card in zones.collection if card.type == CardType.MAGIC and Keyword.CAST_FROM_COLLECTION in card.keywords])
     
     if not magics_in_hand:
         return actions
@@ -577,9 +583,12 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
     """
     actions = []
     
-    # Get artifacts in hand
+    # Get artifacts in hand (and castable from graveyard)
     zones = state.p1_zones if player == "p1" else state.p2_zones
     artifacts_in_hand = [card for card in zones.hand if card.type == CardType.ARTIFACT]
+    from models import Keyword
+    artifacts_in_hand.extend([card for card in zones.graveyard if card.type == CardType.ARTIFACT and Keyword.CAST_FROM_GRAVEYARD in card.keywords])
+    artifacts_in_hand.extend([card for card in zones.collection if card.type == CardType.ARTIFACT and Keyword.CAST_FROM_COLLECTION in card.keywords])
     
     if not artifacts_in_hand:
         return actions
@@ -605,6 +614,48 @@ def _enumerate_cast_artifact_actions(state: GameState, player: Literal["p1", "p2
                     player, artifact_card, site_square.position
                 ))
     
+    return actions
+
+def _enumerate_cast_aura_actions(state: GameState, player: Literal["p1", "p2"]) -> List[Action]:
+    """
+    Enumerate all legal cast_aura actions.
+    
+    Auras are played on controlled sites.
+    """
+    actions = []
+    
+    zones = state.p1_zones if player == "p1" else state.p2_zones
+    auras_in_hand = [card for card in zones.hand if card.type == CardType.AURA]
+    from models import Keyword
+    auras_in_hand.extend([card for card in zones.graveyard if card.type == CardType.AURA and Keyword.CAST_FROM_GRAVEYARD in card.keywords])
+    auras_in_hand.extend([card for card in zones.collection if card.type == CardType.AURA and Keyword.CAST_FROM_COLLECTION in card.keywords])
+    
+    if not auras_in_hand:
+        return actions
+        
+    controlled_sites = [
+        sq for sq in state.board.squares.values()
+        if sq is not None and sq.owner == player
+    ]
+    
+    if not controlled_sites:
+        return actions
+        
+    from action_types import ActionType
+    
+    for aura_card in auras_in_hand:
+        if not can_afford_spell(state, aura_card, player):
+            continue
+            
+        for site_square in controlled_sites:
+            # For auras, we just check affordability and target site ownership
+            actions.append(Action(
+                type=ActionType.CAST_AURA,
+                player=player,
+                source_card=aura_card,
+                target_position=site_square.position
+            ))
+            
     return actions
 
 # ============================================================================
@@ -1038,6 +1089,8 @@ def _enumerate_activate_ability_actions(state: GameState, player: Literal["p1", 
                 continue
             if cost.get("once_per_turn") and ability["id"] in card.abilities_used_this_turn:
                 continue
+            if cost.get("sacrifice_self") and card.type.value.lower() == "avatar":
+                continue
 
             # Check if any effect in this ability requires a target
             target_type = None
@@ -1142,6 +1195,7 @@ def enumerate_legal_actions(state: GameState, player: Literal["p1", "p2"]) -> Li
     all_actions.extend(_enumerate_cast_minion_actions(state, player))
     all_actions.extend(_enumerate_cast_magic_actions(state, player))     # NEW
     all_actions.extend(_enumerate_cast_artifact_actions(state, player))
+    all_actions.extend(_enumerate_cast_aura_actions(state, player))      # NEW
     all_actions.extend(_enumerate_move_and_attack_actions(state, player))
     all_actions.extend(_enumerate_use_ranged_actions(state, player))
     all_actions.extend(_enumerate_pick_up_artifact_actions(state, player))

@@ -84,14 +84,17 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         'cannot_move_to_defend': Keyword.CANNOT_MOVE_TO_DEFEND,
     }
     keywords = set()
+    static_abilities = []
     for s in card_data.get('static_effects', []):
+        if isinstance(s, dict):
+            static_abilities.append(s)
+            continue
         kw = _STATIC_KW_MAP.get(s)
         if kw is not None:
             keywords.add(kw)
         else:
             print(f"Warning: Unknown static_effect '{s}' in {card_data['name']}")
 
-    # Create Card instance
     card = Card(
         instance_id=instance_id,
         card_id=card_data.get('card_id', 0),
@@ -107,6 +110,7 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         defence=card_data.get('defence'),
         sub_types=", ".join(card_data.get('sub_types', [])),
         keywords=keywords,
+        static_abilities=static_abilities,
         ranged_value=card_data.get('ranged_value', 0),
         movement_plus_value=card_data.get('movement_plus_value', 0),
         bearer_effects=card_data.get('bearer_effects', []),
@@ -115,6 +119,7 @@ def _convert_card_data_to_instance(card_data: dict, owner: str, instance_id: str
         targeting_info=card_data.get('targeting_info', {}),
         activated_abilities=card_data.get('activated_abilities', []),
         is_token=card_data.get('is_token', False),
+        footprint=[(x, y) for x, y in card_data.get('footprint', [])],
     )
 
     return card

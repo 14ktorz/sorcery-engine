@@ -25,6 +25,7 @@ from actions import (
     cast_minion,
     cast_magic,
     cast_artifact,
+    cast_aura,
     use_ranged,
     pick_up_artifact,
     drop_artifact,
@@ -184,6 +185,14 @@ def execute_action(
             action.player,
         )
 
+    elif action_type == "cast_aura":
+        return cast_aura(
+            state,
+            source_card,
+            target_position,
+            action.player,
+        )
+
     elif action_type == "use_ranged":
         direction = action.metadata.get("direction")
         return use_ranged(
@@ -296,6 +305,14 @@ def execute_action(
                 state.p2_mana -= cost["mana"]
         if cost.get("once_per_turn"):
             source.abilities_used_this_turn.add(ability_id)
+        if cost.get("sacrifice_self"):
+            from effects import _remove_card_from_board
+            _remove_card_from_board(state, source.instance_id)
+            if source.is_token:
+                state.all_cards.pop(source.instance_id, None)
+            else:
+                zones = state.p1_zones if source.owner == "p1" else state.p2_zones
+                zones.graveyard.append(source)
 
         # Resolve optional target_position from action metadata
         ability_target_position = None
@@ -307,6 +324,12 @@ def execute_action(
         ability_target_card_id = None
         if isinstance(action.metadata, dict):
             ability_target_card_id = action.metadata.get("target_card_id")
+
+        # Remove stealth on ability use
+        from abilities import has_stealth
+        from models import Keyword
+        if has_stealth(source):
+            source.keywords.discard(Keyword.STEALTH)
 
         # Fire effects through the existing effect engine — no ability logic here
         state, _ = execute_effect_specs(
@@ -330,6 +353,9 @@ def resolve_state_based_effects(state: GameState) -> GameState:
     """
     Resolve generic state-based effects after action execution.
     """
+    from state_consistency import apply_passive_abilities
+    apply_passive_abilities(state)
+    
     new_state = check_minion_deaths(state)
     new_state.check_win_conditions()
     return new_state

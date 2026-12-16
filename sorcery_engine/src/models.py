@@ -4,7 +4,7 @@ Pure data structures representing the game state
 """
 
 from dataclasses import dataclass, field
-from typing import Optional, List, Dict, Literal
+from typing import Optional, List, Dict, Literal, Tuple
 from enum import Enum
 
 # ============================================================================
@@ -94,6 +94,8 @@ class Keyword(Enum):
     STEALTH = "stealth"
     IMMOBILE = "immobile"
     CANNOT_MOVE_TO_DEFEND = "cannot_move_to_defend"
+    CAST_FROM_GRAVEYARD = "cast_from_graveyard"
+    CAST_FROM_COLLECTION = "cast_from_collection"
 
 
 # ============================================================================
@@ -137,6 +139,7 @@ class ActiveEffect:
     expires_turn: int | None = None  # None = permanent until removed
     keyword: Optional['Keyword'] = None  # For keyword_grant effects
     metadata: dict = field(default_factory=dict)  # For provides_threshold: {air, earth, fire, water}
+    is_passive: bool = False  # True if this is a dynamically applied passive effect
 
 
 @dataclass
@@ -158,6 +161,13 @@ class Card:
     defence: Optional[int] = None
     sub_types: Optional[str] = None
     text: Optional[str] = None  # Card text - HUMAN REFERENCE ONLY, never parsed at runtime
+    
+    # Optional list of relative offsets for oversized cards/auras (e.g. [(0,0), (1,0)]).
+    # If empty, defaults to a 1x1 footprint at (0,0).
+    footprint: List[Tuple[int, int]] = field(default_factory=list)
+    
+    # Static abilities (e.g. auras, continuous effects, site-level grants)
+    static_abilities: List[dict] = field(default_factory=list)
     
     # STRUCTURED KEYWORDS - Populated once during card load, never inferred dynamically
     keywords: set['Keyword'] = field(default_factory=set)
@@ -206,6 +216,23 @@ class Card:
     def has_trigger(self, trigger: str) -> bool:
         """Return True if this card has any triggered_effects for the given trigger."""
         return any(entry.get("trigger") == trigger for entry in self.triggered_effects)
+
+    def occupied_positions(self, base_pos: 'Position') -> List['Position']:
+        """
+        Return the absolute board positions occupied by this card given its base placement.
+        Abstracts away single-tile vs multi-tile presence.
+        """
+        if not self.footprint:
+            return [base_pos]
+            
+        positions = []
+        for dx, dy in self.footprint:
+            nx, ny = base_pos.x + dx, base_pos.y + dy
+            # Ensure within 5x4 grid bounds
+            if 0 <= nx < 5 and 0 <= ny < 4:
+                from models import Position # Avoid circular dependency issues if any
+                positions.append(Position(nx, ny))
+        return positions if positions else [base_pos]
 
 @dataclass
 class Avatar:
@@ -317,9 +344,10 @@ class SiteSquare:
     site: Card
     owner: Literal["p1", "p2"]
     
-    # Units/artifacts on surface
+    # Units/artifacts/auras on surface
     units_on_surface: List[str] = field(default_factory=list)  # instance_ids
     artifacts_on_surface: List[str] = field(default_factory=list)  # instance_ids
+    auras_on_surface: List[str] = field(default_factory=list)  # instance_ids
     
     # Units in subsurface
     units_underground: List[str] = field(default_factory=list)  # for land sites

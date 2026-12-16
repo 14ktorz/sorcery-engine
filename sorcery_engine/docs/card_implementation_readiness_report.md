@@ -1,8 +1,9 @@
 # Card Implementation Readiness Report
 
-> **Date:** March 2026
-> **Engine state:** 155 cards implemented, 591 tests passing, 13 bot matches
-> **Scope:** Analysis of all 902 unimplemented cards from `cards_database.json`
+> **Date:** June 2026
+> **Engine state:** 473 cards implemented, 610+ tests passing
+> **Scope:** Analysis of remaining 431 unimplemented cards from `cards_database.json`
+> **Update:** Major systems (Ward, Stealth, Banish, Aura) have been successfully implemented!
 
 ---
 

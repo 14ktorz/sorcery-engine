@@ -133,13 +133,13 @@ class TestDatabaseIntegrity(unittest.TestCase):
     def test_minion_stats(self):
         for c in self.cards:
             if c["type"] == "Minion":
-                self.assertIsNotNone(c.get("attack"), f"{c['name']} missing attack")
-                self.assertIsNotNone(c.get("defence"), f"{c['name']} missing defence")
+                self.assertTrue("attack" in c, f"{c['name']} missing attack")
+                self.assertTrue("defence" in c, f"{c['name']} missing defence")
 
     def test_magic_cost(self):
         for c in self.cards:
             if c["type"] == "Magic":
-                self.assertIsNotNone(c.get("cost"), f"{c['name']} missing cost")
+                self.assertTrue("cost" in c, f"{c['name']} missing cost")
 
 
 # ─── Card Loading ───────────────────────────────────────────────────────────

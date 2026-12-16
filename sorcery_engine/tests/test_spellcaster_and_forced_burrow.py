@@ -270,7 +270,7 @@ def test_forced_burrow_and_unburrow_handle_artifacts_correctly():
 
     state, _ = resolve_effect(
         state,
-        Effect(effect_type=EffectType.BURROW_SITE, target_position=pos),
+        Effect(effect_type=EffectType.BURROW_ALL_IN_SITE, target_position=pos),
         "p1",
     )
     square = state.board.get_square(pos)
@@ -291,7 +291,7 @@ def test_forced_burrow_and_unburrow_handle_artifacts_correctly():
 
     state, _ = resolve_effect(
         state,
-        Effect(effect_type=EffectType.UNBURROW_SITE, target_position=pos),
+        Effect(effect_type=EffectType.UNBURROW_ALL_IN_SITE, target_position=pos),
         "p1",
     )
     square = state.board.get_square(pos)

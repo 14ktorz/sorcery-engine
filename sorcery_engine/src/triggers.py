@@ -173,18 +173,21 @@ def trigger_on_start_of_turn(
     logs: list[str] = []
 
     # Base rule: every owned site provides 1 mana at start of turn.
-    # This is implicit (rulebook pg 16) and does not require an explicit
-    # on_start_of_turn trigger entry on each site card.
-    base_mana = 0
+    # We queue a RESOURCE_GEN event for each site, which emits a GAIN_MANA effect.
+    from effects import Effect, EffectType
+    resource_events = []
     for square in state.board.squares.values():
         if square is not None and square.site is not None and square.owner == active_player:
-            base_mana += 1
-    if base_mana > 0:
-        if active_player == "p1":
-            state.p1_mana += base_mana
-        else:
-            state.p2_mana += base_mana
-        logs.append(f"  Sites provide {base_mana} base mana to {active_player}.")
+            resource_events.append(StorylineEvent(
+                event_type=StorylineEventType.RESOURCE_GEN,
+                source_card_id=square.site.instance_id,
+                controller=active_player,
+                effects=[Effect(effect_type=EffectType.GAIN_MANA, amount=1, target_player=active_player)]
+            ))
+            
+    if resource_events:
+        state, event_logs = resolve_storyline_events(state, resource_events)
+        logs.extend(event_logs)
 
     # Snapshot sites owned by active_player that have EXTRA on_start_of_turn effects
     site_entries: list[tuple[str, str]] = []

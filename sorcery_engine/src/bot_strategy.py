@@ -169,6 +169,19 @@ def evaluate_action(state: GameState, action: Action) -> float:
         if _attacker_died_in_simulation(state, new_state, action):
             score -= 40.0
 
+    if action.type == ActionType.CAST_MAGIC:
+        score += 5.0
+        if action.target_id:
+            target = state.get_card(action.target_id)
+            if target:
+                if target.owner == opponent:
+                    score += 15.0
+                else:
+                    score += 5.0
+
+    if action.type == ActionType.CAST_AURA:
+        score += 10.0
+
     return score
 
 def _choose_main_action(state: GameState, legal_actions: List[Action], player: str) -> Action:

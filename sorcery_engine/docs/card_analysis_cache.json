@@ -1,5 +1,5 @@
 {
-  "generated": "2026-03-16",
+  "generated": "2026-06-09",
   "description": "Feature analysis cache for unimplemented cards. Regenerate with: python docs/regenerate_card_cache.py",
   "supported_keywords": [
     "Airborne",
@@ -14,7 +14,11 @@
     "Landbound",
     "Waterbound",
     "Ranged",
-    "Movement +"
+    "Movement +",
+    "Ward",
+    "Stealth",
+    "Projectile",
+    "Force Step"
   ],
   "supported_triggers": [
     "Genesis",
@@ -34,7 +38,9 @@
     "deal_damage_target",
     "create_token",
     "tap_ability",
-    "gain_mana"
+    "gain_mana",
+    "banish",
+    "aura_buff"
   ],
   "cards": {
     "Accusation": {
@@ -128,16 +134,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "At the end of your turn, Aino may take a step between the top and bottom edges of the realm to gain Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Alabaster Box": {
       "type": "Artifact",
@@ -251,7 +257,8 @@
       "earth_threshold": 1,
       "text": "Has Airborne and +1 power while Warded.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -260,34 +267,6 @@
       ],
       "can_implement": false,
       "notes": "needs: conditional_keywords"
-    },
-    "Angry Mob": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 4,
-      "attack": 3,
-      "defense": 3,
-      "fire_threshold": 2,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Kill target adjacent Unique or Elite minion.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "choose_target"
-      ],
-      "can_implement": false,
-      "notes": "needs: choose_target"
     },
     "Apostles of Thamariel": {
       "type": "Minion",
@@ -385,7 +364,8 @@
       "earth_threshold": 0,
       "text": "Airborne, Ward\n\nGenesis -> Choose another allied minion. They draw a spell, which only they can cast.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "Genesis"
@@ -393,11 +373,9 @@
       "supported_effects": [
         "draw_spell"
       ],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Archangel Michael": {
       "type": "Minion",
@@ -417,17 +395,16 @@
       "earth_threshold": 4,
       "text": "Airborne, Ward\n\nGenesis → Michael takes a step, then strikes all enemies at his location.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Archangel Raphael": {
       "type": "Minion",
@@ -447,17 +424,16 @@
       "earth_threshold": 0,
       "text": "Airborne, Ward\n\nGenesis → Strike or Ward a nearby Avatar.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Archangel Samael": {
       "type": "Minion",
@@ -477,7 +453,8 @@
       "earth_threshold": 0,
       "text": "Airborne, Ward\n\nGenesis → Players lose 1 life for each Evil minion they control or in their cemetery.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "Genesis"
@@ -485,11 +462,9 @@
       "supported_effects": [
         "lose_life"
       ],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Arjaro Exorcist": {
       "type": "Minion",
@@ -514,13 +489,14 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "choose_target"
       ],
       "can_implement": false,
-      "notes": "needs: banish, choose_target"
+      "notes": "needs: choose_target"
     },
     "Armageddon": {
       "type": "Magic",
@@ -588,14 +564,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nBreak Stealth → Destroy everything else here, including this site.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Assimilator Snail": {
       "type": "Minion",
@@ -616,14 +592,15 @@
       "text": "Once on your turn, you may banish a dead minion. Assimilator Snail becomes a copy of that minion until your next turn.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "transform",
         "copy"
       ],
       "can_implement": false,
-      "notes": "needs: banish, transform, copy"
+      "notes": "needs: transform, copy"
     },
     "Avenging Angel": {
       "type": "Minion",
@@ -717,7 +694,9 @@
       "air_threshold": 3,
       "earth_threshold": 0,
       "text": "Genesis → Gain control of nearby Warded minions.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
@@ -743,14 +722,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Ward each allied minion at target water site.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Barrow Wight": {
       "type": "Minion",
@@ -781,31 +760,6 @@
       ],
       "can_implement": false,
       "notes": "needs: sacrifice, search_deck, summon_from_collection"
-    },
-    "Begone!": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 2,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Banish an Evil minion anywhere in the realm.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "banish",
-        "teleport"
-      ],
-      "can_implement": false,
-      "notes": "needs: banish, teleport"
     },
     "Betrayal": {
       "type": "Magic",
@@ -1081,78 +1035,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Bless": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": 1,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Ward a nearby minion or site.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
-    },
-    "Blessed Village": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Ward",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
-    },
-    "Blessed Well": {
-      "type": "Site",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": null,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Ward",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
-    },
     "Blightstone": {
       "type": "Artifact",
       "sub_types": [
@@ -1271,7 +1153,9 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Sacrifice an Undead to shoot a projectile from its location that deals 3 damage.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
@@ -1299,12 +1183,12 @@
       "text": "Once on your turn, Book Burners may banish a Document from the realm or a magic from a cemetery.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Book of Blessings": {
       "type": "Artifact",
@@ -1321,14 +1205,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Whenever bearer casts magic that chooses a single allied minion, Ward that ally.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Book of the Dead": {
       "type": "Artifact",
@@ -1510,7 +1394,8 @@
       "earth_threshold": 0,
       "text": "Minions adjacent to target Water site step towards it. Then submerge all minions there.",
       "supported_keywords": [
-        "Submerge"
+        "Submerge",
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -1541,12 +1426,12 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Carrionette": {
       "type": "Magic",
@@ -1669,17 +1554,17 @@
       "earth_threshold": 0,
       "text": "Airborne, Ward\n\nTap → Shoot a projectile that deals 4 damage.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward",
+        "Projectile"
       ],
       "supported_triggers": [],
       "supported_effects": [
         "tap_ability"
       ],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Chorus of Condemnation": {
       "type": "Magic",
@@ -1778,12 +1663,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "(F) — Provides (2) instead but your opponent can cast minions to this site Stealthed.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Clairvoyant": {
       "type": "Minion",
@@ -1802,16 +1689,18 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Ward\n\nOnce on your turn, you may banish a dead minion to look at your top spell. You may put it at the bottom.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
-        "ward",
         "peek"
       ],
       "can_implement": false,
-      "notes": "needs: banish, ward, peek"
+      "notes": "needs: peek"
     },
     "Clay Golem": {
       "type": "Artifact",
@@ -1852,7 +1741,9 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "An ally Wards its site, then may transform it into a Consecrated Ground from your collection.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
@@ -1902,12 +1793,12 @@
       "text": "Tap bearer and another ally here, Banish a dead minion → Deal damage equal to the banished minion's power to each unit at target location up to three steps away.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Corpse Explosion": {
       "type": "Magic",
@@ -1926,12 +1817,12 @@
       "text": "Deal a dead minion to each site in a two-by-two area. Deal damage equal to each corpse's power to units there, then banish the corpses.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Corruptor Freak": {
       "type": "Minion",
@@ -2002,12 +1893,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Projectiles fly over Crawler.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Crawling Congregation": {
       "type": "Minion",
@@ -2026,12 +1919,14 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Projectiles fly over this and other adjacent allies.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Crucifix": {
       "type": "Artifact",
@@ -2122,14 +2017,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "The first minion that enters here gains Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Death Knight": {
       "type": "Minion",
@@ -2227,30 +2122,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Deliverance": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Unique",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 2,
-      "text": "Banish all nearby Evil.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "banish"
-      ],
-      "can_implement": false,
-      "notes": "needs: banish"
-    },
     "Demon Hunter": {
       "type": "Minion",
       "sub_types": [
@@ -2294,7 +2165,9 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Search your spellbook for any card, reveal it, put it into your hand, then shuffle afterward. \nYou may only search for a spell that has rarity lower or equal to a Demon minion that you control. As an additional cost to cast Demonic Contract you must pay 4 life, or reach another accord with said demon by sacrificing a coin, egg, frog, gem, goat, rune, treasure, or Mortal soul.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
@@ -2540,12 +2413,14 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Deal 1 damage to each minion at target site. You may break any number of allied Wards to increase the damage by 1 for each.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Doctor Demetrius": {
       "type": "Minion",
@@ -2564,14 +2439,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Once on your turn, Demetrius may Ward another adjacent minion.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Doomsday Cult": {
       "type": "Minion",
@@ -2899,14 +2774,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Ward an allied minion. Until your next turn, it takes damage for its nearby allies instead.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Enraged Familiar": {
       "type": "Minion",
@@ -3123,34 +2998,8 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Has +2 power for each Ward in the realm.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
-    },
-    "Fallen Angel": {
-      "type": "Minion",
-      "sub_types": [
-        "Angel"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Exceptional",
-      "cost": 4,
-      "attack": 3,
-      "defense": 3,
-      "fire_threshold": 2,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Airborne\n\nNearby allied Demons have +1 power.",
       "supported_keywords": [
-        "Airborne"
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -3219,18 +3068,18 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Trigger an allied minion's Deathrite. It gains Stealth. Draw a spell.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "Deathrite"
       ],
       "supported_effects": [
         "draw_spell"
       ],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Ferryman's Coin": {
       "type": "Artifact",
@@ -3249,12 +3098,12 @@
       "text": "Banish this coin → Gain (1), or banish up to three cards from any cemetery.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Flagellant": {
       "type": "Minion",
@@ -3508,15 +3357,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nBreak Stealth → Disable other nearby minions until your next turn.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "disabled",
-        "stealth"
+        "disabled"
       ],
       "can_implement": false,
-      "notes": "needs: disabled, stealth"
+      "notes": "needs: disabled"
     },
     "Garden of Eden": {
       "type": "Site",
@@ -3582,7 +3432,10 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Shoot a 1-damage projectile.\n\nYou may cast this spell from your cemetery, banishing it afterward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward",
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
@@ -3787,12 +3640,12 @@
       "text": "Once on your turn, you may banish minions with 2 or less power at target adjacent location.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Gossamer Ghost": {
       "type": "Minion",
@@ -3811,15 +3664,16 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Stealth\n\nCan't be immobilized or disabled.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "disabled",
-        "stealth"
+        "disabled"
       ],
       "can_implement": false,
-      "notes": "needs: disabled, stealth"
+      "notes": "needs: disabled"
     },
     "Granary Rats": {
       "type": "Minion",
@@ -3866,32 +3720,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Gravedigger": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Exceptional",
-      "cost": 2,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → Burrow target adjacent Undead.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Grief Larvae": {
       "type": "Minion",
@@ -3944,13 +3772,14 @@
         "Spellcaster"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "search_deck"
       ],
       "can_implement": false,
-      "notes": "needs: banish, search_deck"
+      "notes": "needs: search_deck"
     },
     "Guardian Angel": {
       "type": "Minion",
@@ -3970,17 +3799,16 @@
       "earth_threshold": 2,
       "text": "Airborne\n\nGenesis → Fly to a weaker allied minion to Ward it.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Harpyon Urge": {
       "type": "Magic",
@@ -4271,16 +4099,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Genesis → Steal a nearby Ward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Hillside Chapel": {
       "type": "Site",
@@ -4297,16 +4125,16 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Genesis → You may pay (1) to tap and Ward a nearby allied minion.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Hollow One": {
       "type": "Minion",
@@ -4349,14 +4177,14 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Deal damage to each enemy at affected locations. You may break an allied Ward to center this spell on that location instead of the caster's.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Holy Warrior": {
       "type": "Minion",
@@ -4375,14 +4203,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Ward",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Holy Water": {
       "type": "Artifact",
@@ -4399,16 +4227,19 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Bearer has \"Tap, Sacrifice this Holy Water → Throw a projectile. If it hits a minion, banish it if Evil, Ward it if not.\"",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward",
+        "Projectile"
+      ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
-        "sacrifice",
-        "ward"
+        "sacrifice"
       ],
       "can_implement": false,
-      "notes": "needs: banish, sacrifice, ward"
+      "notes": "needs: sacrifice"
     },
     "Homecoming": {
       "type": "Magic",
@@ -4475,7 +4306,9 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Genesis → Rolls forward two steps, striking another unit at each location it enters.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
@@ -4503,12 +4336,12 @@
         "Voidwalk"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Hyperparasite": {
       "type": "Minion",
@@ -4553,12 +4386,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Shoot three projectiles, one at a time. Each deals 1 damage but melts before the third step.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "I Am Colossus!": {
       "type": "Artifact",
@@ -4577,12 +4412,12 @@
       "text": "You may banish minions under your control, or from your hand or cemetery, to help cast the Colossus. It costs (1) less to cast for each.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Infusion Factory": {
       "type": "Site",
@@ -4702,31 +4537,6 @@
       "can_implement": true,
       "notes": ""
     },
-    "Invigorate": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "earth",
-        "water"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "An ally gains +3 power this turn and you heal 3.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [
-        "gain_life"
-      ],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Iron Maiden": {
       "type": "Artifact",
       "sub_types": [
@@ -4767,14 +4577,14 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Stealth\n\nMay be cast to any Mortal, silencing then killing them, without breaking Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Key to the City": {
       "type": "Artifact",
@@ -4843,18 +4653,18 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Genesis → Ward a wounded minion nearby, or you heal 2.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [
         "gain_life"
       ],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Kiss of Death": {
       "type": "Magic",
@@ -4917,12 +4727,12 @@
       "text": "(F)(F)(F)(F) — If a card would be placed in a cemetery, banish it instead.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Koschei's Egg": {
       "type": "Artifact",
@@ -5072,13 +4882,14 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "peek"
       ],
       "can_implement": false,
-      "notes": "needs: banish, peek"
+      "notes": "needs: peek"
     },
     "Lifewish": {
       "type": "Magic",
@@ -5377,17 +5188,16 @@
       "earth_threshold": 3,
       "text": "Airborne, Ward\n\nAt the end of your turn, untap Malakhim.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Martyrs of Tomorrow": {
       "type": "Minion",
@@ -5406,39 +5216,11 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Deathrite → Ward an allied minion.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Deathrite"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
-    },
-    "Master Necromancer": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Elite",
-      "cost": 5,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 2,
-      "earth_threshold": 0,
-      "text": "Spellcaster\n\nGenesis → Summon a Skeleton token to each other adjacent site.",
-      "supported_keywords": [
-        "Spellcaster"
-      ],
-      "supported_triggers": [
-        "Genesis"
       ],
       "supported_effects": [],
       "unsupported_features": [],
@@ -5484,7 +5266,9 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Bearer has \"Tap → Shoot a projectile. If a unit is hit, drag it here, and bearer may fight it when it arrives.\"",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [
         "tap_ability"
@@ -5665,12 +5449,14 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Can't be modified, except by Wards.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Monstermorphosis": {
       "type": "Magic",
@@ -5716,13 +5502,14 @@
       "text": "Whenever an affected site takes damage, banish a minion from your cemetery to prevent it. If you can't, dispel this.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "search_deck"
       ],
       "can_implement": false,
-      "notes": "needs: banish, search_deck"
+      "notes": "needs: search_deck"
     },
     "Moss Troll": {
       "type": "Minion",
@@ -5741,14 +5528,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nLoses Stealth if it moves.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Mount Ussar Sanctuary": {
       "type": "Site",
@@ -5765,14 +5552,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "(E)(E)(E)(E) — When your Avatar arrives at Death's Door, they flee here and gain Ward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Mover of Mountains": {
       "type": "Minion",
@@ -5841,13 +5628,14 @@
       "text": "Place the cross anywhere in the realm. Banish Evil and damage units occupying affected squares.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "teleport"
       ],
       "can_implement": false,
-      "notes": "needs: banish, teleport"
+      "notes": "needs: teleport"
     },
     "Murder of Crows": {
       "type": "Magic",
@@ -5864,7 +5652,9 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Deal 1 damage to all enemy minions on the surface. You may cast this spell from your cemetery, banishing it afterward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
@@ -5976,16 +5766,16 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Genesis → Ward this site.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "No Man's Land": {
       "type": "Site",
@@ -6033,12 +5823,12 @@
       "supported_triggers": [
         "Deathrite"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Old Mortimer's Den": {
       "type": "Site",
@@ -6080,7 +5870,8 @@
       "earth_threshold": 0,
       "text": "Genesis → Shoot a projectile that deals 1 damage, or gain Spellcaster this turn.",
       "supported_keywords": [
-        "Spellcaster"
+        "Spellcaster",
+        "Projectile"
       ],
       "supported_triggers": [
         "Genesis"
@@ -6159,15 +5950,14 @@
       "supported_keywords": [
         "Airborne",
         "Voidwalk",
-        "Movement +"
+        "Movement +",
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Order of the Pale Worm": {
       "type": "Minion",
@@ -6186,14 +5976,14 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Nearby sites and units lose Ward",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Order of the Sacred Oak": {
       "type": "Minion",
@@ -6212,14 +6002,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Ward\n\nYour opponent can't destroy nearby sites.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Order of the White Wing": {
       "type": "Minion",
@@ -6238,15 +6028,16 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Ward\n\nIf a minion would be summoned nearby and it wasn't cast from hand, banish it.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "banish",
-        "ward"
+      "supported_keywords": [
+        "Ward"
       ],
-      "can_implement": false,
-      "notes": "needs: banish, ward"
+      "supported_triggers": [],
+      "supported_effects": [
+        "banish"
+      ],
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Orm Infestor": {
       "type": "Minion",
@@ -6347,15 +6138,14 @@
       "earth_threshold": 3,
       "text": "Spellcaster, Ward",
       "supported_keywords": [
-        "Spellcaster"
+        "Spellcaster",
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Panpipes of Pnom": {
       "type": "Artifact",
@@ -6498,12 +6288,12 @@
       "text": "Once on your turn, you may banish a card from a cemetery to summon a Skeleton token here.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Pilgrim's Shrine": {
       "type": "Site",
@@ -6520,14 +6310,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Ward. When a minion leaves here, transfer this site's Ward to it.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "River of Blood": {
       "type": "Site",
@@ -6598,13 +6388,14 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "conditional"
       ],
       "can_implement": false,
-      "notes": "needs: banish, conditional"
+      "notes": "needs: conditional"
     },
     "Plate of the Whale": {
       "type": "Artifact",
@@ -6820,12 +6611,12 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Red Rock of Ravannis": {
       "type": "Artifact",
@@ -6842,12 +6633,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Artifacts can't be carried here.\n\nAt the end of each turn, pull each artifact one step towards this site, along with its bearer.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Regurgitator": {
       "type": "Minion",
@@ -6866,7 +6659,9 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "At the end of your turn, Regurgitator must either fill its empty belly by banishing a dead minion, or empty its full belly by shooting a projectile that deals damage equal to the eaten minion's power.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [
         "end of your turn"
       ],
@@ -6990,14 +6785,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Has 0 power unless adjacent to an allied Ward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "River Rapids": {
       "type": "Site",
@@ -7086,16 +6881,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Ward\n\nDeathrite → You may Ward this site.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Deathrite"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Saint of Redemption": {
       "type": "Minion",
@@ -7114,14 +6909,14 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Ward\n\nNo minion is Evil, but all enter the realm tapped.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Saintweald": {
       "type": "Site",
@@ -7346,7 +7141,9 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "An allied minion takes a step.\n\nYou may cast this spell from your cemetery, banishing it afterward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
@@ -7417,17 +7214,16 @@
       "earth_threshold": 0,
       "text": "Airborne, Ward\n\nAt the end of your turn, you may transfer a nearby Ward onto a nearby minion or site.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sewer Rats": {
       "type": "Minion",
@@ -7653,14 +7449,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Ward\n\nOther nearby minions are silenced.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sjaelström": {
       "type": "Magic",
@@ -7680,13 +7476,12 @@
       "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [
-        "draw_spell"
-      ],
-      "unsupported_features": [
+        "draw_spell",
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Skeleton Mage": {
       "type": "Minion",
@@ -7706,7 +7501,8 @@
       "earth_threshold": 0,
       "text": "Spellcaster\n\nGenesis → May cast an Ordinary magic from a cemetery, banishing it afterward.",
       "supported_keywords": [
-        "Spellcaster"
+        "Spellcaster",
+        "Ward"
       ],
       "supported_triggers": [
         "Genesis"
@@ -7790,12 +7586,12 @@
       "text": "May be cast by any ally.\n\nStrike target adjacent enemy. If it's Evil, banish it instead.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sold-out Cemetery": {
       "type": "Site",
@@ -7881,13 +7677,12 @@
         "Genesis"
       ],
       "supported_effects": [
-        "draw_spell"
-      ],
-      "unsupported_features": [
+        "draw_spell",
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Spore Spouts": {
       "type": "Site",
@@ -8016,12 +7811,12 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sturmgeist": {
       "type": "Minion",
@@ -8066,16 +7861,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "At the end of your turn, if no enemies are nearby, this gains Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Stygian Archers": {
       "type": "Minion",
@@ -8256,15 +8051,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Provides (A)(E)(F)(W) if you control a nearby Angel or Ward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "ward",
         "conditional"
       ],
       "can_implement": false,
-      "notes": "needs: ward, conditional"
+      "notes": "needs: conditional"
     },
     "The Flood": {
       "type": "Magic",
@@ -8340,13 +8136,14 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "peek"
       ],
       "can_implement": false,
-      "notes": "needs: banish, peek"
+      "notes": "needs: peek"
     },
     "The Manor at Daperyll Hill": {
       "type": "Site",
@@ -8416,12 +8213,12 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "The Rack": {
       "type": "Artifact",
@@ -8751,30 +8548,6 @@
       "can_implement": false,
       "notes": "needs: search_deck, summon_from_collection"
     },
-    "Trial by Water": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "An ally submerges target minion it's nearby.",
-      "supported_keywords": [
-        "Submerge"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Troubled Town": {
       "type": "Site",
       "sub_types": [],
@@ -8843,58 +8616,6 @@
         "Burrowing"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Abaddon Succubus": {
-      "type": "Minion",
-      "sub_types": [
-        "Demon"
-      ],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Elite",
-      "cost": 4,
-      "attack": 3,
-      "defense": 3,
-      "fire_threshold": 0,
-      "water_threshold": 2,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Once on your turn, may lure target adjacent enemy minion to take a step closer. When it arrives, it takes 2 damage and you heal 2.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [
-        "gain_life"
-      ],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Vandal Imp": {
-      "type": "Minion",
-      "sub_types": [
-        "Demon"
-      ],
-      "elements": [
-        "fire"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Genesis → Destroy a random artifact.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
-      ],
       "supported_effects": [],
       "unsupported_features": [],
       "can_implement": true,
@@ -8991,16 +8712,16 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Genesis → Ward an allied minion.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Watery Grave": {
       "type": "Site",
@@ -9167,14 +8888,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nWhenever a minion is summoned nearby, tap it.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Witching Hour": {
       "type": "Magic",
@@ -9216,14 +8937,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Ward all minions at target location. Then deal damage to minions at affected locations:",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "ward"
-      ],
-      "can_implement": false,
-      "notes": "needs: ward"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Wuthering Heights": {
       "type": "Site",
@@ -9319,16 +9040,16 @@
       "earth_threshold": 0,
       "text": "Ward, Airborne while Warded",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [
-        "ward",
         "conditional_keywords"
       ],
       "can_implement": false,
-      "notes": "needs: ward, conditional_keywords"
+      "notes": "needs: conditional_keywords"
     },
     "Accursed Desert": {
       "type": "Site",
@@ -9345,7 +9066,9 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Genesis → Break nearby Wards.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
@@ -9423,7 +9146,9 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Genesis → Break nearby Wards.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
@@ -9453,12 +9178,12 @@
         "Genesis",
         "Deathrite"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Cradle of Etherrum": {
       "type": "Artifact",
@@ -9588,13 +9313,14 @@
       "supported_triggers": [
         "end of your turn"
       ],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "return_hand"
       ],
       "can_implement": false,
-      "notes": "needs: banish, return_hand"
+      "notes": "needs: return_hand"
     },
     "Draco Corvus": {
       "type": "Minion",
@@ -9615,18 +9341,18 @@
       "earth_threshold": 2,
       "text": "Airborne, Stealth\n\nTap → Teleport to target tapped minion to burrow it.",
       "supported_keywords": [
-        "Airborne"
+        "Airborne",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [
         "tap_ability"
       ],
       "unsupported_features": [
-        "stealth",
         "teleport"
       ],
       "can_implement": false,
-      "notes": "needs: stealth, teleport"
+      "notes": "needs: teleport"
     },
     "Moonsong Talagelum": {
       "type": "Minion",
@@ -9733,34 +9459,6 @@
       ],
       "can_implement": false,
       "notes": "needs: discard"
-    },
-    "Vatn Draconis": {
-      "type": "Minion",
-      "sub_types": [
-        "Dragon"
-      ],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Unique",
-      "cost": 7,
-      "attack": 6,
-      "defense": 6,
-      "fire_threshold": 0,
-      "water_threshold": 3,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Submerge\n\nAt the end of your turn, you may submerge all minions and artifacts here.",
-      "supported_keywords": [
-        "Submerge"
-      ],
-      "supported_triggers": [
-        "end of your turn"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Pendragon Legacy": {
       "type": "Magic",
@@ -9914,16 +9612,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Gains Stealth at the end of your turn.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Snowball": {
       "type": "Magic",
@@ -9940,12 +9638,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Shoot a piercing projectile. It picks up all other units along its path and carries them with it. When it stops, units there take damage equal to the number of units in the snowball.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Spearmarshal": {
       "type": "Minion",
@@ -10088,16 +9788,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Genesis → Give another nearby allied minion Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sylvan Splendor": {
       "type": "Aura",
@@ -10599,16 +10299,16 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Genesis → You may give Stealth to a nearby allied minion.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Troll Bridge": {
       "type": "Site",
@@ -10750,16 +10450,16 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Give all allied minions Stealth. Draw a spell.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [
         "draw_spell"
       ],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Varmint Warrens": {
       "type": "Site",
@@ -10802,13 +10502,14 @@
       "text": "As an additional cost to cast this, you may banish a dead Knight, Sir, or Dame. If you do, Vengeful Heir is summoned as a copy of that minion.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "copy"
       ],
       "can_implement": false,
-      "notes": "needs: banish, copy"
+      "notes": "needs: copy"
     },
     "Vivien the Enchantress": {
       "type": "Minion",
@@ -10929,17 +10630,16 @@
       "earth_threshold": 0,
       "text": "Lethal, Stealth\n\nAt the end of your turn, Questing Beast may take a step.",
       "supported_keywords": [
-        "Lethal"
+        "Lethal",
+        "Stealth"
       ],
       "supported_triggers": [
         "end of your turn"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Whirlwind": {
       "type": "Magic",
@@ -11255,41 +10955,13 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "UPDATED: Bearer strikes first and has \"Tap → Throw Rhongomyniad as a piercing projectile. Deal 3 damage to each hit unit.\"",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [
         "tap_ability"
       ],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Ribble Boggart": {
-      "type": "Minion",
-      "sub_types": [
-        "Faerie"
-      ],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Elite",
-      "cost": 3,
-      "attack": 3,
-      "defense": 3,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "At the start of your turn, Boggart gains a random mutation until the end of turn: Airborne, Ranged, Lethal, or +3 power.",
-      "supported_keywords": [
-        "Airborne",
-        "Lethal",
-        "Ranged"
-      ],
-      "supported_triggers": [
-        "start of your turn"
-      ],
-      "supported_effects": [],
       "unsupported_features": [],
       "can_implement": true,
       "notes": ""
@@ -11341,13 +11013,12 @@
       ],
       "supported_triggers": [],
       "supported_effects": [
-        "tap_ability"
-      ],
-      "unsupported_features": [
+        "tap_ability",
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Saracen Raiders": {
       "type": "Minion",
@@ -11602,15 +11273,15 @@
       "earth_threshold": 0,
       "text": "Stealth, Movement +1\nWhenever another ally attacks an enemy adjacent to Sir Agravaine, he strikes that enemy afterwards without losing Stealth.",
       "supported_keywords": [
-        "Movement +"
+        "Movement +",
+        "Ward",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sir Balin": {
       "type": "Minion",
@@ -11688,15 +11359,14 @@
       "earth_threshold": 1,
       "text": "Ranged 2\n\nEnemies lose Stealth.",
       "supported_keywords": [
-        "Ranged"
+        "Ranged",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Sir Galahad": {
       "type": "Minion",
@@ -11857,34 +11527,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Sir Lamorak": {
-      "type": "Minion",
-      "sub_types": [
-        "Knight",
-        "Mortal"
-      ],
-      "elements": [
-        "air",
-        "fire"
-      ],
-      "rarity": "Unique",
-      "cost": 4,
-      "attack": 4,
-      "defense": 3,
-      "fire_threshold": 1,
-      "water_threshold": 0,
-      "air_threshold": 2,
-      "earth_threshold": 0,
-      "text": "Deathrite → Strike each nearby enemy.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Deathrite"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Sir Lancelot": {
       "type": "Minion",
       "sub_types": [
@@ -11961,7 +11603,9 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Genesis → Summon two Foot Soldier tokens here.\n\nEnemy projectiles can't enter here.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
@@ -12251,12 +11895,14 @@
       "air_threshold": 3,
       "earth_threshold": 0,
       "text": "Shoot X projectiles in the same direction, one at a time. Each deals 1 damage.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Attack by Night": {
       "type": "Magic",
@@ -12373,12 +12019,14 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Shoot a projectile. It deals 4 damage on impact, then changes direction. Its next impact deals 2, then it changes direction. Its final impact deals 1.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Band of Thieves": {
       "type": "Minion",
@@ -12397,14 +12045,14 @@
       "air_threshold": 2,
       "earth_threshold": 0,
       "text": "Stealth",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Beacon": {
       "type": "Site",
@@ -12525,12 +12173,12 @@
       "text": "Allied Giants banish the minions they kill to permanently gain +1 power.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Bog": {
       "type": "Site",
@@ -12665,16 +12313,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Genesis → Untap nearby Faeries. Tap nearby Mortals. Give nearby Beasts Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Brother Knight": {
       "type": "Minion",
@@ -12935,7 +12583,8 @@
       "earth_threshold": 0,
       "text": "Submerge\n\nOnce on your turn, Coy Nixie may force target nearby enemy to take a step towards her. Tap that enemy.",
       "supported_keywords": [
-        "Submerge"
+        "Submerge",
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -13104,12 +12753,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Tap an allied Faerie here → Shoot a projectile. It deals 1 damage.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Feast for Crows": {
       "type": "Magic",
@@ -13128,13 +12779,14 @@
       "text": "Name a spell. Search an opponent's hand, spellbook and cemetery for cards with that name, and banish them. They shuffle.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "shuffle"
       ],
       "can_implement": false,
-      "notes": "needs: banish, shuffle"
+      "notes": "needs: shuffle"
     },
     "Fields of Camlann": {
       "type": "Site",
@@ -13352,12 +13004,12 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Giant Killer": {
       "type": "Minion",
@@ -13626,30 +13278,6 @@
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
     },
-    "Horn of Caerleon": {
-      "type": "Artifact",
-      "sub_types": [
-        "Instruments"
-      ],
-      "elements": [],
-      "rarity": "Elite",
-      "cost": 4,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Nearby minions have Charge.",
-      "supported_keywords": [
-        "Charge"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Hunter's Lodge": {
       "type": "Site",
       "sub_types": [],
@@ -13665,16 +13293,16 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Genesis → Enemies lose Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Hunting Party": {
       "type": "Minion",
@@ -13694,15 +13322,14 @@
       "earth_threshold": 1,
       "text": "Ranged\n\nNearby enemies lose Stealth.",
       "supported_keywords": [
-        "Ranged"
+        "Ranged",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Hyter Sprites": {
       "type": "Minion",
@@ -13745,12 +13372,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Projectiles can't enter this site from the outside.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Invasion": {
       "type": "Aura",
@@ -13865,13 +13494,14 @@
       "text": "May be cast into the hands of any unit already carrying an artifact to banish that artifact.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "carry"
       ],
       "can_implement": false,
-      "notes": "needs: banish, carry"
+      "notes": "needs: carry"
     },
     "Keening Banshee": {
       "type": "Minion",
@@ -13992,18 +13622,20 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nGenesis → Search a spellbook for up to three Beasts, banish them, then shuffle.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
-        "stealth",
         "shuffle"
       ],
       "can_implement": false,
-      "notes": "needs: banish, stealth, shuffle"
+      "notes": "needs: shuffle"
     },
     "Knighthood": {
       "type": "Magic",
@@ -14240,12 +13872,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Shoot three projectiles in the same direction, one at a time. Each deals 1 damage.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Major City": {
       "type": "Site",
@@ -14447,17 +14081,16 @@
       "earth_threshold": 0,
       "text": "Spellcaster, Stealth\n\nGenesis → Morgana draws her own hand of three spells, which only she can cast.",
       "supported_keywords": [
-        "Spellcaster"
+        "Spellcaster",
+        "Stealth"
       ],
       "supported_triggers": [
         "Genesis"
       ],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Nelly Longarms": {
       "type": "Minion",
@@ -14477,7 +14110,8 @@
       "earth_threshold": 0,
       "text": "Submerge\n\nTap → Shoot a projectile. If it hits a unit, drag it here. Nelly may submerge it.",
       "supported_keywords": [
-        "Submerge"
+        "Submerge",
+        "Projectile"
       ],
       "supported_triggers": [],
       "supported_effects": [
@@ -14736,15 +14370,14 @@
       "earth_threshold": 0,
       "text": "Voidwalk\n\nWhenever Phase Assassin enters the void, he gains Stealth.",
       "supported_keywords": [
-        "Voidwalk"
+        "Voidwalk",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Puppet Master": {
       "type": "Minion",
@@ -14986,32 +14619,6 @@
       "supported_triggers": [
         "Genesis"
       ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Vril Revenant": {
-      "type": "Minion",
-      "sub_types": [
-        "Spirit"
-      ],
-      "elements": [
-        "air"
-      ],
-      "rarity": "Elite",
-      "cost": 2,
-      "attack": 1,
-      "defense": 1,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 1,
-      "earth_threshold": 0,
-      "text": "Voidwalk\n\n① → Gain +1 power this turn.",
-      "supported_keywords": [
-        "Voidwalk"
-      ],
-      "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
       "can_implement": true,
@@ -15309,12 +14916,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "UPDATED: Shoot a piercing projectile. Deal 3, then 2, then 1 damage to up to one hit unit at each of the first three locations along its path.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Chain Lightning": {
       "type": "Magic",
@@ -15543,36 +15152,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Give an allied minion Stealth. If it occupies an enemy site, draw a card.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
+      "supported_keywords": [
+        "Stealth"
       ],
-      "can_implement": false,
-      "notes": "needs: stealth"
-    },
-    "Riptide": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": 2,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Target water site pulls in an aboveground unit it's adjacent to. Draw a card.",
-      "supported_keywords": [],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Shrink": {
       "type": "Magic",
@@ -15644,30 +15231,6 @@
       "can_implement": false,
       "notes": "needs: teleport"
     },
-    "Stormy Seas": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Exceptional",
-      "cost": 4,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Submerge all minions and artifacts occupying target water site.\n",
-      "supported_keywords": [
-        "Submerge"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
     "Twist of Fate": {
       "type": "Magic",
       "sub_types": [],
@@ -15729,12 +15292,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "An ally shoots a projectile. If it hits a unit, the ally is dragged to that location, and may strike the hit unit when it arrives.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Wrath of the Sea": {
       "type": "Magic",
@@ -16009,14 +15574,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Stealth",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Psionic Blast": {
       "type": "Magic",
@@ -16387,12 +15952,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "At the start of each player's turn, Crave Golem attacks a random minion within its range of motion, or takes a step toward the closest minion if it can't.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Whirling Blades": {
       "type": "Magic",
@@ -16597,12 +16164,12 @@
       "text": "If bearer is a minion and would die, instead fully heal it and banish Gilded Aegis.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Evil Presence": {
       "type": "Aura",
@@ -17422,12 +16989,14 @@
       "air_threshold": 0,
       "earth_threshold": 2,
       "text": "Can only move themselves forward.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Ward"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Sunken Treasure": {
       "type": "Artifact",
@@ -17563,7 +17132,8 @@
       "earth_threshold": 0,
       "text": "UPDATED: Bearer has Ranged and can see stealthed enemies.",
       "supported_keywords": [
-        "Ranged"
+        "Ranged",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -17880,14 +17450,14 @@
       "air_threshold": 1,
       "earth_threshold": 0,
       "text": "Enemy units atop nearby sites permanently lose Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Grim Reaper": {
       "type": "Minion",
@@ -17910,13 +17480,14 @@
         "Lethal"
       ],
       "supported_triggers": [],
-      "supported_effects": [],
+      "supported_effects": [
+        "banish"
+      ],
       "unsupported_features": [
-        "banish",
         "shuffle"
       ],
       "can_implement": false,
-      "notes": "needs: banish, shuffle"
+      "notes": "needs: shuffle"
     },
     "Bedrock": {
       "type": "Site",
@@ -18027,16 +17598,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nTap → Steal an artifact out of the hands of another target unit here, and stay Stealthed.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [
         "tap_ability"
       ],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "King of the Realm": {
       "type": "Minion",
@@ -18107,13 +17678,12 @@
         "Genesis"
       ],
       "supported_effects": [
-        "gain_life"
-      ],
-      "unsupported_features": [
+        "gain_life",
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Quagmire": {
       "type": "Site",
@@ -18190,39 +17760,11 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "All enemies permanently lose Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
-    },
-    "Midland Army": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Unique",
-      "cost": 8,
-      "attack": 8,
-      "defense": 8,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 4,
-      "text": "Tap → Target a location up to three steps away. Deal 4 damage to each unit there.\n\nDeathrite → Summon a Foot Soldier token to each adjacent location.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Deathrite"
-      ],
-      "supported_effects": [
-        "tap_ability"
-      ],
       "unsupported_features": [],
       "can_implement": true,
       "notes": ""
@@ -18278,32 +17820,6 @@
       ],
       "supported_triggers": [
         "end of your turn"
-      ],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
-    },
-    "Monster Hunter": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Exceptional",
-      "cost": 3,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 1,
-      "text": "Genesis → Kill a nearby Monster.",
-      "supported_keywords": [],
-      "supported_triggers": [
-        "Genesis"
       ],
       "supported_effects": [],
       "unsupported_features": [],
@@ -18400,7 +17916,8 @@
       "earth_threshold": 2,
       "text": "UPDATED: Immobile\n\nTap → Shoot a projectile. If it hits a unit, drag it to this location. Pudge may fight it when it arrives.",
       "supported_keywords": [
-        "Immobile"
+        "Immobile",
+        "Projectile"
       ],
       "supported_triggers": [],
       "supported_effects": [
@@ -18527,14 +18044,14 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Nearby enemies permanently lose Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Scourge Zombies": {
       "type": "Minion",
@@ -18951,32 +18468,8 @@
       "air_threshold": 0,
       "earth_threshold": 1,
       "text": "Vanguard Knights have +2 power if they alone are the furthest forward of your units.",
-      "supported_keywords": [],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Wicked Witch": {
-      "type": "Minion",
-      "sub_types": [
-        "Mortal"
-      ],
-      "elements": [
-        "earth"
-      ],
-      "rarity": "Elite",
-      "cost": 4,
-      "attack": 2,
-      "defense": 2,
-      "fire_threshold": 0,
-      "water_threshold": 0,
-      "air_threshold": 0,
-      "earth_threshold": 2,
-      "text": "Spellcaster\n\nOther nearby minions have -2 power.",
       "supported_keywords": [
-        "Spellcaster"
+        "Ward"
       ],
       "supported_triggers": [],
       "supported_effects": [],
@@ -19521,12 +19014,12 @@
       "text": "Banish all Demon and Undead minions at target location up to two steps away.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Gigantism": {
       "type": "Magic",
@@ -20437,7 +19930,9 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "At the end of your turn, Colicky Dragonettes shoot a projectile. It deals 1 damage.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [
         "end of your turn"
       ],
@@ -20661,16 +20156,16 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Stealth\n\nTap → Far East Assassin throws an artifact he carries at target adjacent unit. It takes damage equal to the artifact's mana cost.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [
         "tap_ability"
       ],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Standing Stones": {
       "type": "Site",
@@ -20836,15 +20331,14 @@
         "Airborne",
         "Burrowing",
         "Submerge",
-        "Voidwalk"
+        "Voidwalk",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Lava Salamander": {
       "type": "Minion",
@@ -20969,7 +20463,8 @@
       "earth_threshold": 0,
       "text": "Submerge\n\nAt the start of your turn, if Unland Angler is submerged, force each enemy minion atop adjacent sites to take a step toward this one.",
       "supported_keywords": [
-        "Submerge"
+        "Submerge",
+        "Ward"
       ],
       "supported_triggers": [
         "start of your turn"
@@ -21263,12 +20758,12 @@
       "supported_triggers": [
         "end of your turn"
       ],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Backstab": {
       "type": "Magic",
@@ -21427,12 +20922,12 @@
       "text": "Banish target minion nearby, and everything it carries.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Fireball": {
       "type": "Magic",
@@ -21449,12 +20944,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Shoot a projectile. It deals 4 damage on impact, and 2 damage to each other unit at that location.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Firebolts": {
       "type": "Magic",
@@ -21471,12 +20968,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "Shoot three projectiles in the same direction, one at a time. Each deals 1 damage.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Flame Wave": {
       "type": "Magic",
@@ -21539,12 +21038,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "UPDATED: Shoot a piercing projectile. Deal 2 damage to each hit unit.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Projectile"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
       "unsupported_features": [],
-      "can_implement": false,
-      "notes": "text not recognised by pattern matcher — review manually"
+      "can_implement": true,
+      "notes": ""
     },
     "Incinerate": {
       "type": "Magic",
@@ -21583,14 +21084,14 @@
       "air_threshold": 0,
       "earth_threshold": 0,
       "text": "UPDATED: Target enemy minion gains Stealth and taps. You control it until it no longer has Stealth.",
-      "supported_keywords": [],
+      "supported_keywords": [
+        "Stealth"
+      ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Leap Attack": {
       "type": "Magic",
@@ -21814,15 +21315,14 @@
       "earth_threshold": 0,
       "text": "Ranged, Stealth",
       "supported_keywords": [
-        "Ranged"
+        "Ranged",
+        "Stealth"
       ],
       "supported_triggers": [],
       "supported_effects": [],
-      "unsupported_features": [
-        "stealth"
-      ],
-      "can_implement": false,
-      "notes": "needs: stealth"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Spin Attack": {
       "type": "Magic",
@@ -21957,30 +21457,6 @@
       "unsupported_features": [],
       "can_implement": false,
       "notes": "text not recognised by pattern matcher — review manually"
-    },
-    "Drown": {
-      "type": "Magic",
-      "sub_types": [],
-      "elements": [
-        "water"
-      ],
-      "rarity": "Ordinary",
-      "cost": 3,
-      "attack": null,
-      "defense": null,
-      "fire_threshold": 0,
-      "water_threshold": 1,
-      "air_threshold": 0,
-      "earth_threshold": 0,
-      "text": "Submerge target minion or artifact, if able.",
-      "supported_keywords": [
-        "Submerge"
-      ],
-      "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [],
-      "can_implement": true,
-      "notes": ""
     },
     "Wildfire": {
       "type": "Aura",
@@ -22234,12 +21710,12 @@
       "text": "Banish all fire minions and fire auras occupying target site up to two steps away.",
       "supported_keywords": [],
       "supported_triggers": [],
-      "supported_effects": [],
-      "unsupported_features": [
+      "supported_effects": [
         "banish"
       ],
-      "can_implement": false,
-      "notes": "needs: banish"
+      "unsupported_features": [],
+      "can_implement": true,
+      "notes": ""
     },
     "Deep-Sea Mermaids": {
       "type": "Minion",
@@ -22502,7 +21978,8 @@
       "earth_threshold": 0,
       "text": "Submerge\n\nAt the start of your turn, force target nearby enemy minion to take a step toward Guile Sirens.",
       "supported_keywords": [
-        "Submerge"
+        "Submerge",
+        "Ward"
       ],
       "supported_triggers": [
         "start of your turn"
@@ -22641,14 +22118,11 @@
     }
   },
   "summary": {
-    "total_unimplemented": 902,
-    "can_implement_now": 223,
-    "cannot_implement": 679,
+    "total_unimplemented": 878,
+    "can_implement_now": 318,
+    "cannot_implement": 560,
     "blockers": {
-      "banish": 46,
-      "ward": 40,
       "search_deck": 38,
-      "stealth": 35,
       "peek": 33,
       "summon_from_collection": 33,
       "disabled": 28,
@@ -22656,8 +22130,8 @@
       "conditional_keywords": 26,
       "return_hand": 19,
       "carry": 18,
-      "teleport": 17,
       "shuffle": 16,
+      "teleport": 16,
       "discard": 16,
       "transform": 14,
       "movement_restriction": 10,
@@ -22666,7 +22140,7 @@
       "cast_restriction": 9,
       "gain_control": 8,
       "counting": 8,
-      "choose_target": 7,
+      "choose_target": 6,
       "site_damage": 4,
       "site_restriction": 3,
       "phase_cost": 3,

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Sorcery: Contested Realm - Game Actions
 Pure functions that validate and execute game actions
 
@@ -353,10 +353,14 @@ def validate_spell_cast(
     if state.phase != Phase.MAIN:
         return ValidationResult.fail(f"Cannot cast spells in {state.phase.value} phase")
 
-    # Check card is in hand
+    # Check card is in hand or castable from graveyard
     zones = state.get_active_zones() if player == state.active_player else state.get_inactive_zones()
-    if card not in zones.hand:
-        return ValidationResult.fail("Card not in hand")
+    from models import Keyword
+    is_in_hand = card in zones.hand
+    is_castable_from_grave = card in zones.graveyard and Keyword.CAST_FROM_GRAVEYARD in card.keywords
+    is_castable_from_collection = card in zones.collection and Keyword.CAST_FROM_COLLECTION in card.keywords
+    if not (is_in_hand or is_castable_from_grave or is_castable_from_collection):
+        return ValidationResult.fail("Card not in hand and cannot be cast from cemetery or collection")
 
     # Check mana cost
     if card.cost is not None:
@@ -578,10 +582,14 @@ def validate_avatar_play_site(
     if site_card.type != CardType.SITE:
         return ValidationResult.fail("Card is not a site")
 
-    # Check card is in hand
+    # Check card is in hand or castable from graveyard
     zones = state.get_active_zones()
-    if site_card not in zones.hand:
-        return ValidationResult.fail("Site not in hand")
+    from models import Keyword
+    is_in_hand = site_card in zones.hand
+    is_castable_from_grave = site_card in zones.graveyard and Keyword.CAST_FROM_GRAVEYARD in site_card.keywords
+    is_castable_from_collection = site_card in zones.collection and Keyword.CAST_FROM_COLLECTION in site_card.keywords
+    if not (is_in_hand or is_castable_from_grave or is_castable_from_collection):
+        return ValidationResult.fail("Site not in hand and cannot be cast from cemetery or collection")
 
     # Validate placement
     return validate_site_placement(state, target_position, player)
@@ -770,7 +778,8 @@ def _can_burrowing_attack_adjacent_underground(
         return False
     if attacker_location.position == target_location.position:
         return False
-    if not are_locations_adjacent(attacker_location, target_location, require_same_region=True):
+    from location_helpers import is_card_adjacent_to_location
+    if not is_card_adjacent_to_location(state, attacker.instance_id, target_location, require_same_region=True):
         return False
     if not has_burrowing(attacker):
         return False
@@ -798,7 +807,8 @@ def _can_submerge_attack_adjacent_underwater(
         return False
     if attacker_location.position == target_location.position:
         return False
-    if not are_locations_adjacent(attacker_location, target_location, require_same_region=True):
+    from location_helpers import is_card_adjacent_to_location
+    if not is_card_adjacent_to_location(state, attacker.instance_id, target_location, require_same_region=True):
         return False
     if not has_submerge(attacker):
         return False
@@ -825,7 +835,8 @@ def _can_voidwalk_attack_adjacent_void(
         return False
     if attacker_location.position == target_location.position:
         return False
-    if not are_locations_adjacent(attacker_location, target_location, require_same_region=True):
+    from location_helpers import is_card_adjacent_to_location
+    if not is_card_adjacent_to_location(state, attacker.instance_id, target_location, require_same_region=True):
         return False
     if not has_voidwalk(attacker):
         return False
@@ -1052,9 +1063,9 @@ def play_site(
 
     # Create new state (immutable update)
 
-    # Remove from hand
-    zones = state.get_active_zones()
-    zones.hand.remove(site_card)
+    # Remove from hand (or graveyard)
+    from state_consistency import remove_card_from_hand
+    remove_card_from_hand(state, site_card)
 
     # Create site square
     site_square = SiteSquare(
@@ -1267,6 +1278,71 @@ def cast_magic(
 
     return state, ValidationResult.ok()
 
+
+def validate_cast_aura(
+    state: GameState,
+    aura_card: Card,
+    target_position: Position,
+    player: str,
+) -> ValidationResult:
+    """Validate casting an aura onto a controlled site."""
+    spell_valid = validate_spell_cast(state, aura_card, player)
+    if not spell_valid:
+        return spell_valid
+
+    if aura_card.type != CardType.AURA:
+        return ValidationResult.fail("Card is not an aura")
+
+    site_target_ok, site_error, _, _ = validate_target(
+        state,
+        player=player,
+        source_id=None,
+        target=Target(position=target_position),
+        spec=TargetSpec(
+            kind=TargetKind.SITE_POSITION,
+            site_owner_relation="ally",
+        ),
+    )
+    if not site_target_ok:
+        return ValidationResult.fail(site_error or "Invalid aura placement target")
+
+    return ValidationResult.ok()
+
+def cast_aura(
+    state: GameState,
+    aura_card: Card,
+    target_position: Position,
+    player: str,
+) -> Tuple[GameState, ValidationResult]:
+    """Cast an aura permanent."""
+    validation = validate_cast_aura(state, aura_card, target_position, player)
+    if not validation:
+        return state, validation
+
+    if aura_card.cost is not None:
+        current_mana = state.get_active_mana()
+        state.set_active_mana(current_mana - aura_card.cost)
+
+    from state_consistency import remove_card_from_hand
+    remove_card_from_hand(state, aura_card)
+    state.register_card(aura_card)
+    
+    state, _ = resolve_effects(
+        state,
+        [
+            Effect(
+                effect_type=EffectType.MOVE_CARD_LOCATION,
+                target_card_id=aura_card.instance_id,
+                target_position=target_position,
+                metadata={
+                    "target_region": Region.SURFACE.value,
+                    "use_aura_surface": True,
+                },
+            ),
+        ],
+        player,
+    )
+    return state, ValidationResult.ok()
 
 def validate_cast_artifact(
     state: GameState,

@@ -135,7 +135,7 @@ def test_cast_effects_schema():
                    "remove_summoning_sickness", "create_token", "modify_strike_damage",
                    "move_card_location", "burrow_card", "unburrow_card", "tap_card", "untap_card",
                    "optional_pay_mana", "grant_keyword", "modify_power",
-                   "strike_each"}
+                   "strike_each", "banish_card"}
     implemented = _load_implemented_cards()
     if not implemented:
         pytest.skip("implemented_cards.json not found")

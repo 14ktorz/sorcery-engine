@@ -192,33 +192,36 @@ def validate_horizontal_step(
             f"Cannot exist in {to_location.region.value}"
         )
 
-    # Check terrain type restriction (Landbound / Waterbound)
-    if to_location.region == Region.SURFACE:
-        square = state.board.get_square(to_location.position)
-        if square is not None:
-            if has_landbound(card) and square.is_water_site():
-                return ValidationResult.fail("Landbound unit cannot enter water sites")
-            if has_waterbound(card) and square.is_land_site():
-                return ValidationResult.fail("Waterbound unit cannot enter land sites")
-
-    # Check destination exists
-    if to_location.region != Region.VOID:
-        square = state.board.get_square(to_location.position)
-        if square is None:
-            if not has_voidwalk(card):
-                return ValidationResult.fail("No site at target position")
+    # Check destination exists for all footprint positions
+    new_positions = card.occupied_positions(to_location.position)
     
-    # If moving to subsurface, verify site type
-    if to_location.region in (Region.UNDERGROUND, Region.UNDERWATER):
-        square = state.board.get_square(to_location.position)
-        if square is None:
-            return ValidationResult.fail("No site for subsurface movement")
+    for pos in new_positions:
+        if to_location.region != Region.VOID:
+            square = state.board.get_square(pos)
+            if square is None:
+                if not has_voidwalk(card):
+                    return ValidationResult.fail(f"No site at target position {pos}")
         
-        expected_region = get_site_subsurface_region(square)
-        if to_location.region != expected_region:
-            return ValidationResult.fail(
-                f"Site subsurface is {expected_region.value}, not {to_location.region.value}"
-            )
+        # If moving to subsurface, verify site type
+        if to_location.region in (Region.UNDERGROUND, Region.UNDERWATER):
+            square = state.board.get_square(pos)
+            if square is None:
+                return ValidationResult.fail(f"No site for subsurface movement at {pos}")
+            
+            expected_region = get_site_subsurface_region(square)
+            if to_location.region != expected_region:
+                return ValidationResult.fail(
+                    f"Site subsurface is {expected_region.value}, not {to_location.region.value} at {pos}"
+                )
+                
+        # Check terrain type restriction (Landbound / Waterbound)
+        if to_location.region == Region.SURFACE:
+            square = state.board.get_square(pos)
+            if square is not None:
+                if has_landbound(card) and square.is_water_site():
+                    return ValidationResult.fail("Landbound unit cannot enter water sites")
+                if has_waterbound(card) and square.is_land_site():
+                    return ValidationResult.fail("Waterbound unit cannot enter land sites")
     
     return ValidationResult.ok()
 
